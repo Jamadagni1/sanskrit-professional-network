@@ -1,14 +1,21 @@
 # Sanskrit Professional Network
-Sanskrit-first professional networking platform.
 
-## Demo features
-- Animated splash and brand logo
-- Sanskrit / Hindi / English language selection
-- Login and registration demo UI
-- Home feed with sample posts and local like interaction
-- Professional profile screen with About, Education, Experience, Skills, Research and Achievements sections
-- Profile edit sheet (demo only)
-- Bottom navigation: Home, Connections, Search, Messages, Profile
+A Sanskrit-first professional networking app for students, teachers, researchers, acharyas, authors, translators and Sanskrit institutions.
 
-Authentication, profile saving, real posting, comments, sharing, chat and backend are not connected yet.
-Build with GitHub Actions using `.github/workflows/build-apk.yml`.
+## V5 – Connections & Networking
+- Connections, Followers, Following and Suggested Professionals sections
+- Connect and Follow actions (local demo state)
+- Search by name, institution, role, expertise or location
+- Sanskrit-first navy and gold interface
+
+## Existing screens
+- Animated splash and language selection
+- Demo login / registration
+- Home feed with sample posts and local Like interaction
+- Professional profile with demo edit form
+
+## Important
+This is a UI/demo build. Login, profile saving, network actions, posts and messaging are not connected to a live backend. Sample professionals are demonstration data. Connect/Follow actions currently update only the current screen's local state and are not saved to a server.
+
+## Build
+The GitHub Actions workflow in `.github/workflows/build-apk.yml` builds the release APK.

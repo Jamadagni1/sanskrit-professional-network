@@ -120,7 +120,7 @@ class _MainNavigationState extends State<MainNavigation> {
   int index = 0;
   late final pages = [
     const HomeFeedScreen(),
-    const SimpleScreen(title: 'सम्बन्धाः', subtitle: 'आपके Sanskrit professional connections यहाँ दिखाई देंगे।', icon: Icons.people_alt_outlined),
+    const ConnectionsScreen(),
     const SimpleScreen(title: 'अन्वेषणम्', subtitle: 'विद्यार्थी, शिक्षक, शोधकर्ता और संस्थाएँ खोजें।', icon: Icons.search),
     const SimpleScreen(title: 'सन्देशाः', subtitle: 'आपकी बातचीत यहाँ दिखाई देगी।', icon: Icons.chat_bubble_outline),
     const ProfessionalProfileScreen(),
@@ -139,6 +139,72 @@ class _MainNavigationState extends State<MainNavigation> {
       ],
     ),
   );
+}
+
+
+class NetworkPerson {
+  final String name, role, institution, expertise, location;
+  bool connected;
+  bool following;
+  bool followsMe;
+  NetworkPerson(this.name, this.role, this.institution, this.expertise, this.location,
+      {this.connected = false, this.following = false, this.followsMe = false});
+}
+
+class ConnectionsScreen extends StatefulWidget {
+  const ConnectionsScreen({super.key});
+  @override State<ConnectionsScreen> createState() => _ConnectionsScreenState();
+}
+
+class _ConnectionsScreenState extends State<ConnectionsScreen> {
+  int tab = 0;
+  String query = '';
+  final people = <NetworkPerson>[
+    NetworkPerson('डॉ. आर्या शर्मा', 'सहायक प्राध्यापक', 'काशी हिन्दू विश्वविद्यालय', 'संस्कृत साहित्य • काव्यशास्त्र', 'वाराणसी', connected: true, following: true, followsMe: true),
+    NetworkPerson('आदित्य मिश्रा', 'शोधार्थी', 'दिल्ली विश्वविद्यालय', 'पाणिनीय व्याकरण • भाषा-विज्ञान', 'दिल्ली', connected: true, followsMe: true),
+    NetworkPerson('प्रो. मीरा नायर', 'प्राध्यापक', 'केन्द्रीय संस्कृत विश्वविद्यालय', 'वेद • दर्शन • अनुसन्धान', 'नई दिल्ली', following: true, followsMe: true),
+    NetworkPerson('आचार्य विवेक शास्त्री', 'आचार्य', 'गुरुकुल संस्कृत महाविद्यालय', 'वेदाध्ययन • संस्कृत संभाषण', 'हरिद्वार'),
+    NetworkPerson('काव्या जोशी', 'अनुवादक एवं लेखिका', 'स्वतंत्र शोधकर्ता', 'अनुवाद • संस्कृत कम्प्यूटेशन', 'पुणे'),
+    NetworkPerson('डॉ. नितिन कुलकर्णी', 'शोधकर्ता', 'राष्ट्रीय संस्कृत संस्थान', 'न्याय दर्शन • पाण्डुलिपि अध्ययन', 'जयपुर'),
+    NetworkPerson('संस्कृत अध्ययन केंद्र', 'शैक्षणिक संस्था', 'स्वतंत्र संस्था', 'शिक्षा • ऑनलाइन पाठ्यक्रम', 'भारत'),
+  ];
+  List<NetworkPerson> get filtered {
+    final q = query.trim().toLowerCase();
+    final list = people.where((p) {
+      final matches = q.isEmpty || '${p.name} ${p.role} ${p.institution} ${p.expertise} ${p.location}'.toLowerCase().contains(q);
+      if (!matches) return false;
+      if (tab == 1) return p.connected;
+      if (tab == 2) return p.followsMe;
+      if (tab == 3) return p.following;
+      if (tab == 4) return !p.connected;
+      return true;
+    }).toList();
+    return list;
+  }
+  @override Widget build(BuildContext context) {
+    final counts = [people.length, people.where((p) => p.connected).length, people.where((p) => p.followsMe).length, people.where((p) => p.following).length, people.where((p) => !p.connected).length];
+    final labels = ['सभी', 'सम्बन्ध', 'Followers', 'Following', 'सुझाव'];
+    return Scaffold(
+      appBar: AppBar(title: const Text('सम्बन्धाः एवं नेटवर्क', style: TextStyle(fontWeight: FontWeight.bold)), actions: [IconButton(onPressed: () => setState(() { tab = 4; query = ''; }), icon: const Icon(Icons.person_add_alt_1_outlined))]),
+      body: Column(children: [
+        Padding(padding: const EdgeInsets.fromLTRB(15, 8, 15, 12), child: TextField(
+          onChanged: (v) => setState(() => query = v),
+          decoration: const InputDecoration(hintText: 'नाम, संस्था या विशेषज्ञता खोजें...', prefixIcon: Icon(Icons.search), suffixIcon: Icon(Icons.tune)),
+        )),
+        SizedBox(height: 92, child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 10), children: List.generate(5, (i) => GestureDetector(
+          onTap: () => setState(() => tab = i),
+          child: Container(width: 112, margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 5), padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: tab == i ? navy : Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: tab == i ? gold : Colors.black12)), child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [Text('${counts[i]}', style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold, color: tab == i ? gold : navy)), Text(labels[i], style: TextStyle(fontSize: 12, color: tab == i ? Colors.white : navy, fontWeight: FontWeight.w600))]))
+        )))),
+        Padding(padding: const EdgeInsets.fromLTRB(16, 5, 16, 8), child: Row(children: [Expanded(child: Text(['संस्कृत समुदाय', 'आपके सम्बन्ध', 'आपके अनुयायी', 'जिन्हें आप Follow करते हैं', 'आपके लिए सुझाव'][tab], style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: navy))), Text('${filtered.length} परिणाम', style: const TextStyle(color: Colors.black54, fontSize: 12))])),
+        Expanded(child: filtered.isEmpty ? const Center(child: Text('कोई परिणाम नहीं मिला। खोज बदलकर देखें।')) : ListView.builder(padding: const EdgeInsets.fromLTRB(13, 0, 13, 16), itemCount: filtered.length, itemBuilder: (context, i) => _personCard(filtered[i]))),
+      ]),
+    );
+  }
+  Widget _personCard(NetworkPerson p) => Card(color: Colors.white, margin: const EdgeInsets.only(bottom: 10), child: Padding(padding: const EdgeInsets.all(13), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Row(crossAxisAlignment: CrossAxisAlignment.start, children: [CircleAvatar(radius: 25, backgroundColor: navy, child: Text(p.name.substring(0, 1), style: const TextStyle(color: gold, fontWeight: FontWeight.bold, fontSize: 20))), const SizedBox(width: 11), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(p.name, style: const TextStyle(fontWeight: FontWeight.bold, color: navy, fontSize: 15)), Text(p.role, style: const TextStyle(color: Colors.black87, fontSize: 13)), const SizedBox(height: 3), Text(p.institution, style: const TextStyle(color: Colors.black54, fontSize: 12)), Text(p.location, style: const TextStyle(color: Colors.black45, fontSize: 11))])), const Icon(Icons.more_horiz, color: Colors.black45)]),
+    const SizedBox(height: 9), Row(children: [const Icon(Icons.auto_awesome_outlined, size: 15, color: blue), const SizedBox(width: 6), Expanded(child: Text(p.expertise, style: const TextStyle(fontSize: 12, color: blue))) ]),
+    const Divider(height: 20), Row(children: [Expanded(child: OutlinedButton.icon(onPressed: () => setState(() => p.following = !p.following), icon: Icon(p.following ? Icons.check : Icons.add, size: 17), label: Text(p.following ? 'Following' : 'Follow'), style: OutlinedButton.styleFrom(foregroundColor: navy))), const SizedBox(width: 9), Expanded(child: FilledButton.icon(onPressed: () => setState(() => p.connected = !p.connected), icon: Icon(p.connected ? Icons.check : Icons.person_add_alt_1, size: 17), label: Text(p.connected ? 'Connected' : 'Connect'), style: FilledButton.styleFrom(backgroundColor: navy)))])
+  ])));
 }
 
 class HomeFeedScreen extends StatelessWidget {
