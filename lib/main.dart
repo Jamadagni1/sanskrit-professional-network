@@ -292,12 +292,31 @@ List<DemoNotificationData> _notificationItems() => _repositoryList<DemoNotificat
 // Shared key lets the existing tab screens open the main navigation drawer.
 final GlobalKey<ScaffoldState> mainNavigationScaffoldKey = GlobalKey<ScaffoldState>();
 
+// V24: one app-wide language preference (demo-session scope until local storage is added).
+final ValueNotifier<String> appLanguage = ValueNotifier<String>('हिन्दी');
+String tr(String key) {
+  final lang = appLanguage.value;
+  if (lang == 'हिन्दी') return _hindiLabels[key] ?? key;
+  if (lang == 'संस्कृतम्') return _sanskritLabels[key] ?? key;
+  return _englishLabels[key] ?? key;
+}
+const Map<String, String> _hindiLabels = {
+  'Home Feed':'होम फ़ीड','Connections':'सम्बन्ध','My Profile & Portfolio':'मेरी प्रोफ़ाइल और पोर्टफोलियो','Messages':'संदेश','Jobs & Opportunities':'नौकरियाँ और अवसर','Saved Posts':'सहेजी गई पोस्ट','Settings':'सेटिंग्स','About the Platform':'मंच के बारे में','Notifications':'सूचनाएँ','App Language':'ऐप की भाषा','Choose Language':'भाषा चुनें','Choose your preferred language':'अपनी पसंदीदा भाषा चुनें','Continue':'आगे बढ़ें','Recent conversations':'हाल की बातचीत','unread':'अपठित','chats':'चैट','Edit message':'संदेश संपादित करें','Reply':'जवाब दें','Delete for me':'मेरे लिए हटाएँ','Delete for everyone':'सबके लिए हटाएँ','Cancel':'रद्द करें','Long press for options':'विकल्पों के लिए देर तक दबाएँ','Edit Post':'पोस्ट संपादित करें','Save':'सहेजें','Comments':'टिप्पणियाँ','Comment':'टिप्पणी','Share Post':'पोस्ट साझा करें','Logout (Demo)':'लॉगआउट (डेमो)','Privacy':'गोपनीयता','Preferences':'प्राथमिकताएँ','Notifications':'सूचनाएँ','Like':'पसंद','Share':'साझा करें','Photo':'फ़ोटो','Video':'वीडियो','Article':'लेख','Event':'कार्यक्रम','Comment भेजें':'टिप्पणी भेजें','नई पोस्ट बनाएँ':'नई पोस्ट बनाएँ','आज आप क्या साझा करना चाहेंगे?':'आज आप क्या साझा करना चाहेंगे?'
+};
+const Map<String, String> _englishLabels = {
+  'Home Feed':'Home Feed','Connections':'Connections','My Profile & Portfolio':'My Profile & Portfolio','Messages':'Messages','Jobs & Opportunities':'Jobs & Opportunities','Saved Posts':'Saved Posts','Settings':'Settings','About the Platform':'About the Platform','Notifications':'Notifications','App Language':'App Language','Choose Language':'Choose Language','Choose your preferred language':'Choose your preferred language','Continue':'Continue','Recent conversations':'Recent conversations','unread':'unread','chats':'chats','Edit message':'Edit message','Reply':'Reply','Delete for me':'Delete for me','Delete for everyone':'Delete for everyone','Cancel':'Cancel','Long press for options':'Long press for options','Edit Post':'Edit Post','Save':'Save','Comments':'Comments','Comment':'Comment','Share Post':'Share Post','Logout (Demo)':'Logout (Demo)','Privacy':'Privacy','Preferences':'Preferences','Like':'Like','Share':'Share','Photo':'Photo','Video':'Video','Article':'Article','Event':'Event','Comment भेजें':'Send Comment','नई पोस्ट बनाएँ':'Create a post','आज आप क्या साझा करना चाहेंगे?':'What would you like to share today?'
+};
+const Map<String, String> _sanskritLabels = {
+  'Home Feed':'मुख्यप्रवाहः','Connections':'सम्बन्धाः','My Profile & Portfolio':'मम परिचयः','Messages':'सन्देशाः','Jobs & Opportunities':'कार्यावसराः','Saved Posts':'सञ्चितलेखाः','Settings':'व्यवस्थाः','About the Platform':'मञ्चविषये','Notifications':'सूचनाः','App Language':'अनुप्रयोगभाषा','Choose Language':'भाषां चिनुत','Choose your preferred language':'स्वप्रियभाषां चिनुत','Continue':'अग्रे गच्छतु','Recent conversations':'अद्यतनसंवादाः','unread':'अपठितम्','chats':'संवादाः','Edit message':'सन्देशं सम्पादयतु','Reply':'प्रत्युत्तरं ददातु','Delete for me':'मम कृते निष्कासयतु','Delete for everyone':'सर्वेषां कृते निष्कासयतु','Cancel':'निरस्यतु','Long press for options':'विकल्पार्थं दीर्घं स्पृशतु','Edit Post':'लेखं सम्पादयतु','Save':'रक्षतु','Comments':'टिप्पण्यः','Comment':'टिप्पणी','Share Post':'लेखं वितरतु','Logout (Demo)':'निर्गमनम्','Privacy':'गोपनीयता','Preferences':'प्राथमिकताः','Like':'रोचते','Share':'वितरतु','Photo':'चित्रम्','Video':'चलच्चित्रम्','Article':'लेखः','Event':'कार्यक्रमः','Comment भेजें':'टिप्पणीं प्रेषयतु','नई पोस्ट बनाएँ':'नूतनं लेखं रचयतु','आज आप क्या साझा करना चाहेंगे?':'अद्य किं साझा कर्तुम् इच्छसि?'
+};
+
 class SanskritNetworkApp extends StatelessWidget {
   const SanskritNetworkApp({super.key});
   @override
   Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false,
     title: 'Sanskrit Professional Network',
+    builder: (context, child) => ValueListenableBuilder<String>(valueListenable: appLanguage, builder: (context, language, _) => child ?? const SizedBox.shrink()),
     theme: ThemeData(
       useMaterial3: true,
       scaffoldBackgroundColor: cream,
@@ -343,12 +362,12 @@ class LanguageScreen extends StatefulWidget {
   @override State<LanguageScreen> createState() => _LanguageScreenState();
 }
 class _LanguageScreenState extends State<LanguageScreen> {
-  String selected = 'संस्कृतम्';
+  String selected = appLanguage.value;
   @override Widget build(BuildContext context) => Scaffold(
     body: SafeArea(child: Padding(padding: const EdgeInsets.all(24), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const SizedBox(height: 22), Center(child: Image.asset('assets/sanskrit_network_logo.png', height: 185)),
-      const SizedBox(height: 24), const Text('भाषां चिनुत', style: TextStyle(fontSize: 27, fontWeight: FontWeight.bold, color: navy)),
-      const SizedBox(height: 5), const Text('Choose your preferred language', style: TextStyle(color: Colors.black54)),
+      const SizedBox(height: 24), Text(selected == 'English' ? 'Choose your language' : selected == 'हिन्दी' ? 'अपनी भाषा चुनें' : 'भाषां चिनुत', style: const TextStyle(fontSize: 27, fontWeight: FontWeight.bold, color: navy)),
+      const SizedBox(height: 5), Text(tr('Choose your preferred language'), style: const TextStyle(color: Colors.black54)),
       const SizedBox(height: 20),
       ...['संस्कृतम्', 'हिन्दी', 'English'].map((language) => Padding(padding: const EdgeInsets.only(bottom: 11), child: ListTile(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: selected == language ? gold : Colors.black12, width: selected == language ? 2 : 1)),
@@ -360,8 +379,8 @@ class _LanguageScreenState extends State<LanguageScreen> {
       const Spacer(),
       SizedBox(width: double.infinity, height: 52, child: FilledButton(
         style: FilledButton.styleFrom(backgroundColor: navy),
-        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LoginScreen())),
-        child: const Text('आगे बढ़ें  →', style: TextStyle(fontSize: 17)),
+        onPressed: () { appLanguage.value = selected; Navigator.push(context, MaterialPageRoute(builder: (_) => const LoginScreen())); },
+        child: Text(tr('Continue') + '  →', style: TextStyle(fontSize: 17)),
       )),
     ]))),
   );
@@ -506,27 +525,27 @@ class _MainNavigationState extends State<MainNavigation> {
             const SizedBox(height: 3), const Text('ज्ञानम् • संवादः • सहयोगः', style: TextStyle(color: gold, fontSize: 12)),
           ])),
         const SizedBox(height: 8),
-        _drawerItem(Icons.home_outlined, 'Home Feed', 0),
-        _drawerItem(Icons.people_outline, 'Connections', 1),
-        _drawerItem(Icons.person_outline, 'My Profile & Portfolio', 2),
-        _drawerItem(Icons.chat_bubble_outline, 'Messages', 3),
-        _drawerItem(Icons.work_outline, 'Jobs & Opportunities', 4),
+        _drawerItem(Icons.home_outlined, tr('Home Feed'), 0),
+        _drawerItem(Icons.people_outline, tr('Connections'), 1),
+        _drawerItem(Icons.person_outline, tr('My Profile & Portfolio'), 2),
+        _drawerItem(Icons.chat_bubble_outline, tr('Messages'), 3),
+        _drawerItem(Icons.work_outline, tr('Jobs & Opportunities'), 4),
         ListTile(
           leading: const Icon(Icons.bookmark_outline, color: navy),
-          title: const Text('Saved Posts', style: TextStyle(color: navy, fontWeight: FontWeight.w600)),
+          title: Text(tr('Saved Posts'), style: TextStyle(color: navy, fontWeight: FontWeight.w600)),
           onTap: () {
             Navigator.pop(context);
             Navigator.push(context, MaterialPageRoute(builder: (_) => const SavedPostsScreen()));
           },
         ),
         const Divider(height: 22),
-        ListTile(leading: const Icon(Icons.settings_outlined, color: navy), title: const Text('Settings', style: TextStyle(color: navy, fontWeight: FontWeight.w600)), onTap: _openSettings),
-        ListTile(leading: const Icon(Icons.info_outline, color: navy), title: const Text('About the Platform', style: TextStyle(color: navy, fontWeight: FontWeight.w600)), onTap: () {
+        ListTile(leading: const Icon(Icons.settings_outlined, color: navy), title: Text(tr('Settings'), style: TextStyle(color: navy, fontWeight: FontWeight.w600)), onTap: _openSettings),
+        ListTile(leading: const Icon(Icons.info_outline, color: navy), title: Text(tr('About the Platform'), style: TextStyle(color: navy, fontWeight: FontWeight.w600)), onTap: () {
           Navigator.pop(context);
-          showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V23 Chat Actions & Emoji Demo', children: const [Text('संस्कृत जगत के विद्यार्थियों, शिक्षकों, शोधकर्ताओं और संस्थानों को जोड़ने का एक मंच।')]);
+          showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V24 App Language Foundation', children: const [Text('संस्कृत जगत के विद्यार्थियों, शिक्षकों, शोधकर्ताओं और संस्थानों को जोड़ने का एक मंच।')]);
         }),
         const Spacer(),
-        const Padding(padding: EdgeInsets.all(14), child: Text('Version 23 • Chat Actions & Emoji Demo', style: TextStyle(color: Colors.black45, fontSize: 11))),
+        const Padding(padding: EdgeInsets.all(14), child: Text('Version 24 • App Language Foundation', style: TextStyle(color: Colors.black45, fontSize: 11))),
       ])),
     ),
     body: IndexedStack(index: index, children: pages),
@@ -733,16 +752,16 @@ class _DemoChatScreenState extends State<DemoChatScreen> {
       builder: (sheetContext) => SafeArea(
         child: Wrap(children: [
           if (message.mine && !message.deletedForEveryone)
-            ListTile(leading: const Icon(Icons.edit_outlined, color: navy), title: const Text('Edit message'), onTap: () {
+            ListTile(leading: const Icon(Icons.edit_outlined, color: navy), title: Text(tr('Edit message')), onTap: () {
               Navigator.pop(sheetContext);
               setState(() { editingMessage = message; replyingTo = null; controller.text = message.text; });
             }),
           if (!message.deletedForEveryone)
-            ListTile(leading: const Icon(Icons.reply, color: navy), title: const Text('Reply'), onTap: () {
+            ListTile(leading: const Icon(Icons.reply, color: navy), title: Text(tr('Reply')), onTap: () {
               Navigator.pop(sheetContext);
               setState(() { replyingTo = message; editingMessage = null; });
             }),
-          ListTile(leading: const Icon(Icons.delete_outline, color: Colors.deepOrange), title: const Text('Delete for me'), onTap: () {
+          ListTile(leading: const Icon(Icons.delete_outline, color: Colors.deepOrange), title: Text(tr('Delete for me')), onTap: () {
             Navigator.pop(sheetContext);
             setState(() {
               messages.remove(message);
@@ -751,11 +770,11 @@ class _DemoChatScreenState extends State<DemoChatScreen> {
             });
           }),
           if (message.mine && !message.deletedForEveryone)
-            ListTile(leading: const Icon(Icons.delete_forever_outlined, color: Colors.red), title: const Text('Delete for everyone'), onTap: () {
+            ListTile(leading: const Icon(Icons.delete_forever_outlined, color: Colors.red), title: Text(tr('Delete for everyone')), onTap: () {
               Navigator.pop(sheetContext);
               setState(() { message.text = 'यह संदेश हटा दिया गया'; message.deletedForEveryone = true; message.replyTo = null; });
             }),
-          ListTile(leading: const Icon(Icons.close), title: const Text('Cancel'), onTap: () => Navigator.pop(sheetContext)),
+          ListTile(leading: const Icon(Icons.close), title: Text(tr('Cancel')), onTap: () => Navigator.pop(sheetContext)),
         ]),
       ),
     );
@@ -850,7 +869,7 @@ class _DemoChatScreenState extends State<DemoChatScreen> {
                   Align(alignment: Alignment.centerLeft, child: Text(m.text, style: TextStyle(color: m.mine ? (m.deletedForEveryone ? Colors.white60 : Colors.white) : (m.deletedForEveryone ? Colors.black38 : navy), fontSize: 14, fontStyle: m.deletedForEveryone ? FontStyle.italic : FontStyle.normal))),
                   const SizedBox(height: 4),
                   Row(mainAxisSize: MainAxisSize.min, children: [
-                    if (m.mine && !m.deletedForEveryone) const Padding(padding: EdgeInsets.only(right: 4), child: Text('Long press for options', style: TextStyle(color: Colors.white38, fontSize: 8))),
+                    if (m.mine && !m.deletedForEveryone) Padding(padding: const EdgeInsets.only(right: 4), child: Text(tr('Long press for options'), style: const TextStyle(color: Colors.white38, fontSize: 8))),
                     Text(m.time, style: TextStyle(color: m.mine ? Colors.white60 : Colors.black38, fontSize: 9)),
                     if (m.mine && !m.deletedForEveryone) ...[
                       const SizedBox(width: 4),
@@ -1487,7 +1506,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
   void _editPost(DemoPostData post) {
     final controller = TextEditingController(text: post.text);
     showDialog(context: context, builder: (ctx) => AlertDialog(
-      title: const Text('Edit Post'),
+      title: Text(tr('Edit Post')),
       content: TextField(controller: controller, minLines: 3, maxLines: 6, decoration: const InputDecoration(hintText: 'पोस्ट अपडेट करें...')),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
@@ -1505,7 +1524,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
     showModalBottomSheet(context: context, isScrollControlled: true, builder: (ctx) => Padding(
       padding: EdgeInsets.fromLTRB(16, 18, 16, MediaQuery.of(ctx).viewInsets.bottom + 18),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Comments', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: navy)),
+        Text(tr('Comments'), style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: navy)),
         const SizedBox(height: 10),
         if (post.comments.isEmpty) const Text('अभी कोई comment नहीं है। पहले comment करें।'),
         ...post.comments.map((e) => ListTile(dense: true, leading: const CircleAvatar(child: Icon(Icons.person, size: 17)), title: Text(e))),
@@ -2474,7 +2493,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool emailNotifications = false;
   bool publicProfile = true;
   bool showActivity = true;
-  String language = 'हिन्दी';
+  String get language => appLanguage.value;
 
   void _message(String text) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$text (Demo)')));
 
@@ -2496,23 +2515,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
         CircleAvatar(backgroundColor: gold, child: Icon(Icons.settings, color: navy, size: 28)), SizedBox(width: 12), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('App Preferences', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold)), Text('अपने account और app अनुभव को नियंत्रित करें।', style: TextStyle(color: Colors.white70, fontSize: 12))])),
       ])),
       const SizedBox(height: 16),
-      _heading('Notifications | सूचनाएँ'),
+      _heading(tr('Notifications')),
       SwitchListTile(contentPadding: EdgeInsets.zero, value: pushNotifications, activeColor: blue, title: const Text('Push Notifications'), subtitle: const Text('App में नई गतिविधियों की सूचना'), onChanged: (v) => setState(() => pushNotifications = v)),
       SwitchListTile(contentPadding: EdgeInsets.zero, value: emailNotifications, activeColor: blue, title: const Text('Email Notifications'), subtitle: const Text('ईमेल द्वारा अपडेट प्राप्त करें'), onChanged: (v) => setState(() => emailNotifications = v)),
       const Divider(height: 24),
-      _heading('Privacy | गोपनीयता'),
+      _heading(tr('Privacy')),
       SwitchListTile(contentPadding: EdgeInsets.zero, value: publicProfile, activeColor: blue, title: const Text('Public Profile'), subtitle: const Text('दूसरे सदस्य आपकी profile देख सकें'), onChanged: (v) => setState(() => publicProfile = v)),
       SwitchListTile(contentPadding: EdgeInsets.zero, value: showActivity, activeColor: blue, title: const Text('Show Activity'), subtitle: const Text('आपकी posts और activity profile पर दिखे'), onChanged: (v) => setState(() => showActivity = v)),
       const Divider(height: 24),
-      _heading('Preferences | प्राथमिकताएँ'),
+      _heading(tr('Preferences')),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.storage_outlined, color: navy), title: const Text('Data Source'), subtitle: Text('Active: ${AppData.source.modeName} • Local in-memory data'), trailing: const Chip(label: Text('Demo')), onTap: () => _message('Backend Mode अभी उपलब्ध नहीं है; पहले वास्तविक backend repositories connect करनी होंगी।')),
-      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.language, color: navy), title: const Text('App Language'), subtitle: Text(language), trailing: const Icon(Icons.chevron_right), onTap: () async {
-        final choice = await showDialog<String>(context: context, builder: (ctx) => SimpleDialog(title: const Text('Choose Language'), children: ['हिन्दी', 'English', 'संस्कृतम्'].map((v) => SimpleDialogOption(onPressed: () => Navigator.pop(ctx, v), child: Text(v))).toList()));
-        if (choice != null) setState(() => language = choice);
+      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.language, color: navy), title: Text(tr('App Language')), subtitle: Text(language), trailing: const Icon(Icons.chevron_right), onTap: () async {
+        final choice = await showDialog<String>(context: context, builder: (ctx) => SimpleDialog(title: Text(tr('Choose Language')), children: ['हिन्दी', 'English', 'संस्कृतम्'].map((v) => SimpleDialogOption(onPressed: () => Navigator.pop(ctx, v), child: Text(v))).toList()));
+        if (choice != null) { appLanguage.value = choice; setState(() {}); _message('Language updated for this session'); }
       }),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.lock_outline, color: navy), title: const Text('Password & Security'), subtitle: const Text('Account security options'), trailing: const Icon(Icons.chevron_right), onTap: () => _message('Password & Security screen जल्द आएगी')),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.help_outline, color: navy), title: const Text('Help & Support'), subtitle: const Text('सहायता और सामान्य प्रश्न'), trailing: const Icon(Icons.chevron_right), onTap: () => _message('Help & Support')),
-      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.info_outline, color: navy), title: const Text('About'), subtitle: const Text('Sanskrit Professional Network • V23 Chat Actions & Emoji Demo'), trailing: const Icon(Icons.chevron_right), onTap: () => showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V23 Chat Actions & Emoji Demo')),
+      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.info_outline, color: navy), title: const Text('About'), subtitle: const Text('Sanskrit Professional Network • V24 App Language Foundation'), trailing: const Icon(Icons.chevron_right), onTap: () => showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V24 App Language Foundation')),
       const SizedBox(height: 14),
       SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: _logout, icon: const Icon(Icons.logout), label: const Text('Logout (Demo)'))),
       const SizedBox(height: 20),
