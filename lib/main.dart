@@ -1,12 +1,65 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
-// V15: V14 features retained + UI screens connected to shared demo repositories.
+// V16: V15 features retained + Supabase authentication and backend foundation prepared.
 // Launcher icon source: assets/sanskrit_network_logo.png (configured in pubspec.yaml).
-// Demo remains active; backend remains separate and unconnected. V15 migrates feature UI state to repositories.
+// Supabase credentials are intentionally blank. Demo data remains active until the final connection step.
 // Demo is active. Feature repositories are separated from UI for future migration. Existing sample interactions remain local/in-memory and reset
 // when the app restarts. BackendDataSource is a future integration boundary.
-void main() => runApp(const SanskritNetworkApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  if (SupabaseConfig.isConfigured) {
+    await Supabase.initialize(
+      url: SupabaseConfig.projectUrl,
+      publishableKey: SupabaseConfig.publishableKey,
+    );
+  }
+  runApp(const SanskritNetworkApp());
+}
+
+/// Add the Supabase Project URL and publishable key only at the final connection step.
+/// Never put a service_role/secret key in a Flutter app.
+class SupabaseConfig {
+  SupabaseConfig._();
+  static const String projectUrl = 'YOUR_SUPABASE_PROJECT_URL';
+  static const String publishableKey = 'YOUR_SUPABASE_PUBLISHABLE_KEY';
+  static bool get isConfigured =>
+      projectUrl.startsWith('https://') &&
+      publishableKey.isNotEmpty &&
+      !publishableKey.startsWith('YOUR_');
+}
+
+class SupabaseAuthService {
+  SupabaseAuthService._();
+  static final SupabaseAuthService instance = SupabaseAuthService._();
+  SupabaseClient get _client => Supabase.instance.client;
+
+  Future<void> signUp({required String name, required String email,
+      required String password, required String role}) async {
+    final response = await _client.auth.signUp(
+      email: email.trim(),
+      password: password,
+      data: {'full_name': name.trim(), 'role': role},
+    );
+    if (response.user == null) {
+      throw AuthException('Account create nahi ho saka. Dobara try karein.');
+    }
+  }
+
+  Future<void> signIn({required String email, required String password}) async {
+    await _client.auth.signInWithPassword(
+      email: email.trim(), password: password,
+    );
+  }
+
+  Future<void> sendPasswordReset(String email) async {
+    await _client.auth.resetPasswordForEmail(email.trim());
+  }
+
+  Future<void> signOut() => _client.auth.signOut();
+}
+
 
 const navy = Color(0xFF071B3B);
 const blue = Color(0xFF0B2D60);
@@ -17,15 +70,14 @@ const cream = Color(0xFFFFF9EC);
 // -----------------------------------------------------------------------------
 // V11 DATA ARCHITECTURE
 // UI screens should depend on AppDataSource, not directly on Firebase/API code.
-// For this demo build, DemoDataSource is active. Later, implement
-// BackendDataSource and switch AppConfig.useDemoData to false.
+// For this demo build, DemoDataSource is active. Supabase is the selected backend; switch only after connection and repository migration.
 // Existing V9/V10 screens are intentionally preserved in this version.
 // -----------------------------------------------------------------------------
 
 class AppConfig {
   AppConfig._();
 
-  // Keep true during demo. Change only after real backend repositories are implemented.
+  // Keep true until Supabase project, SQL schema, RLS, and feature repositories are verified.
   static const bool useDemoData = true;
 
   static String get dataMode => useDemoData ? 'Demo Mode' : 'Backend Mode';
@@ -51,9 +103,8 @@ class DemoDataSource implements AppDataSource {
   RepositoryHub get repositories => DemoRepositories.instance;
 }
 
-/// Future backend adapter boundary.
-/// Add Firebase / REST API implementation here later without putting
-/// backend-specific code inside UI widgets.
+/// Supabase backend boundary. It is deliberately not selected until credentials,
+/// schema, and Row Level Security policies have been installed and verified.
 class BackendDataSource implements AppDataSource {
   const BackendDataSource();
 
@@ -65,7 +116,7 @@ class BackendDataSource implements AppDataSource {
 
   @override
   RepositoryHub get repositories => throw UnimplementedError(
-        'Backend repositories must be implemented before enabling Backend Mode.',
+        'Supabase repositories are prepared for the next migration step; keep Demo Mode active.',
       );
 }
 
@@ -271,7 +322,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
   late final Animation<double> scale = CurvedAnimation(parent: controller, curve: Curves.easeOutBack);
   @override void initState() {
     super.initState();
-    Timer(const Duration(seconds: 3), () { if (mounted) Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const LanguageScreen())); });
+    Timer(const Duration(seconds: 3), () { if (mounted) { final signedIn = SupabaseConfig.isConfigured && Supabase.instance.client.auth.currentSession != null; Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => signedIn ? const MainNavigation() : const LanguageScreen())); } });
   }
   @override void dispose() { controller.dispose(); super.dispose(); }
   @override Widget build(BuildContext context) => Scaffold(
@@ -321,8 +372,72 @@ class LoginScreen extends StatefulWidget {
   @override State<LoginScreen> createState() => _LoginScreenState();
 }
 class _LoginScreenState extends State<LoginScreen> {
+  final _name = TextEditingController();
+  final _email = TextEditingController();
+  final _password = TextEditingController();
   bool register = false;
+  bool busy = false;
   String role = 'विद्यार्थी';
+
+  @override
+  void dispose() {
+    _name.dispose(); _email.dispose(); _password.dispose();
+    super.dispose();
+  }
+
+  void _showMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _submit() async {
+    if (!SupabaseConfig.isConfigured) {
+      _showMessage('Supabase अभी connect नहीं है। फिलहाल Demo Login जारी रहेगा।');
+      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const MainNavigation()));
+      return;
+    }
+    if (_email.text.trim().isEmpty || _password.text.isEmpty ||
+        (register && _name.text.trim().isEmpty)) {
+      _showMessage('कृपया सभी जरूरी जानकारी भरें।'); return;
+    }
+    setState(() => busy = true);
+    try {
+      if (register) {
+        await SupabaseAuthService.instance.signUp(
+          name: _name.text, email: _email.text,
+          password: _password.text, role: role,
+        );
+        _showMessage('Account बन गया। Email confirmation enabled हो तो inbox check करें।');
+        if (Supabase.instance.client.auth.currentSession != null && mounted) {
+          Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const MainNavigation()));
+        }
+      } else {
+        await SupabaseAuthService.instance.signIn(email: _email.text, password: _password.text);
+        if (mounted) Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const MainNavigation()));
+      }
+    } on AuthException catch (e) {
+      _showMessage(e.message);
+    } catch (e) {
+      _showMessage('Login error: $e');
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> _forgotPassword() async {
+    if (!SupabaseConfig.isConfigured) {
+      _showMessage('Password reset Supabase connect hone ke baad chalega.'); return;
+    }
+    if (_email.text.trim().isEmpty) {
+      _showMessage('Pehle email address likhein.'); return;
+    }
+    try {
+      await SupabaseAuthService.instance.sendPasswordReset(_email.text);
+      _showMessage('Password reset email bhej diya gaya hai.');
+    } on AuthException catch (e) { _showMessage(e.message); }
+    catch (e) { _showMessage('Reset error: $e'); }
+  }
+
   @override Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Sanskrit Network')),
     body: ListView(padding: const EdgeInsets.all(22), children: [
@@ -331,16 +446,25 @@ class _LoginScreenState extends State<LoginScreen> {
       const SizedBox(height: 22),
       SegmentedButton<bool>(segments: const [ButtonSegment(value: false, label: Text('Login')), ButtonSegment(value: true, label: Text('Register'))], selected: {register}, onSelectionChanged: (s) => setState(() => register = s.first)),
       const SizedBox(height: 20),
-      const Text('अपनी भूमिका चुनें', style: TextStyle(fontWeight: FontWeight.bold)),
-      const SizedBox(height: 9),
-      Wrap(spacing: 7, children: ['विद्यार्थी','शिक्षक','शोधकर्ता','आचार्य','लेखक','अन्य'].map((r) => ChoiceChip(label: Text(r), selected: role == r, onSelected: (_) => setState(() => role = r))).toList()),
+      if (register) ...[
+        const Text('अपनी भूमिका चुनें', style: TextStyle(fontWeight: FontWeight.bold)),
+        const SizedBox(height: 9),
+        Wrap(spacing: 7, children: ['विद्यार्थी','शिक्षक','शोधकर्ता','आचार्य','लेखक','अन्य'].map((r) => ChoiceChip(label: Text(r), selected: role == r, onSelected: (_) => setState(() => role = r))).toList()),
+        const SizedBox(height: 14),
+        TextField(controller: _name, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'पूरा नाम', prefixIcon: Icon(Icons.person_outline))),
+        const SizedBox(height: 12),
+      ],
+      TextField(controller: _email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email address', prefixIcon: Icon(Icons.alternate_email))),
+      const SizedBox(height: 12),
+      TextField(controller: _password, obscureText: true, decoration: const InputDecoration(labelText: 'Password', prefixIcon: Icon(Icons.lock_outline))),
+      if (!register) Align(alignment: Alignment.centerRight, child: TextButton(onPressed: busy ? null : _forgotPassword, child: const Text('Forgot password?'))),
       const SizedBox(height: 16),
-      if (register) ...[const TextField(decoration: InputDecoration(labelText: 'पूरा नाम', prefixIcon: Icon(Icons.person_outline))), const SizedBox(height: 12)],
-      const TextField(decoration: InputDecoration(labelText: 'Email या मोबाइल नंबर', prefixIcon: Icon(Icons.alternate_email))),
-      const SizedBox(height: 12), const TextField(obscureText: true, decoration: InputDecoration(labelText: 'Password', prefixIcon: Icon(Icons.lock_outline))),
-      const SizedBox(height: 22),
-      SizedBox(height: 52, child: FilledButton(style: FilledButton.styleFrom(backgroundColor: navy), onPressed: () => Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const MainNavigation())), child: Text(register ? 'Create Account (Demo)' : 'Login (Demo)'))),
-      const SizedBox(height: 12), const Text('Demo UI: अभी वास्तविक login/account backend connected नहीं है।', textAlign: TextAlign.center, style: TextStyle(color: Colors.black54)),
+      SizedBox(height: 52, child: FilledButton(style: FilledButton.styleFrom(backgroundColor: navy), onPressed: busy ? null : _submit, child: busy ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : Text(register ? 'Create Account' : 'Login'))),
+      const SizedBox(height: 12),
+      if (!SupabaseConfig.isConfigured)
+        const Text('Supabase connection last step mein karenge. Abhi app Demo Mode mein chalega; real account create/login active nahi hai.', textAlign: TextAlign.center, style: TextStyle(color: Colors.black54)),
+      if (SupabaseConfig.isConfigured)
+        const Text('Secure account powered by Supabase Auth.', textAlign: TextAlign.center, style: TextStyle(color: Colors.black54)),
     ]),
   );
 }
@@ -391,10 +515,10 @@ class _MainNavigationState extends State<MainNavigation> {
         ListTile(leading: const Icon(Icons.settings_outlined, color: navy), title: const Text('Settings', style: TextStyle(color: navy, fontWeight: FontWeight.w600)), onTap: _openSettings),
         ListTile(leading: const Icon(Icons.info_outline, color: navy), title: const Text('About the Platform', style: TextStyle(color: navy, fontWeight: FontWeight.w600)), onTap: () {
           Navigator.pop(context);
-          showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V15 Demo', children: const [Text('संस्कृत जगत के विद्यार्थियों, शिक्षकों, शोधकर्ताओं और संस्थानों को जोड़ने का एक मंच।')]);
+          showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V16 Supabase Ready', children: const [Text('संस्कृत जगत के विद्यार्थियों, शिक्षकों, शोधकर्ताओं और संस्थानों को जोड़ने का एक मंच।')]);
         }),
         const Spacer(),
-        const Padding(padding: EdgeInsets.all(14), child: Text('Version 15 • Demo', style: TextStyle(color: Colors.black45, fontSize: 11))),
+        const Padding(padding: EdgeInsets.all(14), child: Text('Version 16 • Supabase Ready', style: TextStyle(color: Colors.black45, fontSize: 11))),
       ])),
     ),
     body: IndexedStack(index: index, children: pages),
@@ -1461,6 +1585,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   void _message(String text) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$text (Demo)')));
 
+  Future<void> _logout() async {
+    if (SupabaseConfig.isConfigured) {
+      try {
+        await SupabaseAuthService.instance.signOut();
+        if (mounted) Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const LanguageScreen()), (route) => false);
+      } catch (e) { _message('Logout error: $e'); }
+    } else {
+      _message('Logout');
+    }
+  }
+
   @override Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Settings | सेटिंग्स', style: TextStyle(fontWeight: FontWeight.bold))),
     body: ListView(padding: const EdgeInsets.all(15), children: [
@@ -1484,9 +1619,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       }),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.lock_outline, color: navy), title: const Text('Password & Security'), subtitle: const Text('Account security options'), trailing: const Icon(Icons.chevron_right), onTap: () => _message('Password & Security screen जल्द आएगी')),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.help_outline, color: navy), title: const Text('Help & Support'), subtitle: const Text('सहायता और सामान्य प्रश्न'), trailing: const Icon(Icons.chevron_right), onTap: () => _message('Help & Support')),
-      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.info_outline, color: navy), title: const Text('About'), subtitle: const Text('Sanskrit Professional Network • V15 Demo'), trailing: const Icon(Icons.chevron_right), onTap: () => showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V15 Demo')),
+      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.info_outline, color: navy), title: const Text('About'), subtitle: const Text('Sanskrit Professional Network • V16 Supabase Ready'), trailing: const Icon(Icons.chevron_right), onTap: () => showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V16 Supabase Ready')),
       const SizedBox(height: 14),
-      SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: () => _message('Logout'), icon: const Icon(Icons.logout), label: const Text('Logout (Demo)'))),
+      SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: _logout, icon: const Icon(Icons.logout), label: const Text('Logout (Demo)'))),
       const SizedBox(height: 20),
       const Center(child: Text('Settings अभी demo session में लागू हैं; स्थायी save के लिए backend आवश्यक होगा।', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: Colors.black45))),
     ]),
