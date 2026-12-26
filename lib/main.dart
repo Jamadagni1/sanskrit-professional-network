@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 
-// V11: V9/V10 UI and features retained + separate Demo/Backend data-source boundary.
-// Demo is active. Existing sample interactions remain local/in-memory and reset
+// V12: V9/V10 UI retained + separate Demo/Backend source and repository layer.
+// Demo is active. Feature repositories are separated from UI for future migration. Existing sample interactions remain local/in-memory and reset
 // when the app restarts. BackendDataSource is a future integration boundary.
 void main() => runApp(const SanskritNetworkApp());
 
@@ -23,7 +23,7 @@ const cream = Color(0xFFFFF9EC);
 class AppConfig {
   AppConfig._();
 
-  // Keep true during demo. Change only after BackendDataSource is implemented.
+  // Keep true during demo. Change only after real backend repositories are implemented.
   static const bool useDemoData = true;
 
   static String get dataMode => useDemoData ? 'Demo Mode' : 'Backend Mode';
@@ -32,6 +32,7 @@ class AppConfig {
 abstract class AppDataSource {
   String get modeName;
   bool get isDemo;
+  RepositoryHub get repositories;
 }
 
 /// Active local/demo data source. No network or database connection.
@@ -43,6 +44,9 @@ class DemoDataSource implements AppDataSource {
 
   @override
   bool get isDemo => true;
+
+  @override
+  RepositoryHub get repositories => DemoRepositories.instance;
 }
 
 /// Future backend adapter boundary.
@@ -56,6 +60,11 @@ class BackendDataSource implements AppDataSource {
 
   @override
   bool get isDemo => false;
+
+  @override
+  RepositoryHub get repositories => throw UnimplementedError(
+        'Backend repositories must be implemented before enabling Backend Mode.',
+      );
 }
 
 /// One app-wide data-source selector. Demo remains active in V11.
@@ -66,6 +75,94 @@ class AppData {
       ? const DemoDataSource()
       : const BackendDataSource();
 }
+
+
+// -----------------------------------------------------------------------------
+// V12 REPOSITORY LAYER
+// Repositories keep data operations separate from widgets/screens.
+// V12 keeps the existing V9/V10 UI behavior intact; these repositories are
+// the clean integration point for moving each feature from demo to backend.
+// No extra package or pubspec.yaml change is required.
+// -----------------------------------------------------------------------------
+
+abstract class AppRepository<T> {
+  List<T> getAll();
+  void add(T item);
+  void remove(T item);
+  void clear();
+}
+
+/// Simple in-memory repository used only by the demo implementation.
+class InMemoryRepository<T> implements AppRepository<T> {
+  final List<T> _items;
+
+  InMemoryRepository([List<T>? initialItems])
+      : _items = List<T>.from(initialItems ?? const []);
+
+  @override
+  List<T> getAll() => List<T>.unmodifiable(_items);
+
+  @override
+  void add(T item) {
+    _items.add(item);
+  }
+
+  @override
+  void remove(T item) {
+    _items.remove(item);
+  }
+
+  @override
+  void clear() {
+    _items.clear();
+  }
+}
+
+/// Feature-wise repository collection. UI screens should eventually receive
+/// only the repository they need, rather than accessing backend SDKs directly.
+class RepositoryHub {
+  final AppRepository<DemoPostData> posts;
+  final AppRepository<DemoJob> jobs;
+  final AppRepository<NetworkPerson> connections;
+  final AppRepository<DemoChat> chats;
+
+  RepositoryHub({
+    required this.posts,
+    required this.jobs,
+    required this.connections,
+    required this.chats,
+  });
+}
+
+/// Demo repository collection. Existing screens still use their current
+/// V9/V10 demo state; these repositories establish the migration boundary.
+class DemoRepositoryHub extends RepositoryHub {
+  DemoRepositoryHub()
+      : super(
+          posts: InMemoryRepository<DemoPostData>(),
+          jobs: InMemoryRepository<DemoJob>(),
+          connections: InMemoryRepository<NetworkPerson>(),
+          chats: InMemoryRepository<DemoChat>(),
+        );
+}
+
+/// Shared repositories for the active demo session.
+class DemoRepositories {
+  DemoRepositories._();
+  static final RepositoryHub instance = DemoRepositoryHub();
+}
+
+/// Contract for a future server-backed repository collection.
+/// Implement each repository with Firebase or REST API calls later.
+abstract class BackendRepositoryHub extends RepositoryHub {
+  BackendRepositoryHub({
+    required super.posts,
+    required super.jobs,
+    required super.connections,
+    required super.chats,
+  });
+}
+
 
 // Shared key lets the existing tab screens open the main navigation drawer.
 final GlobalKey<ScaffoldState> mainNavigationScaffoldKey = GlobalKey<ScaffoldState>();
