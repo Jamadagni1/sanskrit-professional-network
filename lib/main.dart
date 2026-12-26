@@ -2,7 +2,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-// V28: Sanskrit community networking polish + Sanskrit AI Assistant preview + Events & Competitions inside Jobs.
+// V29: Advanced Networking & Community Discovery — connection management, community directory and networking dashboard.
+// Built on V28; Sanskrit AI Assistant and Events & Competitions remain included.
 // Launcher icon source: assets/sanskrit_network_logo.png (configured in pubspec.yaml).
 // Supabase credentials are intentionally blank. Demo data remains active until the final connection step.
 // Demo is active. Feature repositories are separated from UI for future migration. Existing sample interactions remain local/in-memory and reset
@@ -531,6 +532,24 @@ class _MainNavigationState extends State<MainNavigation> {
         _drawerItem(Icons.chat_bubble_outline, tr('Messages'), 3),
         _drawerItem(Icons.work_outline, tr('Jobs & Opportunities'), 4),
         ListTile(
+          leading: const Icon(Icons.hub_outlined, color: navy),
+          title: const Text('Networking Dashboard', style: TextStyle(color: navy, fontWeight: FontWeight.w600)),
+          subtitle: const Text('आपकी community activity का overview'),
+          onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const NetworkingDashboardScreen())); },
+        ),
+        ListTile(
+          leading: const Icon(Icons.person_add_alt_1_outlined, color: navy),
+          title: const Text('Connection Requests', style: TextStyle(color: navy, fontWeight: FontWeight.w600)),
+          subtitle: const Text('Received और sent requests manage करें'),
+          onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const ConnectionRequestsScreen())); },
+        ),
+        ListTile(
+          leading: const Icon(Icons.account_balance_outlined, color: navy),
+          title: const Text('Sanskrit Community Directory', style: TextStyle(color: navy, fontWeight: FontWeight.w600)),
+          subtitle: const Text('Universities, colleges और institutions खोजें'),
+          onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const SanskritInstitutionDirectoryScreen())); },
+        ),
+        ListTile(
           leading: const Icon(Icons.auto_awesome, color: navy),
           title: const Text('Sanskrit AI Assistant', style: TextStyle(color: navy, fontWeight: FontWeight.w600)),
           subtitle: const Text('व्याकरण • अनुवाद • श्लोक • अध्ययन'),
@@ -548,10 +567,10 @@ class _MainNavigationState extends State<MainNavigation> {
         ListTile(leading: const Icon(Icons.settings_outlined, color: navy), title: Text(tr('Settings'), style: TextStyle(color: navy, fontWeight: FontWeight.w600)), onTap: _openSettings),
         ListTile(leading: const Icon(Icons.info_outline, color: navy), title: Text(tr('About the Platform'), style: TextStyle(color: navy, fontWeight: FontWeight.w600)), onTap: () {
           Navigator.pop(context);
-          showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V28 Sanskrit Community Network', children: const [Text('संस्कृत जगत के विद्यार्थियों, शिक्षकों, शोधकर्ताओं और संस्थानों को जोड़ने का एक मंच।')]);
+          showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V29 Advanced Networking & Community Discovery', children: const [Text('संस्कृत जगत के विद्यार्थियों, शिक्षकों, शोधकर्ताओं और संस्थानों को जोड़ने का एक मंच।')]);
         }),
         const Spacer(),
-        const Padding(padding: EdgeInsets.all(14), child: Text('Version 28 • Sanskrit Community Network', style: TextStyle(color: Colors.black45, fontSize: 11))),
+        const Padding(padding: EdgeInsets.all(14), child: Text('Version 29 • Advanced Networking & Community Discovery', style: TextStyle(color: Colors.black45, fontSize: 11))),
       ])),
     ),
     body: IndexedStack(index: index, children: pages),
@@ -3127,7 +3146,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.admin_panel_settings_outlined, color: navy), title: const Text('Admin Support Dashboard (Demo)'), subtitle: const Text('Demo admin replies aur ticket status manage karein'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminSupportDashboardScreen()))),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.verified_user_outlined, color: navy), title: const Text('Scholar & Teacher Verification'), subtitle: const Text('Verification application, eligibility aur badge status'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ScholarVerificationScreen()))),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.admin_panel_settings_outlined, color: navy), title: const Text('Verification Admin Dashboard (Demo)'), subtitle: const Text('Applications review, approve ya reject karein'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const VerificationAdminScreen()))),
-      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.info_outline, color: navy), title: const Text('About'), subtitle: const Text('Sanskrit Professional Network • V27 Scholar Verification'), trailing: const Icon(Icons.chevron_right), onTap: () => showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V28 Sanskrit Community Network')),
+      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.info_outline, color: navy), title: const Text('About'), subtitle: const Text('Sanskrit Professional Network • V29 Networking & Community Discovery'), trailing: const Icon(Icons.chevron_right), onTap: () => showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V29 Advanced Networking & Community Discovery')),
       const SizedBox(height: 14),
       SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: _logout, icon: const Icon(Icons.logout), label: const Text('Logout (Demo)'))),
       const SizedBox(height: 20),
@@ -3136,6 +3155,132 @@ class _SettingsScreenState extends State<SettingsScreen> {
   );
 
   Widget _heading(String title) => Padding(padding: const EdgeInsets.only(top: 7, bottom: 4), child: Text(title, style: const TextStyle(color: navy, fontSize: 15, fontWeight: FontWeight.bold)));
+}
+
+// V29 demo-only connection request store. Replace with Supabase tables at backend integration.
+class DemoConnectionRequest {
+  final String name, role, institution, location, expertise;
+  bool accepted;
+  bool dismissed;
+  DemoConnectionRequest(this.name, this.role, this.institution, this.location, this.expertise,
+      {this.accepted = false, this.dismissed = false});
+}
+
+class ConnectionRequestsScreen extends StatefulWidget {
+  const ConnectionRequestsScreen({super.key});
+  @override State<ConnectionRequestsScreen> createState() => _ConnectionRequestsScreenState();
+}
+class _ConnectionRequestsScreenState extends State<ConnectionRequestsScreen> {
+  int tab = 0;
+  final received = <DemoConnectionRequest>[
+    DemoConnectionRequest('डॉ. कविता त्रिपाठी', 'विभागाध्यक्ष', 'मध्यभारत संस्कृत विश्वविद्यालय', 'जयपुर', 'वेद • मीमांसा'),
+    DemoConnectionRequest('माधव शुक्ल', 'कवि एवं लेखक', 'स्वतंत्र लेखक', 'लखनऊ', 'संस्कृत काव्य • रचनात्मक लेखन'),
+    DemoConnectionRequest('सिया शर्मा', 'MA संस्कृत विद्यार्थी', 'केन्द्रीय संस्कृत विश्वविद्यालय', 'नई दिल्ली', 'संस्कृत साहित्य'),
+  ];
+  final sent = <DemoConnectionRequest>[
+    DemoConnectionRequest('प्रो. शालिनी वर्मा', 'विभागाध्यक्ष', 'राजस्थान संस्कृत विश्वविद्यालय', 'जयपुर', 'मीमांसा • वेद अध्ययन'),
+    DemoConnectionRequest('डॉ. नीलम जोशी', 'शोधार्थी (PhD)', 'दिल्ली विश्वविद्यालय', 'दिल्ली', 'संस्कृत नाट्यशास्त्र'),
+  ];
+  @override Widget build(BuildContext context) {
+    final list = tab == 0 ? received.where((r) => !r.dismissed && !r.accepted).toList() : sent;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Connection Requests')),
+      body: Column(children: [
+        Padding(padding: const EdgeInsets.all(14), child: Row(children: [
+          Expanded(child: _tabButton('Received (${received.where((r) => !r.dismissed && !r.accepted).length})', 0)),
+          const SizedBox(width: 9), Expanded(child: _tabButton('Sent (${sent.length})', 1)),
+        ])),
+        Expanded(child: list.isEmpty ? const Center(child: Text('अभी कोई pending request नहीं है।')) : ListView.builder(
+          padding: const EdgeInsets.fromLTRB(14, 0, 14, 18), itemCount: list.length,
+          itemBuilder: (context, i) {
+            final r = list[i];
+            return Card(color: Colors.white, margin: const EdgeInsets.only(bottom: 11), child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [CircleAvatar(backgroundColor: navy, child: Text(r.name.characters.first, style: const TextStyle(color: gold, fontWeight: FontWeight.bold))), const SizedBox(width: 10), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(r.name, style: const TextStyle(fontWeight: FontWeight.bold, color: navy)), Text(r.role, style: const TextStyle(fontSize: 12)), Text('${r.institution} • ${r.location}', style: const TextStyle(fontSize: 11, color: Colors.black54))]))]),
+              const SizedBox(height: 8), Text(r.expertise, style: const TextStyle(color: blue, fontSize: 12)),
+              if (tab == 0) ...[const Divider(height: 20), Row(children: [Expanded(child: OutlinedButton(onPressed: () => setState(() => r.dismissed = true), child: const Text('Ignore'))), const SizedBox(width: 9), Expanded(child: FilledButton(onPressed: () { setState(() => r.accepted = true); _recordDemoNotification('Connection accepted', 'आपने ${r.name} की connection request स्वीकार की।', 'connection'); ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${r.name} अब आपके connections में हैं।'))); }, style: FilledButton.styleFrom(backgroundColor: navy), child: const Text('Accept')))])]
+              else const Padding(padding: EdgeInsets.only(top: 10), child: Chip(label: Text('Request sent • Demo'))),
+            ])));
+          },
+        )),
+      ]),
+    );
+  }
+  Widget _tabButton(String label, int value) => FilledButton.tonal(onPressed: () => setState(() => tab = value), style: FilledButton.styleFrom(backgroundColor: tab == value ? gold.withOpacity(.35) : Colors.white, foregroundColor: navy), child: Text(label));
+}
+
+class SanskritInstitution {
+  final String name, type, city, focus, description;
+  const SanskritInstitution(this.name, this.type, this.city, this.focus, this.description);
+}
+
+class SanskritInstitutionDirectoryScreen extends StatefulWidget {
+  const SanskritInstitutionDirectoryScreen({super.key});
+  @override State<SanskritInstitutionDirectoryScreen> createState() => _SanskritInstitutionDirectoryScreenState();
+}
+class _SanskritInstitutionDirectoryScreenState extends State<SanskritInstitutionDirectoryScreen> {
+  final controller = TextEditingController();
+  String type = 'सभी';
+  final institutions = const <SanskritInstitution>[
+    SanskritInstitution('केन्द्रीय संस्कृत विश्वविद्यालय', 'विश्वविद्यालय', 'नई दिल्ली', 'शास्त्र • साहित्य • शिक्षा', 'संस्कृत अध्ययन, अध्यापन और शोध से जुड़ा केंद्रीय संस्थान।'),
+    SanskritInstitution('सम्पूर्णानन्द संस्कृत विश्वविद्यालय', 'विश्वविद्यालय', 'वाराणसी', 'वेद • व्याकरण • दर्शन', 'परंपरागत एवं आधुनिक संस्कृत अध्ययन का विश्वविद्यालय।'),
+    SanskritInstitution('राष्ट्रीय संस्कृत विश्वविद्यालय', 'विश्वविद्यालय', 'तिरुपति', 'संस्कृत • शास्त्र • शोध', 'संस्कृत और पारंपरिक शास्त्रों में उच्च शिक्षा।'),
+    SanskritInstitution('काशी हिन्दू विश्वविद्यालय — संस्कृत विद्या धर्म विज्ञान संकाय', 'विश्वविद्यालय विभाग', 'वाराणसी', 'संस्कृत साहित्य • धर्मशास्त्र', 'संस्कृत और संबंधित विषयों में शिक्षण एवं अनुसंधान।'),
+    SanskritInstitution('दिल्ली विश्वविद्यालय — संस्कृत विभाग', 'विश्वविद्यालय विभाग', 'दिल्ली', 'भाषा • साहित्य • शोध', 'संस्कृत भाषा और साहित्य का अकादमिक अध्ययन।'),
+    SanskritInstitution('उस्मानिया विश्वविद्यालय — संस्कृत विभाग', 'विश्वविद्यालय विभाग', 'हैदराबाद', 'संस्कृत साहित्य • नाटक', 'संस्कृत अध्ययन, अध्यापन और शोध गतिविधियाँ।'),
+    SanskritInstitution('राजस्थान संस्कृत विश्वविद्यालय', 'विश्वविद्यालय', 'जयपुर', 'वेद • मीमांसा • संस्कृत शिक्षा', 'संस्कृत और पारंपरिक ज्ञान-विषयों पर केंद्रित विश्वविद्यालय।'),
+    SanskritInstitution('गुरुकुल संस्कृत महाविद्यालय', 'महाविद्यालय', 'हरिद्वार', 'वेदाध्ययन • संस्कृत संभाषण', 'गुरुकुल परंपरा में संस्कृत एवं शास्त्रीय अध्ययन।'),
+  ];
+  List<SanskritInstitution> get filtered {
+    final q = controller.text.trim().toLowerCase();
+    return institutions.where((x) => (type == 'सभी' || x.type == type) && (q.isEmpty || '${x.name} ${x.type} ${x.city} ${x.focus}'.toLowerCase().contains(q))).toList();
+  }
+  @override void dispose() { controller.dispose(); super.dispose(); }
+  @override Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Sanskrit Community Directory')),
+    body: Column(children: [
+      Padding(padding: const EdgeInsets.all(14), child: TextField(controller: controller, onChanged: (_) => setState(() {}), decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'संस्था, शहर या विषय खोजें...'))),
+      SizedBox(height: 45, child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 10), children: ['सभी', 'विश्वविद्यालय', 'विश्वविद्यालय विभाग', 'महाविद्यालय'].map((v) => Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: ChoiceChip(label: Text(v), selected: type == v, onSelected: (_) => setState(() => type = v))).toList())),
+      Expanded(child: ListView.builder(padding: const EdgeInsets.all(13), itemCount: filtered.length, itemBuilder: (context, i) {
+        final x = filtered[i];
+        return Card(color: Colors.white, margin: const EdgeInsets.only(bottom: 10), child: ListTile(
+          leading: const CircleAvatar(backgroundColor: navy, child: Icon(Icons.account_balance, color: gold)),
+          title: Text(x.name, style: const TextStyle(fontWeight: FontWeight.bold, color: navy)),
+          subtitle: Padding(padding: const EdgeInsets.only(top: 5), child: Text('${x.type} • ${x.city}\n${x.focus}\n${x.description}', style: const TextStyle(height: 1.35))),
+          isThreeLine: true, trailing: const Icon(Icons.info_outline, color: blue),
+          onTap: () => showDialog(context: context, builder: (_) => AlertDialog(title: Text(x.name), content: Text('${x.type}\n${x.city}\n\n${x.description}\n\nविषय: ${x.focus}\n\nयह directory demo entries पर आधारित है; आधिकारिक संपर्क विवरण बाद में जोड़े जाएंगे.'), actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('बंद करें'))])),
+        ));
+      })),
+      const Padding(padding: EdgeInsets.all(10), child: Text('Directory में अभी sample entries हैं। संस्था की आधिकारिक जानकारी और संपर्क विवरण बाद में verify करके जोड़े जाएंगे।', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: Colors.black54))),
+    ]),
+  );
+}
+
+class NetworkingDashboardScreen extends StatelessWidget {
+  const NetworkingDashboardScreen({super.key});
+  @override Widget build(BuildContext context) {
+    final people = _repositoryList<NetworkPerson>(AppRepositories.instance.connections, [
+      NetworkPerson('डॉ. आर्या शर्मा', 'सहायक प्राध्यापक', 'काशी हिन्दू विश्वविद्यालय', 'संस्कृत साहित्य • काव्यशास्त्र', 'वाराणसी', badgeType: VerifiedBadgeStyle.academic, connected: true),
+      NetworkPerson('आदित्य मिश्रा', 'शोधार्थी', 'दिल्ली विश्वविद्यालय', 'पाणिनीय व्याकरण • भाषा-विज्ञान', 'दिल्ली', connected: true),
+      NetworkPerson('प्रो. मीरा नायर', 'प्राध्यापक', 'केन्द्रीय संस्कृत विश्वविद्यालय', 'वेद • दर्शन • अनुसन्धान', 'नई दिल्ली'),
+      NetworkPerson('आचार्य विवेक शास्त्री', 'आचार्य', 'गुरुकुल संस्कृत महाविद्यालय', 'वेदाध्ययन • संस्कृत संभाषण', 'हरिद्वार'),
+    ]);
+    final connected = people.where((p) => p.connected).length;
+    return Scaffold(appBar: AppBar(title: const Text('Networking Dashboard')), body: ListView(padding: const EdgeInsets.all(16), children: [
+      Container(padding: const EdgeInsets.all(18), decoration: BoxDecoration(gradient: const LinearGradient(colors: [navy, blue]), borderRadius: BorderRadius.circular(18)), child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('संस्कृत जगत से जुड़ें', style: TextStyle(color: gold, fontSize: 21, fontWeight: FontWeight.bold)), SizedBox(height: 6), Text('अपने विचार साझा करें, विद्वानों से परिचित हों और संस्कृत समुदाय को मजबूत बनाएं।', style: TextStyle(color: Colors.white, height: 1.4))])),
+      const SizedBox(height: 15), Row(children: [Expanded(child: _metric('Community profiles', '${people.length}', Icons.people_alt_outlined)), const SizedBox(width: 10), Expanded(child: _metric('Your connections', '$connected', Icons.hub_outlined))]),
+      const SizedBox(height: 18), const Text('Quick Actions', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: navy)),
+      const SizedBox(height: 8),
+      _action(context, Icons.search, 'Advanced People Search', 'नाम, विषय, संस्था और शहर से खोजें', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProfessionalSearchScreen()))),
+      _action(context, Icons.person_add_alt_1, 'Manage Connection Requests', 'Received और sent requests देखें', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ConnectionRequestsScreen()))),
+      _action(context, Icons.account_balance, 'Institution Directory', 'Sanskrit universities और institutions खोजें', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SanskritInstitutionDirectoryScreen()))),
+      _action(context, Icons.people_outline, 'Explore Connections', 'Sanskrit community के सदस्यों से परिचित हों', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ConnectionsScreen()))),
+      _action(context, Icons.notifications_none, 'Notifications', 'अपनी networking activity देखें', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen()))),
+      const SizedBox(height: 12), const Text('Profile tip: अपनी शिक्षा, विशेषज्ञता, संस्था, स्थान और रुचियाँ पूरी भरें ताकि दूसरे Sanskrit-premi आपको आसानी से खोज सकें।', style: TextStyle(color: Colors.black54, height: 1.4)),
+      const SizedBox(height: 12), const Text('V29 demo note: dashboard metrics, requests और directory entries sample/local data पर आधारित हैं। वास्तविक multi-user sync और notifications के लिए Supabase backend connection आवश्यक होगा।', style: TextStyle(fontSize: 11, color: Colors.black45)),
+    ]));
+  }
+  static Widget _metric(String title, String value, IconData icon) => Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: Colors.black12)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Icon(icon, color: blue), const SizedBox(height: 8), Text(value, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: navy)), Text(title, style: const TextStyle(fontSize: 11, color: Colors.black54))]));
+  static Widget _action(BuildContext context, IconData icon, String title, String subtitle, VoidCallback onTap) => Card(color: Colors.white, margin: const EdgeInsets.only(bottom: 8), child: ListTile(leading: CircleAvatar(backgroundColor: gold.withOpacity(.22), child: Icon(icon, color: navy)), title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600, color: navy)), subtitle: Text(subtitle, style: const TextStyle(fontSize: 12)), trailing: const Icon(Icons.chevron_right), onTap: onTap));
 }
 
 // Legacy V7 feed widget retained for compatibility.
