@@ -526,7 +526,7 @@ class _MainNavigationState extends State<MainNavigation> {
           showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V20 Verified Badge Demo', children: const [Text('संस्कृत जगत के विद्यार्थियों, शिक्षकों, शोधकर्ताओं और संस्थानों को जोड़ने का एक मंच।')]);
         }),
         const Spacer(),
-        const Padding(padding: EdgeInsets.all(14), child: Text('Version 19 • Supabase Ready', style: TextStyle(color: Colors.black45, fontSize: 11))),
+        const Padding(padding: EdgeInsets.all(14), child: Text('Version 20 • Verified Badge Demo', style: TextStyle(color: Colors.black45, fontSize: 11))),
       ])),
     ),
     body: IndexedStack(index: index, children: pages),
@@ -1174,39 +1174,6 @@ class _ProfessionalSearchScreenState extends State<ProfessionalSearchScreen> {
     _openMemberProfile(p);
   }
 
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      builder: (context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(22, 22, 22, 28),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              CircleAvatar(radius: 29, backgroundColor: navy, child: Text(p.name.substring(0, 1), style: const TextStyle(color: gold, fontSize: 22))),
-              const SizedBox(width: 12),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(p.name, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: navy)),
-                Text(p.role, style: const TextStyle(color: Colors.black54)),
-              ])),
-            ]),
-            const Divider(height: 25),
-            _detailLine(Icons.account_balance_outlined, p.institution),
-            _detailLine(Icons.location_on_outlined, p.location),
-            _detailLine(Icons.auto_awesome_outlined, p.expertise),
-            const SizedBox(height: 18),
-            SizedBox(width: double.infinity, child: FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: navy),
-              onPressed: () { setState(() => p.connected = !p.connected); Navigator.pop(context); },
-              child: Text(p.connected ? 'Connected' : 'Connect'),
-            )),
-            const SizedBox(height: 8),
-            const Text('यह demo directory है। वास्तविक प्रोफ़ाइल डेटा बाद में जोड़ा जाएगा।', style: TextStyle(fontSize: 11, color: Colors.black45)),
-          ]),
-        ),
-      ),
-    );
-  }
 
   Widget _detailLine(IconData icon, String value) => Padding(
     padding: const EdgeInsets.only(bottom: 11),
