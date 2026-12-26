@@ -2,7 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-// V21: V20.1 retained + profile navigation from Home, Chat and Jobs; feed bookmark layout fixed.
+// V22: V21 retained + demo online indicators and message sent/delivered/read ticks.
 // Launcher icon source: assets/sanskrit_network_logo.png (configured in pubspec.yaml).
 // Supabase credentials are intentionally blank. Demo data remains active until the final connection step.
 // Demo is active. Feature repositories are separated from UI for future migration. Existing sample interactions remain local/in-memory and reset
@@ -526,7 +526,7 @@ class _MainNavigationState extends State<MainNavigation> {
           showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V20 Verified Badge Demo', children: const [Text('संस्कृत जगत के विद्यार्थियों, शिक्षकों, शोधकर्ताओं और संस्थानों को जोड़ने का एक मंच।')]);
         }),
         const Spacer(),
-        const Padding(padding: EdgeInsets.all(14), child: Text('Version 21 • Profile Navigation & Feed Layout', style: TextStyle(color: Colors.black45, fontSize: 11))),
+        const Padding(padding: EdgeInsets.all(14), child: Text('Version 22 • Online Status & Message Receipts', style: TextStyle(color: Colors.black45, fontSize: 11))),
       ])),
     ),
     body: IndexedStack(index: index, children: pages),
@@ -553,14 +553,19 @@ class DemoChat {
   String lastMessage, time;
   final int unread;
   final Color avatarColor;
+  /// Demo-only presence state; real presence requires the connected backend.
+  final bool isOnline;
   final List<ChatMessage> messages = [];
-  DemoChat(this.name, this.role, this.lastMessage, this.time, this.unread, this.avatarColor);
+  DemoChat(this.name, this.role, this.lastMessage, this.time, this.unread, this.avatarColor, {this.isOnline = false});
 }
 
 class ChatMessage {
   final String text, time;
   final bool mine;
-  ChatMessage(this.text, this.time, this.mine);
+  /// Demo receipt states: false/false = sent, true/false = delivered, true/true = read.
+  bool delivered;
+  bool read;
+  ChatMessage(this.text, this.time, this.mine, {this.delivered = false, this.read = false});
 }
 
 class MessagesScreen extends StatefulWidget {
@@ -571,14 +576,14 @@ class MessagesScreen extends StatefulWidget {
 class _MessagesScreenState extends State<MessagesScreen> {
   String query = '';
   final chats = _repositoryList<DemoChat>(AppRepositories.instance.chats, [
-    DemoChat('डॉ. आर्या शर्मा', 'सहायक प्राध्यापक • BHU', 'शोधपत्र का संदर्भ भेज रही हूँ।', '10:42', 2, const Color(0xFF315A86)),
-    DemoChat('आदित्य मिश्रा', 'शोधार्थी • दिल्ली विश्वविद्यालय', 'धन्यवाद! बहुत उपयोगी जानकारी है।', '09:18', 0, const Color(0xFF8A5A36)),
-    DemoChat('प्रो. मीरा नायर', 'प्राध्यापक • केन्द्रीय संस्कृत विश्वविद्यालय', 'कल की संगोष्ठी के विषय में...', 'कल', 1, const Color(0xFF6B568D)),
-    DemoChat('आचार्य विवेक शास्त्री', 'आचार्य • हरिद्वार', 'ॐ नमः। कक्षा का समय निश्चित है।', 'सोम', 0, const Color(0xFF47745B)),
-    DemoChat('काव्या जोशी', 'अनुवादक एवं लेखिका', 'आपका अनुवाद बहुत अच्छा लगा।', 'रवि', 0, const Color(0xFF9A5872)),
-    DemoChat('डॉ. स्नेहा रेड्डी', 'सहायक प्राध्यापक • हैदराबाद', 'कार्यशाला की रूपरेखा भेज दी है।', 'सोम', 1, const Color(0xFF477A8A)),
-    DemoChat('राघव त्रिपाठी', 'विद्यार्थी • वाराणसी', 'क्या आप व्याकरण की पुस्तक सुझा सकते हैं?', 'रवि', 0, const Color(0xFF8A7440)),
-    DemoChat('भारतीय संस्कृत शोध परिषद्', 'शोध संस्था', 'आपका पेपर प्राप्त हुआ।', 'शुक्र', 0, const Color(0xFF596B85)),
+    DemoChat('डॉ. आर्या शर्मा', 'सहायक प्राध्यापक • BHU', 'शोधपत्र का संदर्भ भेज रही हूँ।', '10:42', 2, const Color(0xFF315A86), isOnline: true),
+    DemoChat('आदित्य मिश्रा', 'शोधार्थी • दिल्ली विश्वविद्यालय', 'धन्यवाद! बहुत उपयोगी जानकारी है।', '09:18', 0, const Color(0xFF8A5A36), isOnline: true),
+    DemoChat('प्रो. मीरा नायर', 'प्राध्यापक • केन्द्रीय संस्कृत विश्वविद्यालय', 'कल की संगोष्ठी के विषय में...', 'कल', 1, const Color(0xFF6B568D), isOnline: false),
+    DemoChat('आचार्य विवेक शास्त्री', 'आचार्य • हरिद्वार', 'ॐ नमः। कक्षा का समय निश्चित है।', 'सोम', 0, const Color(0xFF47745B), isOnline: true),
+    DemoChat('काव्या जोशी', 'अनुवादक एवं लेखिका', 'आपका अनुवाद बहुत अच्छा लगा।', 'रवि', 0, const Color(0xFF9A5872), isOnline: false),
+    DemoChat('डॉ. स्नेहा रेड्डी', 'सहायक प्राध्यापक • हैदराबाद', 'कार्यशाला की रूपरेखा भेज दी है।', 'सोम', 1, const Color(0xFF477A8A), isOnline: true),
+    DemoChat('राघव त्रिपाठी', 'विद्यार्थी • वाराणसी', 'क्या आप व्याकरण की पुस्तक सुझा सकते हैं?', 'रवि', 0, const Color(0xFF8A7440), isOnline: false),
+    DemoChat('भारतीय संस्कृत शोध परिषद्', 'शोध संस्था', 'आपका पेपर प्राप्त हुआ।', 'शुक्र', 0, const Color(0xFF596B85), isOnline: false),
   ]);
 
   @override Widget build(BuildContext context) {
@@ -625,7 +630,10 @@ class _MessagesScreenState extends State<MessagesScreen> {
                   contentPadding: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
                   leading: GestureDetector(
                     onTap: () => _openPublicProfileFromAnywhere(context, name: chat.name, role: chat.role),
-                    child: CircleAvatar(radius: 26, backgroundColor: chat.avatarColor, child: Text(chat.name.substring(0, 1), style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.bold))),
+                    child: Stack(clipBehavior: Clip.none, children: [
+                      CircleAvatar(radius: 26, backgroundColor: chat.avatarColor, child: Text(chat.name.substring(0, 1), style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.bold))),
+                      if (chat.isOnline) Positioned(right: -1, bottom: -1, child: Container(width: 13, height: 13, decoration: BoxDecoration(color: const Color(0xFF22C55E), shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)))),
+                    ]),
                   ),
                   title: InkWell(
                     onTap: () => _openPublicProfileFromAnywhere(context, name: chat.name, role: chat.role),
@@ -678,13 +686,23 @@ class _DemoChatScreenState extends State<DemoChatScreen> {
   void sendMessage() {
     final text = controller.text.trim();
     if (text.isEmpty) return;
+    final sentAt = TimeOfDay.now().format(context);
+    final outgoing = ChatMessage(text, sentAt, true);
     setState(() {
-      final sentAt = TimeOfDay.now().format(context);
-      messages.add(ChatMessage(text, sentAt, true));
+      messages.add(outgoing);
       widget.chat.lastMessage = text;
       widget.chat.time = sentAt;
       _recordDemoNotification('नया संदेश', '${widget.chat.name} के साथ बातचीत में संदेश भेजा।', 'message');
       controller.clear();
+    });
+    // Simulated receipts for the demo. Supabase realtime will replace these timers later.
+    Future.delayed(const Duration(milliseconds: 1200), () {
+      if (!mounted || !messages.contains(outgoing)) return;
+      setState(() => outgoing.delivered = true);
+    });
+    Future.delayed(const Duration(seconds: 3), () {
+      if (!mounted || !messages.contains(outgoing)) return;
+      setState(() { outgoing.delivered = true; outgoing.read = true; });
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (scrollController.hasClients) scrollController.animateTo(
@@ -702,11 +720,18 @@ class _DemoChatScreenState extends State<DemoChatScreen> {
         borderRadius: BorderRadius.circular(12),
         onTap: () => _openPublicProfileFromAnywhere(context, name: widget.chat.name, role: widget.chat.role),
         child: Row(children: [
-          CircleAvatar(backgroundColor: widget.chat.avatarColor, child: Text(widget.chat.name.substring(0, 1), style: const TextStyle(color: Colors.white))),
+          Stack(clipBehavior: Clip.none, children: [
+            CircleAvatar(backgroundColor: widget.chat.avatarColor, child: Text(widget.chat.name.substring(0, 1), style: const TextStyle(color: Colors.white))),
+            if (widget.chat.isOnline) Positioned(right: -1, bottom: -1, child: Container(width: 12, height: 12, decoration: BoxDecoration(color: const Color(0xFF22C55E), shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)))),
+          ]),
           const SizedBox(width: 10),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(widget.chat.name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: navy)),
-            Text(widget.chat.role, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: Colors.black54)),
+            Row(children: [
+              if (widget.chat.isOnline) Container(width: 7, height: 7, decoration: const BoxDecoration(color: Color(0xFF22C55E), shape: BoxShape.circle)),
+              if (widget.chat.isOnline) const SizedBox(width: 4),
+              Flexible(child: Text(widget.chat.isOnline ? 'Online' : widget.chat.role, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10, color: widget.chat.isOnline ? const Color(0xFF16A34A) : Colors.black54, fontWeight: widget.chat.isOnline ? FontWeight.w600 : FontWeight.normal))),
+            ]),
           ])),
         ]),
       ),
@@ -736,7 +761,15 @@ class _DemoChatScreenState extends State<DemoChatScreen> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                 Align(alignment: Alignment.centerLeft, child: Text(m.text, style: TextStyle(color: m.mine ? Colors.white : navy, fontSize: 14))),
                 const SizedBox(height: 4),
-                Text(m.time, style: TextStyle(color: m.mine ? Colors.white60 : Colors.black38, fontSize: 9)),
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  Text(m.time, style: TextStyle(color: m.mine ? Colors.white60 : Colors.black38, fontSize: 9)),
+                  if (m.mine) ...[
+                    const SizedBox(width: 4),
+                    Icon(m.read || m.delivered ? Icons.done_all_rounded : Icons.done_rounded,
+                      size: 14,
+                      color: m.read ? const Color(0xFF69D5FF) : (m.delivered ? Colors.white70 : Colors.white54)),
+                  ],
+                ]),
               ]),
             ),
           );
