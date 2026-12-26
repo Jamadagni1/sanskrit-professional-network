@@ -542,7 +542,7 @@ class _MainNavigationState extends State<MainNavigation> {
         ListTile(leading: const Icon(Icons.settings_outlined, color: navy), title: Text(tr('Settings'), style: TextStyle(color: navy, fontWeight: FontWeight.w600)), onTap: _openSettings),
         ListTile(leading: const Icon(Icons.info_outline, color: navy), title: Text(tr('About the Platform'), style: TextStyle(color: navy, fontWeight: FontWeight.w600)), onTap: () {
           Navigator.pop(context);
-          showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V24 App Language Foundation', children: const [Text('संस्कृत जगत के विद्यार्थियों, शिक्षकों, शोधकर्ताओं और संस्थानों को जोड़ने का एक मंच।')]);
+          showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V25 Post & Comment Tools', children: const [Text('संस्कृत जगत के विद्यार्थियों, शिक्षकों, शोधकर्ताओं और संस्थानों को जोड़ने का एक मंच।')]);
         }),
         const Spacer(),
         const Padding(padding: EdgeInsets.all(14), child: Text('Version 24 • App Language Foundation', style: TextStyle(color: Colors.black45, fontSize: 11))),
@@ -1392,6 +1392,7 @@ class HomeFeedScreen extends StatefulWidget {
 
 class _HomeFeedScreenState extends State<HomeFeedScreen> {
   String feedFilter = 'सभी';
+  final Set<DemoPostData> _expandedPosts = <DemoPostData>{};
   final List<DemoPostData> posts = _repositoryList<DemoPostData>(AppRepositories.instance.posts, [
     DemoPostData(name: 'डॉ. आर्या शर्मा', role: 'संस्कृत विभाग • सहायक प्राध्यापक',
       text: 'संस्कृत भाषा केवल अतीत की धरोहर नहीं, अपितु भविष्य के ज्ञान-विज्ञान की भी सशक्त आधारशिला है। आइए, संस्कृत के अध्ययन और अनुसंधान को नई पीढ़ी तक पहुँचाएँ।',
@@ -1519,6 +1520,48 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
     )).whenComplete(controller.dispose);
   }
 
+  void _editComment(DemoPostData post, int index) {
+    final current = post.comments[index];
+    if (!current.startsWith('आप: ')) return;
+    final controller = TextEditingController(text: current.substring(4));
+    showDialog(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Edit comment'),
+      content: TextField(controller: controller, autofocus: true, minLines: 1, maxLines: 4),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+        FilledButton(onPressed: () {
+          final value = controller.text.trim();
+          if (value.isNotEmpty) setState(() => post.comments[index] = 'आप: $value');
+          Navigator.pop(ctx);
+        }, child: const Text('Save')),
+      ],
+    )).whenComplete(controller.dispose);
+  }
+
+  void _deleteComment(DemoPostData post, int index) {
+    if (!post.comments[index].startsWith('आप: ')) return;
+    showDialog(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Delete comment?'),
+      content: const Text('यह comment आपकी demo feed से हट जाएगा।'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+        FilledButton(onPressed: () {
+          setState(() => post.comments.removeAt(index));
+          Navigator.pop(ctx);
+        }, child: const Text('Delete')),
+      ],
+    ));
+  }
+
+  void _showTranslationInfo() {
+    final language = appLanguage.value;
+    showDialog(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Post translation'),
+      content: Text('Selected app language: $language. Original post content will remain unchanged. Automatic translation will be enabled after a translation service is connected; this demo build does not generate translated text yet.'),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
+    ));
+  }
+
   void _comment(DemoPostData post) {
     final c = TextEditingController();
     showModalBottomSheet(context: context, isScrollControlled: true, builder: (ctx) => Padding(
@@ -1527,11 +1570,29 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
         Text(tr('Comments'), style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: navy)),
         const SizedBox(height: 10),
         if (post.comments.isEmpty) const Text('अभी कोई comment नहीं है। पहले comment करें।'),
-        ...post.comments.map((e) => ListTile(dense: true, leading: const CircleAvatar(child: Icon(Icons.person, size: 17)), title: Text(e))),
+        ...List.generate(post.comments.length, (index) {
+          final comment = post.comments[index];
+          final isMine = comment.startsWith('आप: ');
+          return ListTile(
+            dense: true,
+            leading: const CircleAvatar(child: Icon(Icons.person, size: 17)),
+            title: Text(comment),
+            trailing: isMine ? PopupMenuButton<String>(
+              onSelected: (value) {
+                if (value == 'edit') _editComment(post, index);
+                if (value == 'delete') _deleteComment(post, index);
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'edit', child: Text('Edit comment')),
+                PopupMenuItem(value: 'delete', child: Text('Delete comment')),
+              ],
+            ) : null,
+          );
+        }),
         TextField(controller: c, decoration: const InputDecoration(hintText: 'अपना comment लिखें...')),
         const SizedBox(height: 10),
         SizedBox(width: double.infinity, child: FilledButton(onPressed: () {
-          if (c.text.trim().isNotEmpty) { setState(() => post.comments.add(c.text.trim())); _recordDemoNotification('नया comment', 'आपकी पोस्ट पर comment जोड़ा गया।', 'comment'); }
+          if (c.text.trim().isNotEmpty) { setState(() => post.comments.add('आप: ${c.text.trim()}')); _recordDemoNotification('नया comment', 'आपकी पोस्ट पर comment जोड़ा गया।', 'comment'); }
           Navigator.pop(ctx);
         }, child: const Text('Comment भेजें'))),
       ]),
@@ -1626,7 +1687,25 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
           ],
         )]),
       const SizedBox(height: 12),
-      if (post.text.isNotEmpty) Text(post.text, style: const TextStyle(height: 1.4)),
+      if (post.text.isNotEmpty) ...[
+        Text(post.text, maxLines: _expandedPosts.contains(post) ? null : 4,
+          overflow: _expandedPosts.contains(post) ? TextOverflow.visible : TextOverflow.ellipsis,
+          style: const TextStyle(height: 1.4)),
+        if (post.text.length > 220)
+          Align(alignment: Alignment.centerLeft, child: TextButton(
+            onPressed: () => setState(() {
+              if (_expandedPosts.contains(post)) { _expandedPosts.remove(post); }
+              else { _expandedPosts.add(post); }
+            }),
+            child: Text(_expandedPosts.contains(post) ? 'Show less' : 'Read more'),
+          )),
+        Align(alignment: Alignment.centerLeft, child: TextButton.icon(
+          onPressed: _showTranslationInfo,
+          icon: const Icon(Icons.translate, size: 16),
+          label: const Text('Translate post'),
+          style: TextButton.styleFrom(padding: EdgeInsets.zero),
+        )),
+      ],
       if (post.mediaType.isNotEmpty) _mediaPreview(post),
       const SizedBox(height: 8),
       Text(post.tags, style: const TextStyle(color: blue, fontWeight: FontWeight.w600)),
@@ -2531,7 +2610,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       }),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.lock_outline, color: navy), title: const Text('Password & Security'), subtitle: const Text('Account security options'), trailing: const Icon(Icons.chevron_right), onTap: () => _message('Password & Security screen जल्द आएगी')),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.help_outline, color: navy), title: const Text('Help & Support'), subtitle: const Text('सहायता और सामान्य प्रश्न'), trailing: const Icon(Icons.chevron_right), onTap: () => _message('Help & Support')),
-      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.info_outline, color: navy), title: const Text('About'), subtitle: const Text('Sanskrit Professional Network • V24 App Language Foundation'), trailing: const Icon(Icons.chevron_right), onTap: () => showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V24 App Language Foundation')),
+      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.info_outline, color: navy), title: const Text('About'), subtitle: const Text('Sanskrit Professional Network • V25 Post & Comment Tools'), trailing: const Icon(Icons.chevron_right), onTap: () => showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V25 Post & Comment Tools')),
       const SizedBox(height: 14),
       SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: _logout, icon: const Icon(Icons.logout), label: const Text('Logout (Demo)'))),
       const SizedBox(height: 20),
