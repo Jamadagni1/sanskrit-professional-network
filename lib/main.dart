@@ -2,7 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-// V18: V17 features retained + searchable jobs, job-type filters, saved jobs, and application tracking.
+// V20: V19 features retained + four-category demo Verified Badge system (Authority, Academic, PhD Scholar, Student Scholar).
 // Launcher icon source: assets/sanskrit_network_logo.png (configured in pubspec.yaml).
 // Supabase credentials are intentionally blank. Demo data remains active until the final connection step.
 // Demo is active. Feature repositories are separated from UI for future migration. Existing sample interactions remain local/in-memory and reset
@@ -523,7 +523,7 @@ class _MainNavigationState extends State<MainNavigation> {
         ListTile(leading: const Icon(Icons.settings_outlined, color: navy), title: const Text('Settings', style: TextStyle(color: navy, fontWeight: FontWeight.w600)), onTap: _openSettings),
         ListTile(leading: const Icon(Icons.info_outline, color: navy), title: const Text('About the Platform', style: TextStyle(color: navy, fontWeight: FontWeight.w600)), onTap: () {
           Navigator.pop(context);
-          showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V19 Supabase Ready', children: const [Text('संस्कृत जगत के विद्यार्थियों, शिक्षकों, शोधकर्ताओं और संस्थानों को जोड़ने का एक मंच।')]);
+          showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V20 Verified Badge Demo', children: const [Text('संस्कृत जगत के विद्यार्थियों, शिक्षकों, शोधकर्ताओं और संस्थानों को जोड़ने का एक मंच।')]);
         }),
         const Spacer(),
         const Padding(padding: EdgeInsets.all(14), child: Text('Version 19 • Supabase Ready', style: TextStyle(color: Colors.black45, fontSize: 11))),
@@ -777,11 +777,82 @@ class _DemoChatScreenState extends State<DemoChatScreen> {
 
 class NetworkPerson {
   final String name, role, institution, expertise, location;
+  /// Demo-only category. Empty means no verified badge.
+  final String badgeType;
   bool connected;
   bool following;
   bool followsMe;
   NetworkPerson(this.name, this.role, this.institution, this.expertise, this.location,
-      {this.connected = false, this.following = false, this.followsMe = false});
+      {this.badgeType = '', this.connected = false, this.following = false, this.followsMe = false});
+}
+
+class VerifiedBadgeStyle {
+  static const authority = 'authority';
+  static const academic = 'academic';
+  static const phd = 'phd';
+  static const student = 'student';
+
+  static Color color(String type) {
+    switch (type) {
+      case authority: return const Color(0xFFC87918); // orange-gold
+      case academic: return const Color(0xFFE3B927); // yellow
+      case phd: return const Color(0xFF168C91); // distinct teal for PhD scholars
+      case student: return const Color(0xFF8BCB91); // light green
+      default: return Colors.grey;
+    }
+  }
+
+  static IconData icon(String type) {
+    switch (type) {
+      case authority: return Icons.workspace_premium_rounded;
+      case academic: return Icons.school_rounded;
+      case phd: return Icons.auto_stories_rounded;
+      case student: return Icons.menu_book_rounded;
+      default: return Icons.verified_rounded;
+    }
+  }
+
+  static String label(String type) {
+    switch (type) {
+      case authority: return 'Distinguished Authority';
+      case academic: return 'Verified Academic';
+      case phd: return 'Verified PhD Scholar';
+      case student: return 'Student Scholar';
+      default: return 'Verified';
+    }
+  }
+}
+
+class VerifiedBadge extends StatelessWidget {
+  final String type;
+  final bool showLabel;
+  const VerifiedBadge({super.key, required this.type, this.showLabel = false});
+
+  @override
+  Widget build(BuildContext context) {
+    if (type.isEmpty) return const SizedBox.shrink();
+    final c = VerifiedBadgeStyle.color(type);
+    return Tooltip(
+      message: '${VerifiedBadgeStyle.label(type)} • Demo badge',
+      child: Container(
+        padding: EdgeInsets.symmetric(horizontal: showLabel ? 9 : 5, vertical: showLabel ? 6 : 4),
+        decoration: BoxDecoration(
+          color: c.withOpacity(.16),
+          borderRadius: BorderRadius.circular(30),
+          border: Border.all(color: c, width: 1.2),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(VerifiedBadgeStyle.icon(type), size: showLabel ? 16 : 17, color: c),
+          const SizedBox(width: 2),
+          Icon(Icons.check_circle, size: showLabel ? 13 : 12, color: c),
+          if (showLabel) ...[
+            const SizedBox(width: 5),
+            Text(VerifiedBadgeStyle.label(type), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: c)),
+          ],
+        ]),
+      ),
+    );
+  }
 }
 
 class ConnectionsScreen extends StatefulWidget {
@@ -793,12 +864,12 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
   int tab = 0;
   String query = '';
   final people = _repositoryList<NetworkPerson>(AppRepositories.instance.connections, [
-    NetworkPerson('डॉ. आर्या शर्मा', 'सहायक प्राध्यापक', 'काशी हिन्दू विश्वविद्यालय', 'संस्कृत साहित्य • काव्यशास्त्र', 'वाराणसी', connected: true, following: true, followsMe: true),
-    NetworkPerson('आदित्य मिश्रा', 'शोधार्थी', 'दिल्ली विश्वविद्यालय', 'पाणिनीय व्याकरण • भाषा-विज्ञान', 'दिल्ली', connected: true, followsMe: true),
-    NetworkPerson('प्रो. मीरा नायर', 'प्राध्यापक', 'केन्द्रीय संस्कृत विश्वविद्यालय', 'वेद • दर्शन • अनुसन्धान', 'नई दिल्ली', following: true, followsMe: true),
+    NetworkPerson('डॉ. आर्या शर्मा', 'सहायक प्राध्यापक', 'काशी हिन्दू विश्वविद्यालय', 'संस्कृत साहित्य • काव्यशास्त्र', 'वाराणसी', badgeType: VerifiedBadgeStyle.academic, connected: true, following: true, followsMe: true),
+    NetworkPerson('आदित्य मिश्रा', 'शोधार्थी', 'दिल्ली विश्वविद्यालय', 'पाणिनीय व्याकरण • भाषा-विज्ञान', 'दिल्ली', badgeType: VerifiedBadgeStyle.phd, connected: true, followsMe: true),
+    NetworkPerson('प्रो. मीरा नायर', 'प्राध्यापक', 'केन्द्रीय संस्कृत विश्वविद्यालय', 'वेद • दर्शन • अनुसन्धान', 'नई दिल्ली', badgeType: VerifiedBadgeStyle.academic, following: true, followsMe: true),
     NetworkPerson('आचार्य विवेक शास्त्री', 'आचार्य', 'गुरुकुल संस्कृत महाविद्यालय', 'वेदाध्ययन • संस्कृत संभाषण', 'हरिद्वार'),
     NetworkPerson('काव्या जोशी', 'अनुवादक एवं लेखिका', 'स्वतंत्र शोधकर्ता', 'अनुवाद • संस्कृत कम्प्यूटेशन', 'पुणे'),
-    NetworkPerson('डॉ. नितिन कुलकर्णी', 'शोधकर्ता', 'राष्ट्रीय संस्कृत संस्थान', 'न्याय दर्शन • पाण्डुलिपि अध्ययन', 'जयपुर'),
+    NetworkPerson('डॉ. नितिन कुलकर्णी', 'शोधकर्ता', 'राष्ट्रीय संस्कृत संस्थान', 'न्याय दर्शन • पाण्डुलिपि अध्ययन', 'जयपुर', badgeType: VerifiedBadgeStyle.phd),
     NetworkPerson('संस्कृत अध्ययन केंद्र', 'शैक्षणिक संस्था', 'स्वतंत्र संस्था', 'शिक्षा • ऑनलाइन पाठ्यक्रम', 'भारत'),
   ]);
   List<NetworkPerson> get filtered {
@@ -846,7 +917,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
       const SizedBox(width: 11),
       Expanded(child: InkWell(
         onTap: () => _openMemberProfile(p),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(p.name, style: const TextStyle(fontWeight: FontWeight.bold, color: navy, fontSize: 15)), Text(p.role, style: const TextStyle(color: Colors.black87, fontSize: 13)), const SizedBox(height: 3), Text(p.institution, style: const TextStyle(color: Colors.black54, fontSize: 12)), Text(p.location, style: const TextStyle(color: Colors.black45, fontSize: 11))]),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Row(children: [Flexible(child: Text(p.name, style: const TextStyle(fontWeight: FontWeight.bold, color: navy, fontSize: 15))), if (p.badgeType.isNotEmpty) ...[const SizedBox(width: 5), VerifiedBadge(type: p.badgeType)]]), Text(p.role, style: const TextStyle(color: Colors.black87, fontSize: 13)), const SizedBox(height: 3), Text(p.institution, style: const TextStyle(color: Colors.black54, fontSize: 12)), Text(p.location, style: const TextStyle(color: Colors.black45, fontSize: 11))]),
       )),
       const Icon(Icons.more_horiz, color: Colors.black45)
     ]),
@@ -869,18 +940,26 @@ class _ProfessionalSearchScreenState extends State<ProfessionalSearchScreen> {
   String institutionFilter = 'सभी संस्थाएँ';
 
   final List<NetworkPerson> directory = [
-    NetworkPerson('डॉ. आर्या शर्मा', 'सहायक प्राध्यापक', 'काशी हिन्दू विश्वविद्यालय', 'संस्कृत साहित्य • काव्यशास्त्र', 'वाराणसी', connected: true),
+    NetworkPerson('डॉ. आर्या शर्मा', 'सहायक प्राध्यापक', 'काशी हिन्दू विश्वविद्यालय', 'संस्कृत साहित्य • काव्यशास्त्र', 'वाराणसी', badgeType: VerifiedBadgeStyle.academic, connected: true),
     NetworkPerson('आदित्य मिश्रा', 'शोधार्थी', 'दिल्ली विश्वविद्यालय', 'पाणिनीय व्याकरण • भाषा-विज्ञान', 'दिल्ली'),
     NetworkPerson('प्रो. मीरा नायर', 'प्राध्यापक', 'केन्द्रीय संस्कृत विश्वविद्यालय', 'वेद • दर्शन • अनुसन्धान', 'नई दिल्ली'),
     NetworkPerson('आचार्य विवेक शास्त्री', 'आचार्य', 'गुरुकुल संस्कृत महाविद्यालय', 'वेदाध्ययन • संस्कृत संभाषण', 'हरिद्वार'),
     NetworkPerson('काव्या जोशी', 'अनुवादक एवं लेखिका', 'स्वतंत्र शोधकर्ता', 'अनुवाद • संस्कृत कम्प्यूटेशन', 'पुणे'),
-    NetworkPerson('डॉ. नितिन कुलकर्णी', 'शोधकर्ता', 'राष्ट्रीय संस्कृत संस्थान', 'न्याय दर्शन • पाण्डुलिपि अध्ययन', 'जयपुर'),
+    NetworkPerson('डॉ. नितिन कुलकर्णी', 'शोधकर्ता', 'राष्ट्रीय संस्कृत संस्थान', 'न्याय दर्शन • पाण्डुलिपि अध्ययन', 'जयपुर', badgeType: VerifiedBadgeStyle.phd),
     NetworkPerson('संस्कृत अध्ययन केंद्र', 'शैक्षणिक संस्था', 'स्वतंत्र संस्था', 'शिक्षा • ऑनलाइन पाठ्यक्रम', 'भारत'),
-    NetworkPerson('राघव त्रिपाठी', 'विद्यार्थी', 'सम्पूर्णानन्द संस्कृत विश्वविद्यालय', 'ज्योतिष • धर्मशास्त्र', 'वाराणसी'),
-    NetworkPerson('प्रो. शालिनी वर्मा', 'विभागाध्यक्ष', 'राजस्थान संस्कृत विश्वविद्यालय', 'मीमांसा • वेद अध्ययन', 'जयपुर'),
+    NetworkPerson('राघव त्रिपाठी', 'विद्यार्थी', 'सम्पूर्णानन्द संस्कृत विश्वविद्यालय', 'ज्योतिष • धर्मशास्त्र', 'वाराणसी', badgeType: VerifiedBadgeStyle.student),
+    NetworkPerson('प्रो. शालिनी वर्मा', 'विभागाध्यक्ष', 'राजस्थान संस्कृत विश्वविद्यालय', 'मीमांसा • वेद अध्ययन', 'जयपुर', badgeType: VerifiedBadgeStyle.authority),
     NetworkPerson('माधव शुक्ल', 'कवि एवं लेखक', 'स्वतंत्र लेखक', 'संस्कृत काव्य • रचनात्मक लेखन', 'लखनऊ'),
     NetworkPerson('डॉ. स्नेहा रेड्डी', 'सहायक प्राध्यापक', 'उस्मानिया विश्वविद्यालय', 'संस्कृत नाटक • साहित्य', 'हैदराबाद'),
     NetworkPerson('भारतीय संस्कृत शोध परिषद्', 'शोध संस्था', 'राष्ट्रीय संस्था', 'शोध • पाण्डुलिपि • प्रकाशन', 'नई दिल्ली'),
+    NetworkPerson('डॉ. राजेश शर्मा', 'कुलपति', 'आदर्श संस्कृत विश्वविद्यालय', 'संस्कृत शिक्षा • विश्वविद्यालय प्रशासन', 'वाराणसी', badgeType: VerifiedBadgeStyle.authority),
+    NetworkPerson('डॉ. मीरा मिश्रा', 'प्रति-कुलपति', 'राष्ट्रीय संस्कृत विश्वविद्यालय', 'शोध नीति • अकादमिक नेतृत्व', 'नई दिल्ली', badgeType: VerifiedBadgeStyle.authority),
+    NetworkPerson('प्रो. अरविंद शुक्ल', 'निदेशक', 'भारतीय शास्त्र अध्ययन संस्थान', 'संस्कृत अनुसन्धान • संस्थान प्रबंधन', 'भोपाल', badgeType: VerifiedBadgeStyle.authority),
+    NetworkPerson('डॉ. सुरेश पाण्डेय', 'कुलसचिव', 'काशी संस्कृत विश्वविद्यालय', 'शैक्षणिक प्रशासन • शासन', 'वाराणसी', badgeType: VerifiedBadgeStyle.authority),
+    NetworkPerson('डॉ. कविता त्रिपाठी', 'विभागाध्यक्ष', 'मध्यभारत संस्कृत विश्वविद्यालय', 'वेद • मीमांसा', 'जयपुर', badgeType: VerifiedBadgeStyle.authority),
+    NetworkPerson('डॉ. नीलम जोशी', 'शोधार्थी (PhD)', 'दिल्ली विश्वविद्यालय', 'संस्कृत नाट्यशास्त्र', 'दिल्ली', badgeType: VerifiedBadgeStyle.phd),
+    NetworkPerson('अभिषेक वर्मा', 'PhD Research Scholar', 'सम्पूर्णानन्द संस्कृत विश्वविद्यालय', 'पाणिनीय व्याकरण', 'वाराणसी', badgeType: VerifiedBadgeStyle.phd),
+    NetworkPerson('सिया शर्मा', 'MA संस्कृत विद्यार्थी', 'केन्द्रीय संस्कृत विश्वविद्यालय', 'संस्कृत साहित्य', 'नई दिल्ली', badgeType: VerifiedBadgeStyle.student),
   ];
 
   List<NetworkPerson> get results {
@@ -1048,7 +1127,7 @@ class _ProfessionalSearchScreenState extends State<ProfessionalSearchScreen> {
           Expanded(child: InkWell(
             onTap: () => _openMemberProfile(p),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(p.name, style: const TextStyle(fontWeight: FontWeight.bold, color: navy, fontSize: 15)),
+              Row(children: [Flexible(child: Text(p.name, style: const TextStyle(fontWeight: FontWeight.bold, color: navy, fontSize: 15))), if (p.badgeType.isNotEmpty) ...[const SizedBox(width: 5), VerifiedBadge(type: p.badgeType)]]),
               Text(p.role, style: const TextStyle(fontSize: 13)),
               const SizedBox(height: 3),
               Text(p.institution, style: const TextStyle(fontSize: 12, color: Colors.black54)),
@@ -1925,7 +2004,16 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(p.name, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: navy)),
+              Row(children: [
+                Flexible(child: Text(p.name, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: navy))),
+                if (p.badgeType.isNotEmpty) ...[const SizedBox(width: 8), VerifiedBadge(type: p.badgeType)],
+              ]),
+              if (p.badgeType.isNotEmpty) ...[
+                const SizedBox(height: 7),
+                VerifiedBadge(type: p.badgeType, showLabel: true),
+                const SizedBox(height: 5),
+                const Text('यह केवल badge design का demo है; वास्तविक verification नहीं हुई है।', style: TextStyle(fontSize: 11, color: Colors.black54)),
+              ],
               const SizedBox(height: 4),
               Text(p.role, style: const TextStyle(fontSize: 15, color: Colors.black87)),
               const SizedBox(height: 5),
@@ -2139,7 +2227,7 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
             child: const CircleAvatar(radius: 48, backgroundColor: gold, child: CircleAvatar(radius: 44, backgroundColor: Colors.white, child: Icon(Icons.person, size: 54, color: navy))),
           ),
         ),
-        const Positioned(right: 18, bottom: 12, child: Icon(Icons.verified, color: gold, size: 25)),
+        const Positioned(right: 18, bottom: 12, child: Icon(Icons.account_circle_outlined, color: gold, size: 25)),
       ]),
       const SizedBox(height: 52),
       Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -2147,6 +2235,19 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
         const SizedBox(height: 4), Text(headline, style: const TextStyle(fontSize: 14, color: Colors.black87)),
         const SizedBox(height: 5), Text(institution, style: const TextStyle(color: Colors.black54, fontSize: 13)),
         const SizedBox(height: 5), Row(children: [const Icon(Icons.location_on_outlined, size: 15, color: Colors.black54), const SizedBox(width: 3), Text(location, style: const TextStyle(color: Colors.black54, fontSize: 12))]),
+        const SizedBox(height: 13),
+        Container(padding: const EdgeInsets.all(13), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(15), border: Border.all(color: Colors.black12)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Verified Badge Preview • Demo', style: TextStyle(fontWeight: FontWeight.bold, color: navy)),
+          const SizedBox(height: 10),
+          Wrap(spacing: 8, runSpacing: 8, children: const [
+            VerifiedBadge(type: VerifiedBadgeStyle.authority, showLabel: true),
+            VerifiedBadge(type: VerifiedBadgeStyle.academic, showLabel: true),
+            VerifiedBadge(type: VerifiedBadgeStyle.phd, showLabel: true),
+            VerifiedBadge(type: VerifiedBadgeStyle.student, showLabel: true),
+          ]),
+          const SizedBox(height: 8),
+          const Text('सभी उदाहरण केवल design preview हैं; कोई वास्तविक सदस्य verified नहीं है।', style: TextStyle(fontSize: 11, color: Colors.black54)),
+        ])),
         const SizedBox(height: 15),
         Row(children: [
           Expanded(child: FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: navy), onPressed: _showEdit, icon: const Icon(Icons.edit, size: 17), label: const Text('Edit Profile'))),
@@ -2244,7 +2345,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       }),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.lock_outline, color: navy), title: const Text('Password & Security'), subtitle: const Text('Account security options'), trailing: const Icon(Icons.chevron_right), onTap: () => _message('Password & Security screen जल्द आएगी')),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.help_outline, color: navy), title: const Text('Help & Support'), subtitle: const Text('सहायता और सामान्य प्रश्न'), trailing: const Icon(Icons.chevron_right), onTap: () => _message('Help & Support')),
-      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.info_outline, color: navy), title: const Text('About'), subtitle: const Text('Sanskrit Professional Network • V19 Supabase Ready'), trailing: const Icon(Icons.chevron_right), onTap: () => showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V19 Supabase Ready')),
+      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.info_outline, color: navy), title: const Text('About'), subtitle: const Text('Sanskrit Professional Network • V20 Verified Badge Demo'), trailing: const Icon(Icons.chevron_right), onTap: () => showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V20 Verified Badge Demo')),
       const SizedBox(height: 14),
       SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: _logout, icon: const Icon(Icons.logout), label: const Text('Logout (Demo)'))),
       const SizedBox(height: 20),
