@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 
-// V13: V12 features retained + Android launcher icon configuration support.
+// V14: V13 features retained + expanded six-feature repository foundation.
 // Launcher icon source: assets/sanskrit_network_logo.png (configured in pubspec.yaml).
-// Demo remains active; backend remains separate and unconnected.
+// Demo remains active; backend remains separate and unconnected. V14 adds notification/profile repositories.
 // Demo is active. Feature repositories are separated from UI for future migration. Existing sample interactions remain local/in-memory and reset
 // when the app restarts. BackendDataSource is a future integration boundary.
 void main() => runApp(const SanskritNetworkApp());
@@ -80,7 +80,7 @@ class AppData {
 
 
 // -----------------------------------------------------------------------------
-// V12 REPOSITORY LAYER
+// V14 REPOSITORY LAYER (expanded from V12)
 // Repositories keep data operations separate from widgets/screens.
 // V12 keeps the existing V9/V10 UI behavior intact; these repositories are
 // the clean integration point for moving each feature from demo to backend.
@@ -94,50 +94,90 @@ abstract class AppRepository<T> {
   void clear();
 }
 
-/// Simple in-memory repository used only by the demo implementation.
+/// In-memory repository for Demo Mode. Data resets when the app process ends.
 class InMemoryRepository<T> implements AppRepository<T> {
   final List<T> _items;
-
   InMemoryRepository([List<T>? initialItems])
       : _items = List<T>.from(initialItems ?? const []);
 
   @override
   List<T> getAll() => List<T>.unmodifiable(_items);
-
   @override
-  void add(T item) {
-    _items.add(item);
-  }
-
+  void add(T item) => _items.add(item);
   @override
-  void remove(T item) {
-    _items.remove(item);
-  }
-
+  void remove(T item) => _items.remove(item);
   @override
-  void clear() {
-    _items.clear();
-  }
+  void clear() => _items.clear();
 }
 
-/// Feature-wise repository collection. UI screens should eventually receive
-/// only the repository they need, rather than accessing backend SDKs directly.
+/// Notification record used by the repository layer.
+class DemoNotificationData {
+  final String id;
+  final String title;
+  final String message;
+  final String type;
+  final DateTime createdAt;
+  bool isRead;
+
+  DemoNotificationData({
+    required this.id,
+    required this.title,
+    required this.message,
+    required this.type,
+    DateTime? createdAt,
+    this.isRead = false,
+  }) : createdAt = createdAt ?? DateTime.now();
+}
+
+/// Professional profile data contract for Demo/Backend implementations.
+class ProfessionalProfileData {
+  final String id;
+  String name;
+  String headline;
+  String institution;
+  String location;
+  String about;
+  List<String> skills;
+  List<String> education;
+  List<String> experience;
+  List<String> publications;
+
+  ProfessionalProfileData({
+    required this.id,
+    this.name = '',
+    this.headline = '',
+    this.institution = '',
+    this.location = '',
+    this.about = '',
+    List<String>? skills,
+    List<String>? education,
+    List<String>? experience,
+    List<String>? publications,
+  })  : skills = List<String>.from(skills ?? const []),
+        education = List<String>.from(education ?? const []),
+        experience = List<String>.from(experience ?? const []),
+        publications = List<String>.from(publications ?? const []);
+}
+
+/// Complete feature repository collection. UI migration can happen feature by feature.
 class RepositoryHub {
   final AppRepository<DemoPostData> posts;
   final AppRepository<DemoJob> jobs;
   final AppRepository<NetworkPerson> connections;
   final AppRepository<DemoChat> chats;
+  final AppRepository<DemoNotificationData> notifications;
+  final AppRepository<ProfessionalProfileData> profiles;
 
   RepositoryHub({
     required this.posts,
     required this.jobs,
     required this.connections,
     required this.chats,
+    required this.notifications,
+    required this.profiles,
   });
 }
 
-/// Demo repository collection. Existing screens still use their current
-/// V9/V10 demo state; these repositories establish the migration boundary.
 class DemoRepositoryHub extends RepositoryHub {
   DemoRepositoryHub()
       : super(
@@ -145,24 +185,33 @@ class DemoRepositoryHub extends RepositoryHub {
           jobs: InMemoryRepository<DemoJob>(),
           connections: InMemoryRepository<NetworkPerson>(),
           chats: InMemoryRepository<DemoChat>(),
+          notifications: InMemoryRepository<DemoNotificationData>(),
+          profiles: InMemoryRepository<ProfessionalProfileData>(),
         );
 }
 
-/// Shared repositories for the active demo session.
 class DemoRepositories {
   DemoRepositories._();
   static final RepositoryHub instance = DemoRepositoryHub();
 }
 
-/// Contract for a future server-backed repository collection.
-/// Implement each repository with Firebase or REST API calls later.
+/// Backend repository collection must supply all six feature repositories
+/// before Backend Mode can be enabled.
 abstract class BackendRepositoryHub extends RepositoryHub {
   BackendRepositoryHub({
     required super.posts,
     required super.jobs,
     required super.connections,
     required super.chats,
+    required super.notifications,
+    required super.profiles,
   });
+}
+
+/// Single access point for feature repositories during the active app session.
+class AppRepositories {
+  AppRepositories._();
+  static RepositoryHub get instance => AppData.source.repositories;
 }
 
 
@@ -319,10 +368,10 @@ class _MainNavigationState extends State<MainNavigation> {
         ListTile(leading: const Icon(Icons.settings_outlined, color: navy), title: const Text('Settings', style: TextStyle(color: navy, fontWeight: FontWeight.w600)), onTap: _openSettings),
         ListTile(leading: const Icon(Icons.info_outline, color: navy), title: const Text('About the Platform', style: TextStyle(color: navy, fontWeight: FontWeight.w600)), onTap: () {
           Navigator.pop(context);
-          showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V11 Demo', children: const [Text('संस्कृत जगत के विद्यार्थियों, शिक्षकों, शोधकर्ताओं और संस्थानों को जोड़ने का एक मंच।')]);
+          showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V14 Demo', children: const [Text('संस्कृत जगत के विद्यार्थियों, शिक्षकों, शोधकर्ताओं और संस्थानों को जोड़ने का एक मंच।')]);
         }),
         const Spacer(),
-        const Padding(padding: EdgeInsets.all(14), child: Text('Version 11 • Demo', style: TextStyle(color: Colors.black45, fontSize: 11))),
+        const Padding(padding: EdgeInsets.all(14), child: Text('Version 14 • Demo', style: TextStyle(color: Colors.black45, fontSize: 11))),
       ])),
     ),
     body: IndexedStack(index: index, children: pages),
@@ -1363,7 +1412,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       }),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.lock_outline, color: navy), title: const Text('Password & Security'), subtitle: const Text('Account security options'), trailing: const Icon(Icons.chevron_right), onTap: () => _message('Password & Security screen जल्द आएगी')),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.help_outline, color: navy), title: const Text('Help & Support'), subtitle: const Text('सहायता और सामान्य प्रश्न'), trailing: const Icon(Icons.chevron_right), onTap: () => _message('Help & Support')),
-      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.info_outline, color: navy), title: const Text('About'), subtitle: const Text('Sanskrit Professional Network • V10 Demo'), trailing: const Icon(Icons.chevron_right), onTap: () => showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V11 Demo')),
+      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.info_outline, color: navy), title: const Text('About'), subtitle: const Text('Sanskrit Professional Network • V10 Demo'), trailing: const Icon(Icons.chevron_right), onTap: () => showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V14 Demo')),
       const SizedBox(height: 14),
       SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: () => _message('Logout'), icon: const Icon(Icons.logout), label: const Text('Logout (Demo)'))),
       const SizedBox(height: 20),
