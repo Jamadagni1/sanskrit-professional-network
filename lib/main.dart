@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 
-// V14: V13 features retained + expanded six-feature repository foundation.
+// V15: V14 features retained + UI screens connected to shared demo repositories.
 // Launcher icon source: assets/sanskrit_network_logo.png (configured in pubspec.yaml).
-// Demo remains active; backend remains separate and unconnected. V14 adds notification/profile repositories.
+// Demo remains active; backend remains separate and unconnected. V15 migrates feature UI state to repositories.
 // Demo is active. Feature repositories are separated from UI for future migration. Existing sample interactions remain local/in-memory and reset
 // when the app restarts. BackendDataSource is a future integration boundary.
 void main() => runApp(const SanskritNetworkApp());
@@ -80,7 +80,7 @@ class AppData {
 
 
 // -----------------------------------------------------------------------------
-// V14 REPOSITORY LAYER (expanded from V12)
+// V15 REPOSITORY LAYER (UI integration expanded from V14)
 // Repositories keep data operations separate from widgets/screens.
 // V12 keeps the existing V9/V10 UI behavior intact; these repositories are
 // the clean integration point for moving each feature from demo to backend.
@@ -101,7 +101,7 @@ class InMemoryRepository<T> implements AppRepository<T> {
       : _items = List<T>.from(initialItems ?? const []);
 
   @override
-  List<T> getAll() => List<T>.unmodifiable(_items);
+  List<T> getAll() => _items;
   @override
   void add(T item) => _items.add(item);
   @override
@@ -159,7 +159,7 @@ class ProfessionalProfileData {
         publications = List<String>.from(publications ?? const []);
 }
 
-/// Complete feature repository collection. UI migration can happen feature by feature.
+/// Complete feature repository collection, now used by migrated V15 feature screens.
 class RepositoryHub {
   final AppRepository<DemoPostData> posts;
   final AppRepository<DemoJob> jobs;
@@ -213,6 +213,29 @@ class AppRepositories {
   AppRepositories._();
   static RepositoryHub get instance => AppData.source.repositories;
 }
+
+/// Returns the shared mutable demo list, seeding it only on first use.
+List<T> _repositoryList<T>(AppRepository<T> repository, List<T> seed) {
+  if (repository.getAll().isEmpty && seed.isNotEmpty) {
+    for (final item in seed) { repository.add(item); }
+  }
+  return repository.getAll();
+}
+
+void _recordDemoNotification(String title, String message, String type) {
+  AppRepositories.instance.notifications.add(DemoNotificationData(
+    id: DateTime.now().microsecondsSinceEpoch.toString(),
+    title: title, message: message, type: type,
+  ));
+}
+
+List<DemoNotificationData> _notificationItems() => _repositoryList<DemoNotificationData>(
+  AppRepositories.instance.notifications, [
+    DemoNotificationData(id: 'seed-connection', title: 'नई connection request', message: 'आदित्य मिश्रा ने connection request भेजी', type: 'connection'),
+    DemoNotificationData(id: 'seed-like', title: 'आपकी पोस्ट पसंद की गई', message: 'डॉ. आर्या शर्मा ने आपकी पोस्ट पसंद की', type: 'like'),
+    DemoNotificationData(id: 'seed-job', title: 'नई नौकरी', message: 'संस्कृत शोध सहायक की नई नौकरी उपलब्ध है', type: 'job'),
+  ],
+);
 
 
 // Shared key lets the existing tab screens open the main navigation drawer.
@@ -368,10 +391,10 @@ class _MainNavigationState extends State<MainNavigation> {
         ListTile(leading: const Icon(Icons.settings_outlined, color: navy), title: const Text('Settings', style: TextStyle(color: navy, fontWeight: FontWeight.w600)), onTap: _openSettings),
         ListTile(leading: const Icon(Icons.info_outline, color: navy), title: const Text('About the Platform', style: TextStyle(color: navy, fontWeight: FontWeight.w600)), onTap: () {
           Navigator.pop(context);
-          showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V14 Demo', children: const [Text('संस्कृत जगत के विद्यार्थियों, शिक्षकों, शोधकर्ताओं और संस्थानों को जोड़ने का एक मंच।')]);
+          showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V15 Demo', children: const [Text('संस्कृत जगत के विद्यार्थियों, शिक्षकों, शोधकर्ताओं और संस्थानों को जोड़ने का एक मंच।')]);
         }),
         const Spacer(),
-        const Padding(padding: EdgeInsets.all(14), child: Text('Version 14 • Demo', style: TextStyle(color: Colors.black45, fontSize: 11))),
+        const Padding(padding: EdgeInsets.all(14), child: Text('Version 15 • Demo', style: TextStyle(color: Colors.black45, fontSize: 11))),
       ])),
     ),
     body: IndexedStack(index: index, children: pages),
@@ -394,9 +417,11 @@ class _MainNavigationState extends State<MainNavigation> {
 
 
 class DemoChat {
-  final String name, role, lastMessage, time;
+  final String name, role;
+  String lastMessage, time;
   final int unread;
   final Color avatarColor;
+  final List<ChatMessage> messages = [];
   DemoChat(this.name, this.role, this.lastMessage, this.time, this.unread, this.avatarColor);
 }
 
@@ -413,7 +438,7 @@ class MessagesScreen extends StatefulWidget {
 
 class _MessagesScreenState extends State<MessagesScreen> {
   String query = '';
-  final chats = <DemoChat>[
+  final chats = _repositoryList<DemoChat>(AppRepositories.instance.chats, [
     DemoChat('डॉ. आर्या शर्मा', 'सहायक प्राध्यापक • BHU', 'शोधपत्र का संदर्भ भेज रही हूँ।', '10:42', 2, const Color(0xFF315A86)),
     DemoChat('आदित्य मिश्रा', 'शोधार्थी • दिल्ली विश्वविद्यालय', 'धन्यवाद! बहुत उपयोगी जानकारी है।', '09:18', 0, const Color(0xFF8A5A36)),
     DemoChat('प्रो. मीरा नायर', 'प्राध्यापक • केन्द्रीय संस्कृत विश्वविद्यालय', 'कल की संगोष्ठी के विषय में...', 'कल', 1, const Color(0xFF6B568D)),
@@ -422,7 +447,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
     DemoChat('डॉ. स्नेहा रेड्डी', 'सहायक प्राध्यापक • हैदराबाद', 'कार्यशाला की रूपरेखा भेज दी है।', 'सोम', 1, const Color(0xFF477A8A)),
     DemoChat('राघव त्रिपाठी', 'विद्यार्थी • वाराणसी', 'क्या आप व्याकरण की पुस्तक सुझा सकते हैं?', 'रवि', 0, const Color(0xFF8A7440)),
     DemoChat('भारतीय संस्कृत शोध परिषद्', 'शोध संस्था', 'आपका पेपर प्राप्त हुआ।', 'शुक्र', 0, const Color(0xFF596B85)),
-  ];
+  ]);
 
   @override Widget build(BuildContext context) {
     final visible = chats.where((c) => '${c.name} ${c.role}'.toLowerCase().contains(query.toLowerCase())).toList();
@@ -496,11 +521,14 @@ class _DemoChatScreenState extends State<DemoChatScreen> {
 
   @override void initState() {
     super.initState();
-    messages = [
-      ChatMessage('नमस्ते! संस्कृत शोध मंच पर आपका स्वागत है।', '10:30', false),
-      ChatMessage('नमस्ते। मैं आपके शोधकार्य के बारे में जानना चाहता/चाहती हूँ।', '10:33', true),
-      ChatMessage(widget.chat.lastMessage, widget.chat.time, false),
-    ];
+    if (widget.chat.messages.isEmpty) {
+      widget.chat.messages.addAll([
+        ChatMessage('नमस्ते! संस्कृत शोध मंच पर आपका स्वागत है।', '10:30', false),
+        ChatMessage('नमस्ते। मैं आपके शोधकार्य के बारे में जानना चाहता/चाहती हूँ।', '10:33', true),
+        ChatMessage(widget.chat.lastMessage, widget.chat.time, false),
+      ]);
+    }
+    messages = widget.chat.messages;
   }
 
   @override void dispose() {
@@ -513,7 +541,11 @@ class _DemoChatScreenState extends State<DemoChatScreen> {
     final text = controller.text.trim();
     if (text.isEmpty) return;
     setState(() {
-      messages.add(ChatMessage(text, TimeOfDay.now().format(context), true));
+      final sentAt = TimeOfDay.now().format(context);
+      messages.add(ChatMessage(text, sentAt, true));
+      widget.chat.lastMessage = text;
+      widget.chat.time = sentAt;
+      _recordDemoNotification('नया संदेश', '${widget.chat.name} के साथ बातचीत में संदेश भेजा।', 'message');
       controller.clear();
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -628,7 +660,7 @@ class ConnectionsScreen extends StatefulWidget {
 class _ConnectionsScreenState extends State<ConnectionsScreen> {
   int tab = 0;
   String query = '';
-  final people = <NetworkPerson>[
+  final people = _repositoryList<NetworkPerson>(AppRepositories.instance.connections, [
     NetworkPerson('डॉ. आर्या शर्मा', 'सहायक प्राध्यापक', 'काशी हिन्दू विश्वविद्यालय', 'संस्कृत साहित्य • काव्यशास्त्र', 'वाराणसी', connected: true, following: true, followsMe: true),
     NetworkPerson('आदित्य मिश्रा', 'शोधार्थी', 'दिल्ली विश्वविद्यालय', 'पाणिनीय व्याकरण • भाषा-विज्ञान', 'दिल्ली', connected: true, followsMe: true),
     NetworkPerson('प्रो. मीरा नायर', 'प्राध्यापक', 'केन्द्रीय संस्कृत विश्वविद्यालय', 'वेद • दर्शन • अनुसन्धान', 'नई दिल्ली', following: true, followsMe: true),
@@ -636,7 +668,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
     NetworkPerson('काव्या जोशी', 'अनुवादक एवं लेखिका', 'स्वतंत्र शोधकर्ता', 'अनुवाद • संस्कृत कम्प्यूटेशन', 'पुणे'),
     NetworkPerson('डॉ. नितिन कुलकर्णी', 'शोधकर्ता', 'राष्ट्रीय संस्कृत संस्थान', 'न्याय दर्शन • पाण्डुलिपि अध्ययन', 'जयपुर'),
     NetworkPerson('संस्कृत अध्ययन केंद्र', 'शैक्षणिक संस्था', 'स्वतंत्र संस्था', 'शिक्षा • ऑनलाइन पाठ्यक्रम', 'भारत'),
-  ];
+  ]);
   List<NetworkPerson> get filtered {
     final q = query.trim().toLowerCase();
     final list = people.where((p) {
@@ -672,7 +704,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
   Widget _personCard(NetworkPerson p) => Card(color: Colors.white, margin: const EdgeInsets.only(bottom: 10), child: Padding(padding: const EdgeInsets.all(13), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
     Row(crossAxisAlignment: CrossAxisAlignment.start, children: [CircleAvatar(radius: 25, backgroundColor: navy, child: Text(p.name.substring(0, 1), style: const TextStyle(color: gold, fontWeight: FontWeight.bold, fontSize: 20))), const SizedBox(width: 11), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(p.name, style: const TextStyle(fontWeight: FontWeight.bold, color: navy, fontSize: 15)), Text(p.role, style: const TextStyle(color: Colors.black87, fontSize: 13)), const SizedBox(height: 3), Text(p.institution, style: const TextStyle(color: Colors.black54, fontSize: 12)), Text(p.location, style: const TextStyle(color: Colors.black45, fontSize: 11))])), const Icon(Icons.more_horiz, color: Colors.black45)]),
     const SizedBox(height: 9), Row(children: [const Icon(Icons.auto_awesome_outlined, size: 15, color: blue), const SizedBox(width: 6), Expanded(child: Text(p.expertise, style: const TextStyle(fontSize: 12, color: blue))) ]),
-    const Divider(height: 20), Row(children: [Expanded(child: OutlinedButton.icon(onPressed: () => setState(() => p.following = !p.following), icon: Icon(p.following ? Icons.check : Icons.add, size: 17), label: Text(p.following ? 'Following' : 'Follow'), style: OutlinedButton.styleFrom(foregroundColor: navy))), const SizedBox(width: 9), Expanded(child: FilledButton.icon(onPressed: () => setState(() => p.connected = !p.connected), icon: Icon(p.connected ? Icons.check : Icons.person_add_alt_1, size: 17), label: Text(p.connected ? 'Connected' : 'Connect'), style: FilledButton.styleFrom(backgroundColor: navy)))])
+    const Divider(height: 20), Row(children: [Expanded(child: OutlinedButton.icon(onPressed: () => setState(() { p.following = !p.following; _recordDemoNotification(p.following ? 'Following' : 'Unfollowed', '${p.name} के साथ आपकी following स्थिति बदली।', 'connection'); }), icon: Icon(p.following ? Icons.check : Icons.add, size: 17), label: Text(p.following ? 'Following' : 'Follow'), style: OutlinedButton.styleFrom(foregroundColor: navy))), const SizedBox(width: 9), Expanded(child: FilledButton.icon(onPressed: () => setState(() { p.connected = !p.connected; _recordDemoNotification(p.connected ? 'Connection added' : 'Connection removed', '${p.name} के साथ connection स्थिति बदली।', 'connection'); }), icon: Icon(p.connected ? Icons.check : Icons.person_add_alt_1, size: 17), label: Text(p.connected ? 'Connected' : 'Connect'), style: FilledButton.styleFrom(backgroundColor: navy)))])
   ])));
 }
 
@@ -885,14 +917,14 @@ class _ProfessionalSearchScreenState extends State<ProfessionalSearchScreen> {
         const Divider(height: 19),
         Row(children: [
           Expanded(child: OutlinedButton.icon(
-            onPressed: () => setState(() => p.following = !p.following),
+            onPressed: () => setState(() { p.following = !p.following; _recordDemoNotification(p.following ? 'Following' : 'Unfollowed', '${p.name} के साथ आपकी following स्थिति बदली।', 'connection'); }),
             icon: Icon(p.following ? Icons.check : Icons.add, size: 17),
             label: Text(p.following ? 'Following' : 'Follow'),
             style: OutlinedButton.styleFrom(foregroundColor: navy),
           )),
           const SizedBox(width: 9),
           Expanded(child: FilledButton.icon(
-            onPressed: () => setState(() => p.connected = !p.connected),
+            onPressed: () => setState(() { p.connected = !p.connected; _recordDemoNotification(p.connected ? 'Connection added' : 'Connection removed', '${p.name} के साथ connection स्थिति बदली।', 'connection'); }),
             icon: Icon(p.connected ? Icons.check : Icons.person_add_alt_1, size: 17),
             label: Text(p.connected ? 'Connected' : 'Connect'),
             style: FilledButton.styleFrom(backgroundColor: navy),
@@ -943,7 +975,8 @@ class _ProfessionalSearchScreenState extends State<ProfessionalSearchScreen> {
 }
 
 class DemoPostData {
-  final String name, role, text, tags, mediaType, mediaLabel;
+  final String name, role, tags, mediaType, mediaLabel;
+  String text;
   int likes;
   final List<String> comments;
   bool liked;
@@ -960,7 +993,7 @@ class HomeFeedScreen extends StatefulWidget {
 }
 
 class _HomeFeedScreenState extends State<HomeFeedScreen> {
-  final List<DemoPostData> posts = [
+  final List<DemoPostData> posts = _repositoryList<DemoPostData>(AppRepositories.instance.posts, [
     DemoPostData(name: 'डॉ. आर्या शर्मा', role: 'संस्कृत विभाग • सहायक प्राध्यापक',
       text: 'संस्कृत भाषा केवल अतीत की धरोहर नहीं, अपितु भविष्य के ज्ञान-विज्ञान की भी सशक्त आधारशिला है। आइए, संस्कृत के अध्ययन और अनुसंधान को नई पीढ़ी तक पहुँचाएँ।',
       tags: '#संस्कृतम्  #अनुसन्धानम्  #शिक्षा', likes: 28,
@@ -981,7 +1014,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
     DemoPostData(name: 'डॉ. नितिन कुलकर्णी', role: 'शोधकर्ता • पाण्डुलिपि अध्ययन',
       text: 'पाण्डुलिपि संरक्षण पर एक सहयोगी शोध समूह बनाया जा रहा है। इच्छुक शोधार्थी संदेश भेजें।',
       tags: '#पाण्डुलिपि  #शोध', likes: 19),
-  ];
+  ]);
 
   void _openSearch() => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProfessionalSearchScreen()));
 
@@ -989,10 +1022,15 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
     showModalBottomSheet(context: context, builder: (ctx) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
       const ListTile(title: Text('Notifications', style: TextStyle(fontWeight: FontWeight.bold, color: navy)), leading: Icon(Icons.notifications_active, color: blue)),
       const Divider(height: 1),
-      const ListTile(leading: CircleAvatar(child: Icon(Icons.person_add_alt_1)), title: Text('आदित्य मिश्रा ने connection request भेजी'), subtitle: Text('2 मिनट पहले • Demo notification')),
-      const ListTile(leading: CircleAvatar(child: Icon(Icons.thumb_up)), title: Text('डॉ. आर्या शर्मा ने आपकी पोस्ट पसंद की'), subtitle: Text('आज • Demo notification')),
-      const ListTile(leading: CircleAvatar(child: Icon(Icons.work)), title: Text('संस्कृत शोध सहायक की नई नौकरी'), subtitle: Text('कल • Demo notification')),
-      TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('बंद करें')),
+      ..._notificationItems().reversed.map((n) => ListTile(
+        leading: CircleAvatar(backgroundColor: gold.withOpacity(.25), child: Icon(
+          n.type == 'job' ? Icons.work : n.type == 'connection' ? Icons.person_add_alt_1 : n.type == 'message' ? Icons.message : Icons.notifications, color: navy)),
+        title: Text(n.title, style: const TextStyle(fontWeight: FontWeight.w600)),
+        subtitle: Text(n.message),
+        trailing: n.isRead ? null : const Icon(Icons.circle, size: 8, color: blue),
+        onTap: () { n.isRead = true; (ctx as Element).markNeedsBuild(); },
+      )),
+      TextButton(onPressed: () { for (final n in _notificationItems()) { n.isRead = true; } Navigator.pop(ctx); }, child: const Text('सभी पढ़े हुए करें')),
     ])));
   }
 
@@ -1037,6 +1075,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                 tags: '#संस्कृतम् #Community', mediaType: media, mediaLabel: mediaLabel, likes: 0,
               )));
               Navigator.pop(sheetContext);
+              _recordDemoNotification('नई पोस्ट', 'आपने Feed में नई पोस्ट साझा की।', 'post');
               ScaffoldMessenger.of(this.context).showSnackBar(const SnackBar(content: Text('आपकी पोस्ट Feed में जुड़ गई। (Demo)')));
             },
           )),
@@ -1050,6 +1089,22 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       style: OutlinedButton.styleFrom(foregroundColor: selected == value ? Colors.white : navy,
         backgroundColor: selected == value ? navy : Colors.white));
 
+  void _editPost(DemoPostData post) {
+    final controller = TextEditingController(text: post.text);
+    showDialog(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Edit Post'),
+      content: TextField(controller: controller, minLines: 3, maxLines: 6, decoration: const InputDecoration(hintText: 'पोस्ट अपडेट करें...')),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+        FilledButton(onPressed: () {
+          if (controller.text.trim().isNotEmpty) { setState(() { post.text = controller.text.trim(); }); }
+          Navigator.pop(ctx);
+          _recordDemoNotification('Post updated', 'आपकी पोस्ट अपडेट की गई।', 'post');
+        }, child: const Text('Save')),
+      ],
+    )).whenComplete(controller.dispose);
+  }
+
   void _comment(DemoPostData post) {
     final c = TextEditingController();
     showModalBottomSheet(context: context, isScrollControlled: true, builder: (ctx) => Padding(
@@ -1062,7 +1117,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
         TextField(controller: c, decoration: const InputDecoration(hintText: 'अपना comment लिखें...')),
         const SizedBox(height: 10),
         SizedBox(width: double.infinity, child: FilledButton(onPressed: () {
-          if (c.text.trim().isNotEmpty) setState(() => post.comments.add(c.text.trim()));
+          if (c.text.trim().isNotEmpty) { setState(() => post.comments.add(c.text.trim())); _recordDemoNotification('नया comment', 'आपकी पोस्ट पर comment जोड़ा गया।', 'comment'); }
           Navigator.pop(ctx);
         }, child: const Text('Comment भेजें'))),
       ]),
@@ -1110,7 +1165,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(post.name, style: const TextStyle(fontWeight: FontWeight.bold, color: navy)),
           Text(post.role, style: const TextStyle(fontSize: 12, color: Colors.black54)),
-        ])), const Icon(Icons.more_horiz)]),
+        ])), PopupMenuButton<String>(onSelected: (value) { if (value == 'edit') _editPost(post); if (value == 'delete') { setState(() => posts.remove(post)); _recordDemoNotification('Post deleted', 'आपकी feed से एक पोस्ट हटाई गई।', 'post'); } }, itemBuilder: (_) => const [PopupMenuItem(value: 'edit', child: Text('Edit post')), PopupMenuItem(value: 'delete', child: Text('Delete post'))])]),
       const SizedBox(height: 12),
       if (post.text.isNotEmpty) Text(post.text, style: const TextStyle(height: 1.4)),
       if (post.mediaType.isNotEmpty) _mediaPreview(post),
@@ -1120,7 +1175,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       Text('${post.likes} likes • ${post.comments.length} comments', style: const TextStyle(fontSize: 11, color: Colors.black54)),
       const Divider(height: 18),
       Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
-        TextButton.icon(onPressed: () => setState(() { post.liked = !post.liked; post.likes += post.liked ? 1 : -1; }),
+        TextButton.icon(onPressed: () => setState(() { post.liked = !post.liked; post.likes += post.liked ? 1 : -1; if (post.liked) _recordDemoNotification('Post liked', 'आपने ${post.name} की पोस्ट पसंद की।', 'like'); }),
           icon: Icon(post.liked ? Icons.thumb_up : Icons.thumb_up_outlined, color: post.liked ? blue : Colors.black54), label: Text(post.liked ? 'Liked' : 'Like')),
         TextButton.icon(onPressed: () => _comment(post), icon: const Icon(Icons.mode_comment_outlined), label: const Text('Comment')),
         TextButton.icon(onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Post link copied (Demo).'))),
@@ -1162,13 +1217,13 @@ class JobsScreen extends StatefulWidget {
 }
 
 class _JobsScreenState extends State<JobsScreen> {
-  final List<DemoJob> jobs = [
+  final List<DemoJob> jobs = _repositoryList<DemoJob>(AppRepositories.instance.jobs, [
     DemoJob('सहायक संस्कृत शिक्षक', 'आर्य गुरुकुल अकादमी', 'वाराणसी, उत्तर प्रदेश', 'Full-time', '₹25,000–₹35,000 / माह', 'विद्यालय स्तर पर संस्कृत भाषा, व्याकरण और साहित्य पढ़ाना।', applicants: 12),
     DemoJob('संस्कृत शोध सहायक', 'भारतीय भाषा अनुसंधान केंद्र', 'नई दिल्ली', 'Research', '₹30,000 / माह', 'पाण्डुलिपि सूचीकरण, संदर्भ संकलन और शोध परियोजना में सहयोग।', applicants: 8),
     DemoJob('Online Sanskrit Tutor', 'विद्या डिजिटल क्लासेस', 'Remote / भारत', 'Part-time', '₹500–₹800 / घंटा', 'ऑनलाइन संस्कृत संभाषण एवं शुरुआती व्याकरण कक्षाएँ लेना।', applicants: 21),
     DemoJob('संस्कृत कंटेंट राइटर', 'ज्ञानभारती प्रकाशन', 'जयपुर', 'Freelance', 'Project-based', 'शैक्षणिक लेख, अनुवाद, प्रश्नोत्तरी और डिजिटल सामग्री तैयार करना।', applicants: 5),
     DemoJob('वेद एवं दर्शन अतिथि व्याख्याता', 'राष्ट्रीय अध्ययन संस्थान', 'हरिद्वार', 'Contract', '₹2,000 / व्याख्यान', 'वेद, उपनिषद और भारतीय दर्शन पर व्याख्यान देना।', applicants: 3),
-  ];
+  ]);
   void _postJob() {
     final title = TextEditingController(), org = TextEditingController(), desc = TextEditingController();
     showModalBottomSheet(context: context, isScrollControlled: true, builder: (ctx) => Padding(
@@ -1183,6 +1238,7 @@ class _JobsScreenState extends State<JobsScreen> {
           if (title.text.trim().isEmpty || org.text.trim().isEmpty) return;
           setState(() => jobs.insert(0, DemoJob(title.text.trim(), org.text.trim(), 'भारत / Remote', 'Demo', 'वेतन चर्चा योग्य', desc.text.trim().isEmpty ? 'विवरण उपलब्ध नहीं।' : desc.text.trim())));
           Navigator.pop(ctx);
+          _recordDemoNotification('नई Job पोस्ट', '${title.text.trim()} प्रकाशित हुई।', 'job');
           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('आपकी Job पोस्ट हो गई। (Demo)')));
         }, child: const Text('Publish Job'))),
       ]),
@@ -1190,6 +1246,7 @@ class _JobsScreenState extends State<JobsScreen> {
   }
   void _apply(DemoJob job) {
     setState(() { job.applied = !job.applied; job.applicants += job.applied ? 1 : -1; });
+    if (job.applied) _recordDemoNotification('Job application', 'आपने ${job.title} के लिए आवेदन किया।', 'job');
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(job.applied ? 'Application भेज दी गई। (Demo)' : 'Application वापस ले ली गई।')));
   }
   @override Widget build(BuildContext context) => Scaffold(
@@ -1233,17 +1290,31 @@ class ProfessionalProfileScreen extends StatefulWidget {
 }
 
 class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
-  String name = 'आपका नाम';
-  String headline = 'संस्कृत विद्यार्थी | शोध एवं अध्ययन में रुचि';
-  String institution = 'आपकी University / Institution • भारत';
-  String about = 'अपने बारे में, संस्कृत के क्षेत्र में रुचि, उद्देश्य और विशेषज्ञता यहाँ लिखें।';
+  late final ProfessionalProfileData profileData = _repositoryList<ProfessionalProfileData>(
+    AppRepositories.instance.profiles, [ProfessionalProfileData(
+      id: 'current-demo-user', name: 'आपका नाम',
+      headline: 'संस्कृत विद्यार्थी | शोध एवं अध्ययन में रुचि',
+      institution: 'आपकी University / Institution • भारत',
+      location: 'वाराणसी, भारत',
+      about: 'अपने बारे में, संस्कृत के क्षेत्र में रुचि, उद्देश्य और विशेषज्ञता यहाँ लिखें।',
+      skills: ['संस्कृत व्याकरणम्', 'साहित्य', 'अनुवाद', 'शोध'],
+      education: ['B.A. Sanskrit • Demo University • 2022–2025'],
+      experience: ['संस्कृत अध्ययन एवं शोध • 2 वर्ष'],
+      publications: ['पाणिनीय व्याकरण पर अध्ययन (Demo)'],
+    )],
+  ).first;
+  late String name = profileData.name;
+  late String headline = profileData.headline;
+  late String institution = profileData.institution;
+  late String about = profileData.about;
   String specialization = 'व्याकरण एवं संस्कृत साहित्य';
-  String location = 'वाराणसी, भारत';
+  late String location = profileData.location;
   String languages = 'संस्कृत, हिन्दी, English';
-  final education = <String>['B.A. Sanskrit • Demo University • 2022–2025'];
-  final experience = <String>['संस्कृत अध्ययन एवं शोध • 2 वर्ष'];
-  final skills = <String>['संस्कृत व्याकरणम्', 'साहित्य', 'अनुवाद', 'शोध'];
-  final publications = <String>['पाणिनीय व्याकरण पर अध्ययन (Demo)'];
+  late final education = profileData.education;
+  late final experience = profileData.experience;
+  late final skills = profileData.skills;
+  late final publications = profileData.publications;
+  // These extra portfolio sections remain screen-local until their fields are added to the profile contract.
   final achievements = <String>['संस्कृत वाद-विवाद प्रतियोगिता • प्रथम स्थान (Demo)'];
   final certificates = <String>['संस्कृत संभाषण कार्यशाला • Demo Certificate'];
   final videoPortfolio = <String>['संस्कृत व्याकरण परिचय • Demo Video 02:15'];
@@ -1279,7 +1350,7 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
         const SizedBox(height: 9), TextField(controller: a, maxLines: 3, decoration: const InputDecoration(labelText: 'About / परिचय')),
         const SizedBox(height: 14),
         SizedBox(width: double.infinity, child: FilledButton(style: FilledButton.styleFrom(backgroundColor: navy), onPressed: () {
-          setState(() { name = n.text.trim().isEmpty ? name : n.text.trim(); headline = h.text.trim(); institution = i.text.trim(); specialization = sp.text.trim(); location = loc.text.trim(); languages = lang.text.trim(); about = a.text.trim(); });
+          setState(() { name = n.text.trim().isEmpty ? name : n.text.trim(); headline = h.text.trim(); institution = i.text.trim(); specialization = sp.text.trim(); location = loc.text.trim(); languages = lang.text.trim(); about = a.text.trim(); profileData.name = name; profileData.headline = headline; profileData.institution = institution; profileData.location = location; profileData.about = about; });
           Navigator.pop(ctx);
           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profile update हो गई। (Demo session)')));
         }, child: const Text('Save Profile'))),
@@ -1406,13 +1477,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
       SwitchListTile(contentPadding: EdgeInsets.zero, value: showActivity, activeColor: blue, title: const Text('Show Activity'), subtitle: const Text('आपकी posts और activity profile पर दिखे'), onChanged: (v) => setState(() => showActivity = v)),
       const Divider(height: 24),
       _heading('Preferences | प्राथमिकताएँ'),
+      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.storage_outlined, color: navy), title: const Text('Data Source'), subtitle: Text('Active: ${AppData.source.modeName} • Local in-memory data'), trailing: const Chip(label: Text('Demo')), onTap: () => _message('Backend Mode अभी उपलब्ध नहीं है; पहले वास्तविक backend repositories connect करनी होंगी।')),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.language, color: navy), title: const Text('App Language'), subtitle: Text(language), trailing: const Icon(Icons.chevron_right), onTap: () async {
         final choice = await showDialog<String>(context: context, builder: (ctx) => SimpleDialog(title: const Text('Choose Language'), children: ['हिन्दी', 'English', 'संस्कृतम्'].map((v) => SimpleDialogOption(onPressed: () => Navigator.pop(ctx, v), child: Text(v))).toList()));
         if (choice != null) setState(() => language = choice);
       }),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.lock_outline, color: navy), title: const Text('Password & Security'), subtitle: const Text('Account security options'), trailing: const Icon(Icons.chevron_right), onTap: () => _message('Password & Security screen जल्द आएगी')),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.help_outline, color: navy), title: const Text('Help & Support'), subtitle: const Text('सहायता और सामान्य प्रश्न'), trailing: const Icon(Icons.chevron_right), onTap: () => _message('Help & Support')),
-      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.info_outline, color: navy), title: const Text('About'), subtitle: const Text('Sanskrit Professional Network • V10 Demo'), trailing: const Icon(Icons.chevron_right), onTap: () => showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V14 Demo')),
+      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.info_outline, color: navy), title: const Text('About'), subtitle: const Text('Sanskrit Professional Network • V15 Demo'), trailing: const Icon(Icons.chevron_right), onTap: () => showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V15 Demo')),
       const SizedBox(height: 14),
       SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: () => _message('Logout'), icon: const Icon(Icons.logout), label: const Text('Logout (Demo)'))),
       const SizedBox(height: 20),
