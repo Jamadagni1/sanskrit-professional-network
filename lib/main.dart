@@ -2,7 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-// V20: V19 features retained + four-category demo Verified Badge system (Authority, Academic, PhD Scholar, Student Scholar).
+// V21: V20.1 retained + profile navigation from Home, Chat and Jobs; feed bookmark layout fixed.
 // Launcher icon source: assets/sanskrit_network_logo.png (configured in pubspec.yaml).
 // Supabase credentials are intentionally blank. Demo data remains active until the final connection step.
 // Demo is active. Feature repositories are separated from UI for future migration. Existing sample interactions remain local/in-memory and reset
@@ -526,7 +526,7 @@ class _MainNavigationState extends State<MainNavigation> {
           showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V20 Verified Badge Demo', children: const [Text('संस्कृत जगत के विद्यार्थियों, शिक्षकों, शोधकर्ताओं और संस्थानों को जोड़ने का एक मंच।')]);
         }),
         const Spacer(),
-        const Padding(padding: EdgeInsets.all(14), child: Text('Version 20 • Verified Badge Demo', style: TextStyle(color: Colors.black45, fontSize: 11))),
+        const Padding(padding: EdgeInsets.all(14), child: Text('Version 21 • Profile Navigation & Feed Layout', style: TextStyle(color: Colors.black45, fontSize: 11))),
       ])),
     ),
     body: IndexedStack(index: index, children: pages),
@@ -623,8 +623,14 @@ class _MessagesScreenState extends State<MessagesScreen> {
                 final chat = visible[index];
                 return ListTile(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
-                  leading: CircleAvatar(radius: 26, backgroundColor: chat.avatarColor, child: Text(chat.name.substring(0, 1), style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.bold))),
-                  title: Text(chat.name, style: const TextStyle(fontWeight: FontWeight.bold, color: navy)),
+                  leading: GestureDetector(
+                    onTap: () => _openPublicProfileFromAnywhere(context, name: chat.name, role: chat.role),
+                    child: CircleAvatar(radius: 26, backgroundColor: chat.avatarColor, child: Text(chat.name.substring(0, 1), style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.bold))),
+                  ),
+                  title: InkWell(
+                    onTap: () => _openPublicProfileFromAnywhere(context, name: chat.name, role: chat.role),
+                    child: Text(chat.name, style: const TextStyle(fontWeight: FontWeight.bold, color: navy)),
+                  ),
                   subtitle: Padding(padding: const EdgeInsets.only(top: 4), child: Text(chat.lastMessage, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: chat.unread > 0 ? navy : Colors.black54, fontWeight: chat.unread > 0 ? FontWeight.w600 : FontWeight.normal))),
                   trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
                     Text(chat.time, style: const TextStyle(fontSize: 11, color: Colors.black45)),
@@ -692,14 +698,18 @@ class _DemoChatScreenState extends State<DemoChatScreen> {
   @override Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       titleSpacing: 0,
-      title: Row(children: [
-        CircleAvatar(backgroundColor: widget.chat.avatarColor, child: Text(widget.chat.name.substring(0, 1), style: const TextStyle(color: Colors.white))),
-        const SizedBox(width: 10),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(widget.chat.name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: navy)),
-          Text(widget.chat.role, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: Colors.black54)),
-        ])),
-      ]),
+      title: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => _openPublicProfileFromAnywhere(context, name: widget.chat.name, role: widget.chat.role),
+        child: Row(children: [
+          CircleAvatar(backgroundColor: widget.chat.avatarColor, child: Text(widget.chat.name.substring(0, 1), style: const TextStyle(color: Colors.white))),
+          const SizedBox(width: 10),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(widget.chat.name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: navy)),
+            Text(widget.chat.role, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: Colors.black54)),
+          ])),
+        ]),
+      ),
     ),
     body: Column(children: [
       Container(width: double.infinity, padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12), color: gold.withOpacity(.15), child: const Text('यह demo बातचीत है • संदेश केवल इसी डिवाइस सत्र में दिखेंगे', textAlign: TextAlign.center, style: TextStyle(fontSize: 10, color: navy))),
@@ -784,6 +794,44 @@ class NetworkPerson {
   bool followsMe;
   NetworkPerson(this.name, this.role, this.institution, this.expertise, this.location,
       {this.badgeType = '', this.connected = false, this.following = false, this.followsMe = false});
+}
+
+/// Opens a public profile from any feature using the shared demo directory.
+/// If the person is not yet in the directory, a lightweight demo profile is created.
+void _openPublicProfileFromAnywhere(
+  BuildContext context, {
+  required String name,
+  required String role,
+  String institution = '',
+  String expertise = '',
+  String location = '',
+}) {
+  final directory = _repositoryList<NetworkPerson>(
+    AppRepositories.instance.connections,
+    [
+      NetworkPerson('डॉ. आर्या शर्मा', 'सहायक प्राध्यापक', 'काशी हिन्दू विश्वविद्यालय', 'संस्कृत साहित्य • काव्यशास्त्र', 'वाराणसी', badgeType: VerifiedBadgeStyle.academic, connected: true, following: true, followsMe: true),
+      NetworkPerson('आदित्य मिश्रा', 'शोधार्थी', 'दिल्ली विश्वविद्यालय', 'पाणिनीय व्याकरण • भाषा-विज्ञान', 'दिल्ली', badgeType: VerifiedBadgeStyle.phd, connected: true, followsMe: true),
+      NetworkPerson('प्रो. मीरा नायर', 'प्राध्यापक', 'केन्द्रीय संस्कृत विश्वविद्यालय', 'वेद • दर्शन • अनुसन्धान', 'नई दिल्ली', badgeType: VerifiedBadgeStyle.academic, following: true, followsMe: true),
+      NetworkPerson('आचार्य विवेक शास्त्री', 'आचार्य', 'गुरुकुल संस्कृत महाविद्यालय', 'वेदाध्ययन • संस्कृत संभाषण', 'हरिद्वार'),
+      NetworkPerson('काव्या जोशी', 'अनुवादक एवं लेखिका', 'स्वतंत्र शोधकर्ता', 'अनुवाद • संस्कृत कम्प्यूटेशन', 'पुणे'),
+      NetworkPerson('डॉ. नितिन कुलकर्णी', 'शोधकर्ता', 'राष्ट्रीय संस्कृत संस्थान', 'न्याय दर्शन • पाण्डुलिपि अध्ययन', 'जयपुर', badgeType: VerifiedBadgeStyle.phd),
+      NetworkPerson('संस्कृत अध्ययन केंद्र', 'शैक्षणिक संस्था', 'स्वतंत्र संस्था', 'शिक्षा • ऑनलाइन पाठ्यक्रम', 'भारत'),
+    ],
+  );
+  final existing = directory.where((person) => person.name == name).toList();
+  final person = existing.isNotEmpty
+      ? existing.first
+      : NetworkPerson(
+          name,
+          role,
+          institution.isEmpty ? 'संस्कृत प्रोफेशनल नेटवर्क' : institution,
+          expertise.isEmpty ? role : expertise,
+          location.isEmpty ? 'भारत' : location,
+        );
+  Navigator.push(
+    context,
+    MaterialPageRoute(builder: (_) => PublicProfessionalProfileScreen(person: person)),
+  );
 }
 
 class VerifiedBadgeStyle {
@@ -1408,11 +1456,19 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
 
   Widget _postCard(DemoPostData post) => Card(color: Colors.white, margin: const EdgeInsets.only(bottom: 13),
     child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [const CircleAvatar(backgroundColor: navy, child: Icon(Icons.person, color: gold)), const SizedBox(width: 9),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(post.name, style: const TextStyle(fontWeight: FontWeight.bold, color: navy)),
-          Text(post.role, style: const TextStyle(fontSize: 12, color: Colors.black54)),
-        ])), PopupMenuButton<String>(
+      Row(children: [
+        GestureDetector(
+          onTap: () => _openPublicProfileFromAnywhere(context, name: post.name, role: post.role),
+          child: const CircleAvatar(backgroundColor: navy, child: Icon(Icons.person, color: gold)),
+        ),
+        const SizedBox(width: 9),
+        Expanded(child: InkWell(
+          onTap: () => _openPublicProfileFromAnywhere(context, name: post.name, role: post.role),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(post.name, style: const TextStyle(fontWeight: FontWeight.bold, color: navy)),
+            Text(post.role, style: const TextStyle(fontSize: 12, color: Colors.black54)),
+          ]),
+        )), PopupMenuButton<String>(
           onSelected: (value) {
             if (value == 'edit') _editPost(post);
             if (value == 'save') setState(() => post.saved = !post.saved);
@@ -1435,17 +1491,32 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       const SizedBox(height: 5),
       Text('${post.likes} likes • ${post.comments.length} comments', style: const TextStyle(fontSize: 11, color: Colors.black54)),
       const Divider(height: 18),
-      Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
-        TextButton.icon(onPressed: () => setState(() { post.liked = !post.liked; post.likes += post.liked ? 1 : -1; if (post.liked) _recordDemoNotification('Post liked', 'आपने ${post.name} की पोस्ट पसंद की।', 'like'); }),
-          icon: Icon(post.liked ? Icons.thumb_up : Icons.thumb_up_outlined, color: post.liked ? blue : Colors.black54), label: Text(post.liked ? 'Liked' : 'Like')),
-        TextButton.icon(onPressed: () => _comment(post), icon: const Icon(Icons.mode_comment_outlined), label: const Text('Comment')),
-        TextButton.icon(onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Post link copied (Demo).'))),
-          icon: const Icon(Icons.share_outlined), label: const Text('Share')),
-        IconButton(
+      Row(children: [
+        Expanded(child: TextButton.icon(
+          onPressed: () => setState(() { post.liked = !post.liked; post.likes += post.liked ? 1 : -1; if (post.liked) _recordDemoNotification('Post liked', 'आपने ${post.name} की पोस्ट पसंद की।', 'like'); }),
+          icon: Icon(post.liked ? Icons.thumb_up : Icons.thumb_up_outlined, size: 18, color: post.liked ? blue : Colors.black54),
+          label: Text(post.liked ? 'Liked' : 'Like', maxLines: 1, overflow: TextOverflow.ellipsis),
+          style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 3)),
+        )),
+        Expanded(child: TextButton.icon(
+          onPressed: () => _comment(post),
+          icon: const Icon(Icons.mode_comment_outlined, size: 18),
+          label: const Text('Comment', maxLines: 1, overflow: TextOverflow.ellipsis),
+          style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 3)),
+        )),
+        Expanded(child: TextButton.icon(
+          onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Post link copied (Demo).'))),
+          icon: const Icon(Icons.share_outlined, size: 18),
+          label: const Text('Share', maxLines: 1, overflow: TextOverflow.ellipsis),
+          style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 3)),
+        )),
+        SizedBox(width: 38, child: IconButton(
           tooltip: post.saved ? 'Saved' : 'Save post',
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints.tightFor(width: 36, height: 40),
           onPressed: () => setState(() => post.saved = !post.saved),
           icon: Icon(post.saved ? Icons.bookmark : Icons.bookmark_border, color: post.saved ? blue : Colors.black54),
-        ),
+        )),
       ]),
     ])));
 
@@ -1688,12 +1759,18 @@ class _JobsScreenState extends State<JobsScreen> {
       padding: const EdgeInsets.all(14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const CircleAvatar(backgroundColor: cream, child: Icon(Icons.work_outline, color: navy)),
+          GestureDetector(
+            onTap: () => _openPublicProfileFromAnywhere(context, name: job.organization, role: 'Job Publisher / संस्था', institution: job.organization, expertise: 'संस्था • भर्ती एवं अवसर', location: job.location),
+            child: const CircleAvatar(backgroundColor: cream, child: Icon(Icons.work_outline, color: navy)),
+          ),
           const SizedBox(width: 10),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(job.title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: navy)),
-            Text(job.organization, style: const TextStyle(color: Colors.black54)),
-          ])),
+          Expanded(child: InkWell(
+            onTap: () => _openPublicProfileFromAnywhere(context, name: job.organization, role: 'Job Publisher / संस्था', institution: job.organization, expertise: 'संस्था • भर्ती एवं अवसर', location: job.location),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(job.title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: navy)),
+              Text(job.organization, style: const TextStyle(color: Colors.black54)),
+            ]),
+          )),
           IconButton(
             tooltip: job.saved ? 'Remove saved job' : 'Save job',
             onPressed: () => setState(() => job.saved = !job.saved),
