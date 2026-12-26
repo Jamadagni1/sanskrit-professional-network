@@ -1,15 +1,71 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 
-// V10: V9 features retained + expanded Sanskrit professional profile, app drawer and settings.
-// Interactive local demo. All posts, jobs, messages and connection actions
-// are stored in memory only; they reset when the app is restarted.
+// V11: V9/V10 UI and features retained + separate Demo/Backend data-source boundary.
+// Demo is active. Existing sample interactions remain local/in-memory and reset
+// when the app restarts. BackendDataSource is a future integration boundary.
 void main() => runApp(const SanskritNetworkApp());
 
 const navy = Color(0xFF071B3B);
 const blue = Color(0xFF0B2D60);
 const gold = Color(0xFFE6B84A);
 const cream = Color(0xFFFFF9EC);
+
+
+// -----------------------------------------------------------------------------
+// V11 DATA ARCHITECTURE
+// UI screens should depend on AppDataSource, not directly on Firebase/API code.
+// For this demo build, DemoDataSource is active. Later, implement
+// BackendDataSource and switch AppConfig.useDemoData to false.
+// Existing V9/V10 screens are intentionally preserved in this version.
+// -----------------------------------------------------------------------------
+
+class AppConfig {
+  AppConfig._();
+
+  // Keep true during demo. Change only after BackendDataSource is implemented.
+  static const bool useDemoData = true;
+
+  static String get dataMode => useDemoData ? 'Demo Mode' : 'Backend Mode';
+}
+
+abstract class AppDataSource {
+  String get modeName;
+  bool get isDemo;
+}
+
+/// Active local/demo data source. No network or database connection.
+class DemoDataSource implements AppDataSource {
+  const DemoDataSource();
+
+  @override
+  String get modeName => 'Demo Mode';
+
+  @override
+  bool get isDemo => true;
+}
+
+/// Future backend adapter boundary.
+/// Add Firebase / REST API implementation here later without putting
+/// backend-specific code inside UI widgets.
+class BackendDataSource implements AppDataSource {
+  const BackendDataSource();
+
+  @override
+  String get modeName => 'Backend Mode';
+
+  @override
+  bool get isDemo => false;
+}
+
+/// One app-wide data-source selector. Demo remains active in V11.
+class AppData {
+  AppData._();
+
+  static final AppDataSource source = AppConfig.useDemoData
+      ? const DemoDataSource()
+      : const BackendDataSource();
+}
 
 // Shared key lets the existing tab screens open the main navigation drawer.
 final GlobalKey<ScaffoldState> mainNavigationScaffoldKey = GlobalKey<ScaffoldState>();
@@ -164,10 +220,10 @@ class _MainNavigationState extends State<MainNavigation> {
         ListTile(leading: const Icon(Icons.settings_outlined, color: navy), title: const Text('Settings', style: TextStyle(color: navy, fontWeight: FontWeight.w600)), onTap: _openSettings),
         ListTile(leading: const Icon(Icons.info_outline, color: navy), title: const Text('About the Platform', style: TextStyle(color: navy, fontWeight: FontWeight.w600)), onTap: () {
           Navigator.pop(context);
-          showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V10 Demo', children: const [Text('संस्कृत जगत के विद्यार्थियों, शिक्षकों, शोधकर्ताओं और संस्थानों को जोड़ने का एक मंच।')]);
+          showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V11 Demo', children: const [Text('संस्कृत जगत के विद्यार्थियों, शिक्षकों, शोधकर्ताओं और संस्थानों को जोड़ने का एक मंच।')]);
         }),
         const Spacer(),
-        const Padding(padding: EdgeInsets.all(14), child: Text('Version 10 • Demo', style: TextStyle(color: Colors.black45, fontSize: 11))),
+        const Padding(padding: EdgeInsets.all(14), child: Text('Version 11 • Demo', style: TextStyle(color: Colors.black45, fontSize: 11))),
       ])),
     ),
     body: IndexedStack(index: index, children: pages),
@@ -1208,7 +1264,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       }),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.lock_outline, color: navy), title: const Text('Password & Security'), subtitle: const Text('Account security options'), trailing: const Icon(Icons.chevron_right), onTap: () => _message('Password & Security screen जल्द आएगी')),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.help_outline, color: navy), title: const Text('Help & Support'), subtitle: const Text('सहायता और सामान्य प्रश्न'), trailing: const Icon(Icons.chevron_right), onTap: () => _message('Help & Support')),
-      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.info_outline, color: navy), title: const Text('About'), subtitle: const Text('Sanskrit Professional Network • V10 Demo'), trailing: const Icon(Icons.chevron_right), onTap: () => showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V10 Demo')),
+      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.info_outline, color: navy), title: const Text('About'), subtitle: const Text('Sanskrit Professional Network • V10 Demo'), trailing: const Icon(Icons.chevron_right), onTap: () => showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V11 Demo')),
       const SizedBox(height: 14),
       SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: () => _message('Logout'), icon: const Icon(Icons.logout), label: const Text('Logout (Demo)'))),
       const SizedBox(height: 20),
