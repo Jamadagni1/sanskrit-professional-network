@@ -330,14 +330,17 @@ class _DemoChatScreenState extends State<DemoChatScreen> {
   ),
   suffixIcon: IconButton(
     icon: const Icon(Icons.emoji_emotions_outlined),
-    onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Emoji विकल्प जल्द आएगा।'),
-      ),
-    ),
+    onPressed: () {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Emoji विकल्प जल्द आएगा।'),
+        ),
+      );
+    },
   ),
 ),
-          const SizedBox(width: 7),
+)),
+const SizedBox(width: 7),
           CircleAvatar(radius: 23, backgroundColor: navy, child: IconButton(onPressed: sendMessage, icon: const Icon(Icons.send_rounded, color: gold, size: 20))),
         ]),
       )),
