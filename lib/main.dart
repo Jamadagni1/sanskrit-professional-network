@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-// V29: Advanced Networking & Community Discovery — connection management, community directory and networking dashboard.
-// Built on V28; Sanskrit AI Assistant and Events & Competitions remain included.
+// V28: Sanskrit community networking polish + Sanskrit AI Assistant preview + Events & Competitions inside Jobs.
 // Launcher icon source: assets/sanskrit_network_logo.png (configured in pubspec.yaml).
 // Supabase credentials are intentionally blank. Demo data remains active until the final connection step.
 // Demo is active. Feature repositories are separated from UI for future migration. Existing sample interactions remain local/in-memory and reset
@@ -150,7 +150,7 @@ abstract class AppRepository<T> {
 class InMemoryRepository<T> implements AppRepository<T> {
   final List<T> _items;
   InMemoryRepository([List<T>? initialItems])
-      : _items = List<T>.from(initialItems ?? const []);
+      : _items = List<T>.from(initialItems ?? []);
 
   @override
   List<T> getAll() => _items;
@@ -205,10 +205,10 @@ class ProfessionalProfileData {
     List<String>? education,
     List<String>? experience,
     List<String>? publications,
-  })  : skills = List<String>.from(skills ?? const []),
-        education = List<String>.from(education ?? const []),
-        experience = List<String>.from(experience ?? const []),
-        publications = List<String>.from(publications ?? const []);
+  })  : skills = List<String>.from(skills ?? []),
+        education = List<String>.from(education ?? []),
+        experience = List<String>.from(experience ?? []),
+        publications = List<String>.from(publications ?? []);
 }
 
 /// Complete feature repository collection, now used by migrated V15 feature screens.
@@ -297,9 +297,9 @@ final GlobalKey<ScaffoldState> mainNavigationScaffoldKey = GlobalKey<ScaffoldSta
 final ValueNotifier<String> appLanguage = ValueNotifier<String>('हिन्दी');
 String tr(String key) {
   final lang = appLanguage.value;
-  if (lang == 'हिन्दी') return _hindiLabels[key] ?? key;
-  if (lang == 'संस्कृतम्') return _sanskritLabels[key] ?? key;
-  return _englishLabels[key] ?? key;
+  if (lang == 'हिन्दी') return _hindiUi[key] ?? _hindiLabels[key] ?? key;
+  if (lang == 'संस्कृतम्') return _sanskritUi[key] ?? _sanskritLabels[key] ?? key;
+  return _englishUi[key] ?? _englishLabels[key] ?? key;
 }
 const Map<String, String> _hindiLabels = {
   'Home Feed':'होम फ़ीड','Connections':'सम्बन्ध','My Profile & Portfolio':'मेरी प्रोफ़ाइल और पोर्टफोलियो','Messages':'संदेश','Jobs & Opportunities':'नौकरियाँ और अवसर','Saved Posts':'सहेजी गई पोस्ट','Settings':'सेटिंग्स','About the Platform':'मंच के बारे में','Notifications':'सूचनाएँ','App Language':'ऐप की भाषा','Choose Language':'भाषा चुनें','Choose your preferred language':'अपनी पसंदीदा भाषा चुनें','Continue':'आगे बढ़ें','Recent conversations':'हाल की बातचीत','unread':'अपठित','chats':'चैट','Edit message':'संदेश संपादित करें','Reply':'जवाब दें','Delete for me':'मेरे लिए हटाएँ','Delete for everyone':'सबके लिए हटाएँ','Cancel':'रद्द करें','Long press for options':'विकल्पों के लिए देर तक दबाएँ','Edit Post':'पोस्ट संपादित करें','Save':'सहेजें','Comments':'टिप्पणियाँ','Comment':'टिप्पणी','Share Post':'पोस्ट साझा करें','Logout (Demo)':'लॉगआउट (डेमो)','Privacy':'गोपनीयता','Preferences':'प्राथमिकताएँ','Like':'पसंद','Share':'साझा करें','Photo':'फ़ोटो','Video':'वीडियो','Article':'लेख','Event':'कार्यक्रम','Comment भेजें':'टिप्पणी भेजें','नई पोस्ट बनाएँ':'नई पोस्ट बनाएँ','आज आप क्या साझा करना चाहेंगे?':'आज आप क्या साझा करना चाहेंगे?'
@@ -310,6 +310,432 @@ const Map<String, String> _englishLabels = {
 const Map<String, String> _sanskritLabels = {
   'Home Feed':'मुख्यप्रवाहः','Connections':'सम्बन्धाः','My Profile & Portfolio':'मम परिचयः','Messages':'सन्देशाः','Jobs & Opportunities':'कार्यावसराः','Saved Posts':'सञ्चितलेखाः','Settings':'व्यवस्थाः','About the Platform':'मञ्चविषये','Notifications':'सूचनाः','App Language':'अनुप्रयोगभाषा','Choose Language':'भाषां चिनुत','Choose your preferred language':'स्वप्रियभाषां चिनुत','Continue':'अग्रे गच्छतु','Recent conversations':'अद्यतनसंवादाः','unread':'अपठितम्','chats':'संवादाः','Edit message':'सन्देशं सम्पादयतु','Reply':'प्रत्युत्तरं ददातु','Delete for me':'मम कृते निष्कासयतु','Delete for everyone':'सर्वेषां कृते निष्कासयतु','Cancel':'निरस्यतु','Long press for options':'विकल्पार्थं दीर्घं स्पृशतु','Edit Post':'लेखं सम्पादयतु','Save':'रक्षतु','Comments':'टिप्पण्यः','Comment':'टिप्पणी','Share Post':'लेखं वितरतु','Logout (Demo)':'निर्गमनम्','Privacy':'गोपनीयता','Preferences':'प्राथमिकताः','Like':'रोचते','Share':'वितरतु','Photo':'चित्रम्','Video':'चलच्चित्रम्','Article':'लेखः','Event':'कार्यक्रमः','Comment भेजें':'टिप्पणीं प्रेषयतु','नई पोस्ट बनाएँ':'नूतनं लेखं रचयतु','आज आप क्या साझा करना चाहेंगे?':'अद्य किं साझा कर्तुम् इच्छसि?'
 };
+
+
+// V28 complete UI label dictionaries. Names, dates, sample posts and user-entered
+// content intentionally remain unchanged; these maps translate interface copy.
+const Map<String, String> _hindiUi = {
+'Sanskrit Network': 'संस्कृत नेटवर्क',
+'स्वागतम्!': 'स्वागतम्!',
+'संस्कृत-जगत के professionals से जुड़ें।': 'संस्कृत जगत के पेशेवरों से जुड़ें।',
+'Login': 'लॉगिन',
+'Register': 'पंजीकरण',
+'अपनी भूमिका चुनें': 'अपनी भूमिका चुनें',
+'Forgot password?': 'पासवर्ड भूल गए?',
+'Email address': 'ईमेल पता',
+'Password': 'पासवर्ड',
+'Create Account': 'खाता बनाएँ',
+'Continue': 'आगे बढ़ें',
+'Home': 'होम',
+'Profile': 'प्रोफ़ाइल',
+'Connections': 'सम्बन्ध',
+'Messages': 'संदेश',
+'Jobs': 'नौकरियाँ',
+'Events & Competitions': 'कार्यक्रम एवं प्रतियोगिताएँ',
+'Sanskrit AI Assistant': 'संस्कृत AI सहायक',
+'Notifications': 'सूचनाएँ',
+'Mark all read': 'सभी पढ़े हुए करें',
+'Share Post': 'पोस्ट साझा करें',
+'पोस्ट में कुछ लिखें या attachment चुनें।': 'पोस्ट में कुछ लिखें या फ़ाइल चुनें।',
+'Cancel': 'रद्द करें',
+'Save': 'सहेजें',
+'Edit comment': 'टिप्पणी संपादित करें',
+'Delete comment?': 'टिप्पणी हटाएँ?',
+'यह comment आपकी demo feed से हट जाएगा।': 'यह टिप्पणी आपकी डेमो फ़ीड से हट जाएगी।',
+'Delete': 'हटाएँ',
+'Post translation': 'पोस्ट का अनुवाद',
+'OK': 'ठीक है',
+'अभी कोई comment नहीं है। पहले comment करें।': 'अभी कोई टिप्पणी नहीं है। पहली टिप्पणी करें।',
+'Delete comment': 'टिप्पणी हटाएँ',
+'Comment भेजें': 'टिप्पणी भेजें',
+'आज आप क्या साझा करना चाहेंगे?': 'आज आप क्या साझा करना चाहेंगे?',
+'Photo': 'फ़ोटो',
+'Video': 'वीडियो',
+'Article': 'लेख',
+'Event': 'कार्यक्रम',
+'आपके लिए': 'आपके लिए',
+'इस श्रेणी में अभी कोई पोस्ट नहीं है।': 'इस श्रेणी में अभी कोई पोस्ट नहीं है।',
+'Edit post': 'पोस्ट संपादित करें',
+'Delete post': 'पोस्ट हटाएँ',
+'Translate post': 'पोस्ट का अनुवाद करें',
+'Comment': 'टिप्पणी',
+'Share': 'साझा करें',
+'Demo media preview': 'मीडिया का डेमो पूर्वावलोकन',
+'Saved Posts | सुरक्षित पोस्ट': 'सहेजी गई पोस्ट',
+'अभी कोई पोस्ट सुरक्षित नहीं है।': 'अभी कोई पोस्ट सहेजी नहीं गई है।',
+'Feed में bookmark icon दबाकर पोस्ट यहाँ जोड़ें।': 'पोस्ट को यहाँ जोड़ने के लिए फ़ीड में बुकमार्क दबाएँ।',
+'Remove saved post': 'सहेजी गई पोस्ट हटाएँ',
+'Notifications | सूचनाएँ': 'सूचनाएँ',
+'अभी कोई notification नहीं है।': 'अभी कोई सूचना नहीं है।',
+'नई Job पोस्ट करें (Demo)': 'नई नौकरी पोस्ट करें (डेमो)',
+'आपकी Job पोस्ट हो गई। (Demo)': 'आपकी नौकरी पोस्ट हो गई। (डेमो)',
+'Publish Job': 'नौकरी प्रकाशित करें',
+'Jobs & Opportunities': 'नौकरियाँ और अवसर',
+'Saved Jobs': 'सहेजी गई नौकरियाँ',
+'My Applications': 'मेरे आवेदन',
+'संस्कृत जगत में अपना अगला अवसर खोजें': 'संस्कृत जगत में अपना अगला अवसर खोजें',
+'Teaching • Research • Translation • Content • Online Classes': 'शिक्षण • शोध • अनुवाद • लेखन • ऑनलाइन कक्षाएँ',
+'उपलब्ध अवसर': 'उपलब्ध अवसर',
+'कोई Job नहीं मिली। Search या filter बदलकर देखें।': 'कोई नौकरी नहीं मिली। खोज या फ़िल्टर बदलकर देखें।',
+'Professional Profile': 'व्यावसायिक प्रोफ़ाइल',
+'Profile link copied (Demo).': 'प्रोफ़ाइल लिंक कॉपी हो गया (डेमो)।',
+'Edit Professional Profile': 'व्यावसायिक प्रोफ़ाइल संपादित करें',
+'Profile update हो गई। (Demo session)': 'प्रोफ़ाइल अपडेट हो गई। (डेमो सत्र)',
+'Save Profile': 'प्रोफ़ाइल सहेजें',
+'Add': 'जोड़ें',
+'Video Portfolio': 'वीडियो पोर्टफोलियो',
+'बंद करें': 'बंद करें',
+'Verified Badge Preview • Demo': 'सत्यापित बैज पूर्वावलोकन • डेमो',
+'Edit Profile': 'प्रोफ़ाइल संपादित करें',
+'Profile Strength': 'प्रोफ़ाइल पूर्णता',
+'अपनी शिक्षा, कौशल, प्रमाणपत्र और portfolio जोड़कर profile पूरी करें।': 'अपनी शिक्षा, कौशल, प्रमाणपत्र और पोर्टफोलियो जोड़कर प्रोफ़ाइल पूरी करें।',
+'Privacy & Security': 'गोपनीयता एवं सुरक्षा',
+'Profile Privacy': 'प्रोफ़ाइल गोपनीयता',
+'Public Profile': 'सार्वजनिक प्रोफ़ाइल',
+'Allow other members to view your profile': 'अन्य सदस्यों को आपकी प्रोफ़ाइल देखने दें',
+'Show Activity': 'गतिविधि दिखाएँ',
+'Show your posts and activity on your profile': 'अपनी पोस्ट और गतिविधियाँ प्रोफ़ाइल पर दिखाएँ',
+'Show Profile Photo': 'प्रोफ़ाइल फ़ोटो दिखाएँ',
+'Allow others to see your profile photo': 'दूसरों को आपकी प्रोफ़ाइल फ़ोटो देखने दें',
+'Posts & Presence': 'पोस्ट और ऑनलाइन स्थिति',
+'Public Posts': 'सार्वजनिक पोस्ट',
+'When off, new posts are intended for connections only': 'बंद होने पर नई पोस्ट केवल आपके कनेक्शनों के लिए होंगी',
+'Show Online Status': 'ऑनलाइन स्थिति दिखाएँ',
+'Let connections see when you are online': 'कनेक्शनों को आपकी ऑनलाइन स्थिति देखने दें',
+'Messaging Privacy': 'संदेश गोपनीयता',
+'Messages from Everyone': 'सभी से संदेश',
+'Turn off to limit messages to your connections': 'बंद करने पर केवल आपके कनेक्शन संदेश भेज सकेंगे',
+'Blocked Users': 'ब्लॉक किए गए उपयोगकर्ता',
+'Manage Blocked Users': 'ब्लॉक किए गए उपयोगकर्ता प्रबंधित करें',
+'Block a user (Demo)': 'किसी उपयोगकर्ता को ब्लॉक करें (डेमो)',
+'Block': 'ब्लॉक करें',
+'Unblock': 'अनब्लॉक करें',
+'Report a Profile or Post': 'प्रोफ़ाइल या पोस्ट की रिपोर्ट करें',
+'Send a report to the support team': 'सहायता टीम को रिपोर्ट भेजें',
+'Password & Account Security': 'पासवर्ड और खाता सुरक्षा',
+'Password reset and account options': 'पासवर्ड रीसेट और खाते के विकल्प',
+'Valid email address enter karein.': 'सही ईमेल पता दर्ज करें।',
+'Password & Security': 'पासवर्ड और सुरक्षा',
+'Account Security': 'खाता सुरक्षा',
+'Active Sessions': 'सक्रिय सत्र',
+'Deactivate Account': 'खाता निष्क्रिय करें',
+'Account Deactivation': 'खाता निष्क्रिय करना',
+'Close': 'बंद करें',
+'Contact Support': 'सहायता से संपर्क करें',
+'Help Center | सहायता केंद्र': 'सहायता केंद्र',
+'How can we help you?': 'हम आपकी क्या सहायता कर सकते हैं?',
+'Chat with Admin': 'एडमिन से चैट करें',
+'Choose a support category': 'सहायता की श्रेणी चुनें',
+'Frequently Asked Questions': 'अक्सर पूछे जाने वाले प्रश्न',
+'How can I update my profile?': 'मैं अपनी प्रोफ़ाइल कैसे अपडेट करूँ?',
+'How do I apply for a job?': 'मैं नौकरी के लिए आवेदन कैसे करूँ?',
+'How can I request scholar verification?': 'मैं विद्वान सत्यापन का अनुरोध कैसे करूँ?',
+'Admin Support Chat': 'एडमिन सहायता चैट',
+'Support Ticket': 'सहायता टिकट',
+'Admin Support': 'एडमिन सहायता',
+'Share Image (Demo)': 'चित्र साझा करें (डेमो)',
+'Share Document (Demo)': 'दस्तावेज़ साझा करें (डेमो)',
+'Admin Support Dashboard': 'एडमिन सहायता डैशबोर्ड',
+'Send Admin Reply': 'एडमिन का जवाब भेजें',
+'Mark Resolved': 'समाधान पूरा चिह्नित करें',
+'Scholar Verification': 'विद्वान सत्यापन',
+'Verified Scholar & Teacher': 'सत्यापित विद्वान एवं शिक्षक',
+'Verification Categories': 'सत्यापन श्रेणियाँ',
+'Apply for Verification': 'सत्यापन के लिए आवेदन करें',
+'Document Details': 'दस्तावेज़ विवरण',
+'Submit Verification Application': 'सत्यापन आवेदन जमा करें',
+'अभी कोई आवेदन नहीं है।': 'अभी कोई आवेदन नहीं है।',
+'Under Review': 'समीक्षाधीन',
+'Request Info': 'जानकारी माँगें',
+'Approve & Issue Badge': 'स्वीकृत करें और बैज जारी करें',
+'Reject': 'अस्वीकार करें',
+'Settings | सेटिंग्स': 'सेटिंग्स',
+'App Preferences': 'ऐप प्राथमिकताएँ',
+'अपने account और app अनुभव को नियंत्रित करें।': 'अपने खाते और ऐप अनुभव को नियंत्रित करें।',
+'Push Notifications': 'पुश सूचनाएँ',
+'App में नई गतिविधियों की सूचना': 'ऐप में नई गतिविधियों की सूचना',
+'Email Notifications': 'ईमेल सूचनाएँ',
+'ईमेल द्वारा अपडेट प्राप्त करें': 'ईमेल द्वारा अपडेट प्राप्त करें',
+'Privacy Controls': 'गोपनीयता नियंत्रण',
+'Data Source': 'डेटा स्रोत',
+'About': 'ऐप के बारे में',
+'Logout (Demo)': 'लॉगआउट (डेमो)',
+'शीघ्रमेव • Coming soon': 'जल्द आ रहा है',
+'Choose your language':'अपनी भाषा चुनें','Language updated for this session':'इस सत्र के लिए भाषा बदल दी गई','Interested ✓':'रुचि है ✓','I’m Interested':'मुझे रुचि है','Home':'होम','Profile':'प्रोफ़ाइल','Jobs':'नौकरियाँ','Online':'ऑनलाइन','Liked':'पसंद किया','All':'सभी','All roles':'सभी भूमिकाएँ','All locations':'सभी स्थान','All institutions':'सभी संस्थाएँ','Send':'भेजें','Search':'खोजें','Apply':'आवेदन करें','Apply Now':'अभी आवेदन करें','Save job':'नौकरी सहेजें','Remove saved job':'सहेजी गई नौकरी हटाएँ','Withdraw application':'आवेदन वापस लें','Post a Job':'नौकरी पोस्ट करें','Career tools':'करियर टूल्स','My Applications':'मेरे आवेदन','General Help':'सामान्य सहायता','Report / Safety':'रिपोर्ट / सुरक्षा','Account / Login':'खाता / लॉगिन'
+};
+const Map<String, String> _englishUi = {
+'संस्कृत व्यावसायिक मंच': 'Sanskrit Professional Network',
+'ज्ञानम् • संवादः • सहयोगः': 'Knowledge • Dialogue • Collaboration',
+'स्वागतम्!': 'Welcome!',
+'संस्कृत-जगत के professionals से जुड़ें।': 'Connect with professionals in the Sanskrit world.',
+'अपनी भूमिका चुनें': 'Choose your role',
+'पूरा नाम': 'Full name',
+'अपना संस्कृत प्रश्न लिखें...': 'Type your Sanskrit question...',
+'सन्देशाः': 'Messages',
+'हाल की बातचीत': 'Recent conversations',
+'कोई बातचीत नहीं मिली।': 'No conversations found.',
+'कोई परिणाम नहीं मिला। खोज बदलकर देखें।': 'No results found. Try changing your search.',
+'कोई प्रोफ़ाइल नहीं मिली': 'No profiles found',
+'खोज शब्द या फ़िल्टर बदलकर पुनः प्रयास करें।': 'Try changing your search term or filters.',
+'नई पोस्ट बनाएँ': 'Create a post',
+'पोस्ट में कुछ लिखें या attachment चुनें।': 'Write something or choose an attachment.',
+'आपकी पोस्ट Feed में जुड़ गई। (Demo)': 'Your post has been added to the feed. (Demo)',
+'अभी कोई comment नहीं है। पहले comment करें।': 'No comments yet. Be the first to comment.',
+'आज आप क्या साझा करना चाहेंगे?': 'What would you like to share today?',
+'आपके लिए': 'For you',
+'इस श्रेणी में अभी कोई पोस्ट नहीं है।': 'There are no posts in this category yet.',
+'अभी कोई पोस्ट सुरक्षित नहीं है।': 'No posts saved yet.',
+'Feed में bookmark icon दबाकर पोस्ट यहाँ जोड़ें।': 'Tap the bookmark icon in the feed to save posts here.',
+'अभी कोई notification नहीं है।': 'No notifications yet.',
+'संस्कृत जगत में अपना अगला अवसर खोजें': 'Find your next opportunity in the Sanskrit world',
+'उपलब्ध अवसर': 'Available opportunities',
+'कोई Job नहीं मिली। Search या filter बदलकर देखें।': 'No jobs found. Change your search or filters.',
+'अभी कोई Job सुरक्षित नहीं है।': 'No jobs saved yet.',
+'अभी आपने किसी Job के लिए आवेदन नहीं किया है।': 'You have not applied for any jobs yet.',
+'Professional Profile': 'Professional Profile',
+'विशेषज्ञता': 'Specialization',
+'स्थान': 'Location',
+'प्रोफ़ाइल परिचय': 'Profile introduction',
+'अपने बारे में': 'About yourself',
+'Edit Profile': 'Edit Profile',
+'Profile Strength': 'Profile Strength',
+'अपनी शिक्षा, कौशल, प्रमाणपत्र और portfolio जोड़कर profile पूरी करें।': 'Complete your profile by adding education, skills, certificates and portfolio.',
+'Privacy & Security': 'Privacy & Security',
+'Profile Privacy': 'Profile Privacy',
+'सार्वजनिक प्रोफ़ाइल': 'Public Profile',
+'अन्य सदस्यों को आपकी प्रोफ़ाइल देखने दें': 'Allow other members to view your profile',
+'गतिविधि दिखाएँ': 'Show Activity',
+'अपनी पोस्ट और गतिविधियाँ प्रोफ़ाइल पर दिखाएँ': 'Show your posts and activity on your profile',
+'प्रोफ़ाइल फ़ोटो दिखाएँ': 'Show Profile Photo',
+'पोस्ट और ऑनलाइन स्थिति': 'Posts & Presence',
+'सार्वजनिक पोस्ट': 'Public Posts',
+'ऑनलाइन स्थिति दिखाएँ': 'Show Online Status',
+'संदेश गोपनीयता': 'Messaging Privacy',
+'ब्लॉक किए गए उपयोगकर्ता': 'Blocked Users',
+'पासवर्ड और खाता सुरक्षा': 'Password & Account Security',
+'सहायता केंद्र': 'Help Center',
+'अक्सर पूछे जाने वाले प्रश्न': 'Frequently Asked Questions',
+'सत्यापन श्रेणियाँ': 'Verification Categories',
+'अभी कोई आवेदन नहीं है।': 'No applications yet.',
+'सेटिंग्स': 'Settings',
+'ऐप प्राथमिकताएँ': 'App Preferences',
+'अपने खाते और ऐप अनुभव को नियंत्रित करें।': 'Manage your account and app experience.',
+'पुश सूचनाएँ': 'Push Notifications',
+'ईमेल सूचनाएँ': 'Email Notifications',
+'गोपनीयता नियंत्रण': 'Privacy Controls',
+'डेटा स्रोत': 'Data Source',
+'जल्द आ रहा है': 'Coming soon',
+'भाषा चुनें': 'Choose Language',
+'अपनी भाषा चुनें': 'Choose your language',
+'आगे बढ़ें': 'Continue',
+'मेरी प्रोफ़ाइल और पोर्टफोलियो': 'My Profile & Portfolio',
+'नौकरियाँ और अवसर': 'Jobs & Opportunities',
+'सहेजी गई पोस्ट': 'Saved Posts',
+'मंच के बारे में': 'About the Platform',
+'सूचनाएँ': 'Notifications',
+'ऐप की भाषा': 'App Language',
+'अपनी पसंदीदा भाषा चुनें': 'Choose your preferred language',
+'अपठित': 'unread',
+'चैट': 'chats',
+'संदेश संपादित करें': 'Edit message',
+'जवाब दें': 'Reply',
+'मेरे लिए हटाएँ': 'Delete for me',
+'सबके लिए हटाएँ': 'Delete for everyone',
+'विकल्पों के लिए देर तक दबाएँ': 'Long press for options',
+'पोस्ट संपादित करें': 'Edit Post',
+'सहेजें': 'Save',
+'टिप्पणियाँ': 'Comments',
+'टिप्पणी': 'Comment',
+'पोस्ट साझा करें': 'Share Post',
+'लॉगआउट (डेमो)': 'Logout (Demo)',
+'गोपनीयता': 'Privacy',
+'प्राथमिकताएँ': 'Preferences',
+'पसंद': 'Like',
+'साझा करें': 'Share',
+'फ़ोटो': 'Photo',
+'लेख': 'Article',
+'कार्यक्रम': 'Event',
+'टिप्पणी भेजें': 'Send Comment',
+'मुख्यप्रवाहः': 'Home Feed',
+'सम्बन्धाः': 'Connections',
+'मम परिचयः': 'My Profile & Portfolio',
+'कार्यावसराः': 'Jobs & Opportunities',
+'सञ्चितलेखाः': 'Saved Posts',
+'व्यवस्थाः': 'Settings',
+'मञ्चविषये': 'About the Platform',
+'सूचनाः': 'Notifications',
+'अनुप्रयोगभाषा': 'App Language',
+'भाषां चिनुत': 'Choose Language',
+'स्वप्रियभाषां चिनुत': 'Choose your preferred language',
+'अग्रे गच्छतु': 'Continue',
+'अद्यतनसंवादाः': 'Recent conversations',
+'अपठितम्': 'unread',
+'संवादाः': 'chats',
+'सन्देशं सम्पादयतु': 'Edit message',
+'प्रत्युत्तरं ददातु': 'Reply',
+'मम कृते निष्कासयतु': 'Delete for me',
+'सर्वेषां कृते निष्कासयतु': 'Delete for everyone',
+'निरस्यतु': 'Cancel',
+'विकल्पार्थं दीर्घं स्पृशतु': 'Long press for options',
+'लेखं सम्पादयतु': 'Edit Post',
+'रक्षतु': 'Save',
+'टिप्पण्यः': 'Comments',
+'लेखं वितरतु': 'Share Post',
+'निर्गमनम्': 'Logout',
+'प्राथमिकताः': 'Preferences',
+'रोचते': 'Like',
+'वितरतु': 'Share',
+'चित्रम्': 'Photo',
+'चलच्चित्रम्': 'Video',
+'लेखः': 'Article',
+'कार्यक्रमः': 'Event',
+'शीघ्रमेव • Coming soon': 'Coming soon'
+};
+const Map<String, String> _sanskritUi = {
+'Sanskrit Network': 'संस्कृत-जालम्',
+'Sanskrit Professional Network': 'संस्कृत-व्यावसायिक-मञ्चः',
+'Welcome!': 'स्वागतम्!',
+'Connect with professionals in the Sanskrit world.': 'संस्कृतक्षेत्रस्य व्यावसायिकैः सह सम्बद्धाः भवन्तु।',
+'Login': 'प्रवेशः',
+'Register': 'पञ्जीकरणम्',
+'Choose your role': 'स्वभूमिकां चिनुत',
+'Full name': 'पूर्णनाम',
+'Email address': 'ईमेल-सङ्केतः',
+'Password': 'गुप्तशब्दः',
+'Forgot password?': 'गुप्तशब्दं विस्मृतवन्तः?',
+'Create Account': 'खातं निर्मातु',
+'Continue': 'अग्रे गच्छतु',
+'Home Feed': 'मुख्यप्रवाहः',
+'Connections': 'सम्बन्धाः',
+'My Profile & Portfolio': 'मम परिचयः तथा कार्यसञ्चयः',
+'Messages': 'सन्देशाः',
+'Jobs & Opportunities': 'कार्यावसराः',
+'Saved Posts': 'सञ्चितलेखाः',
+'Settings': 'व्यवस्थाः',
+'About the Platform': 'मञ्चविषये',
+'Notifications': 'सूचनाः',
+'App Language': 'अनुप्रयोगभाषा',
+'Choose Language': 'भाषां चिनुत',
+'Choose your preferred language': 'स्वप्रियभाषां चिनुत',
+'Recent conversations': 'अद्यतनसंवादाः',
+'unread': 'अपठितम्',
+'chats': 'संवादाः',
+'Edit message': 'सन्देशं सम्पादयतु',
+'Reply': 'प्रत्युत्तरं ददातु',
+'Delete for me': 'मम कृते निष्कासयतु',
+'Delete for everyone': 'सर्वेषां कृते निष्कासयतु',
+'Cancel': 'निरस्यतु',
+'Long press for options': 'विकल्पार्थं दीर्घं स्पृशतु',
+'Edit Post': 'लेखं सम्पादयतु',
+'Save': 'रक्षतु',
+'Comments': 'टिप्पण्यः',
+'Comment': 'टिप्पणी',
+'Share Post': 'लेखं वितरतु',
+'Logout (Demo)': 'निर्गमनम्',
+'Privacy': 'गोपनीयता',
+'Preferences': 'प्राथमिकताः',
+'Like': 'रोचते',
+'Share': 'वितरतु',
+'Photo': 'चित्रम्',
+'Video': 'चलच्चित्रम्',
+'Article': 'लेखः',
+'Event': 'कार्यक्रमः',
+'Home': 'गृहम्',
+'Profile': 'परिचयः',
+'Jobs': 'कार्यम्',
+'Events & Competitions': 'कार्यक्रमाः तथा स्पर्धाः',
+'Sanskrit AI Assistant': 'संस्कृत-बुद्धिमत्-सहायकः',
+'Help Center': 'सहायताकेन्द्रम्',
+'Privacy & Security': 'गोपनीयता तथा सुरक्षा',
+'Profile Privacy': 'परिचय-गोपनीयता',
+'Public Profile': 'सार्वजनिकः परिचयः',
+'Show Activity': 'गतिविधिं दर्शयतु',
+'Show Profile Photo': 'परिचयचित्रं दर्शयतु',
+'Posts & Presence': 'लेखाः तथा उपस्थितिः',
+'Public Posts': 'सार्वजनिकलेखाः',
+'Show Online Status': 'अन्तर्जालस्थितिं दर्शयतु',
+'Messaging Privacy': 'सन्देश-गोपनीयता',
+'Blocked Users': 'अवरुद्ध-उपयोक्तारः',
+'Password & Account Security': 'गुप्तशब्दः तथा खातसुरक्षा',
+'Account Security': 'खातसुरक्षा',
+'Active Sessions': 'सक्रिय-सत्राणि',
+'Deactivate Account': 'खातं निष्क्रियं करोतु',
+'Contact Support': 'सहायतां सम्पर्कयतु',
+'How can we help you?': 'वयं कथं साहाय्यं कर्तुं शक्नुमः?',
+'Chat with Admin': 'प्रशासकेन सह संवादं करोतु',
+'Frequently Asked Questions': 'प्रायः पृष्टाः प्रश्नाः',
+'Scholar Verification': 'विद्वत्-प्रमाणीकरणम्',
+'Verified Scholar & Teacher': 'प्रमाणितः विद्वान् तथा अध्यापकः',
+'Verification Categories': 'प्रमाणीकरण-वर्गाः',
+'Apply for Verification': 'प्रमाणीकरणाय आवेदनं करोतु',
+'Document Details': 'दस्तावेज-विवरणम्',
+'Submit Verification Application': 'प्रमाणीकरण-आवेदनं समर्पयतु',
+'Under Review': 'समीक्षाधीनम्',
+'Request Info': 'सूचनां याचताम्',
+'Approve & Issue Badge': 'अनुमन्यतां तथा चिह्नं प्रदातु',
+'Reject': 'निराकरोतु',
+'App Preferences': 'अनुप्रयोग-प्राथमिकताः',
+'Push Notifications': 'सूचना-सन्देशाः',
+'Email Notifications': 'ईमेल-सूचनाः',
+'Privacy Controls': 'गोपनीयता-नियन्त्रणानि',
+'Data Source': 'दत्तांश-स्रोतः',
+'Coming soon': 'शीघ्रम् आगमिष्यति'
+};
+class LocalizedText extends StatelessWidget {
+  final String message;
+  final TextStyle? style;
+  final StrutStyle? strutStyle;
+  final TextAlign? textAlign;
+  final TextDirection? textDirection;
+  final Locale? locale;
+  final bool? softWrap;
+  final TextOverflow? overflow;
+  final double? textScaleFactor;
+  final int? maxLines;
+  final String? semanticsLabel;
+  final TextWidthBasis? textWidthBasis;
+  final TextHeightBehavior? textHeightBehavior;
+  final Color? selectionColor;
+
+  const LocalizedText(
+    this.message, {
+    super.key,
+    this.style,
+    this.strutStyle,
+    this.textAlign,
+    this.textDirection,
+    this.locale,
+    this.softWrap,
+    this.overflow,
+    this.textScaleFactor,
+    this.maxLines,
+    this.semanticsLabel,
+    this.textWidthBasis,
+    this.textHeightBehavior,
+    this.selectionColor,
+  });
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<String>(
+    valueListenable: appLanguage,
+    builder: (context, language, _) => Text(
+      tr(message),
+      style: style,
+      strutStyle: strutStyle,
+      textAlign: textAlign,
+      textDirection: textDirection,
+      locale: locale,
+      softWrap: softWrap,
+      overflow: overflow,
+      textScaleFactor: textScaleFactor,
+      maxLines: maxLines,
+      semanticsLabel: semanticsLabel,
+      textWidthBasis: textWidthBasis,
+      textHeightBehavior: textHeightBehavior,
+      selectionColor: selectionColor,
+    ),
+  );
+}
 
 class SanskritNetworkApp extends StatelessWidget {
   const SanskritNetworkApp({super.key});
@@ -349,10 +775,10 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
     body: Container(width: double.infinity, decoration: const BoxDecoration(gradient: LinearGradient(colors: [navy, blue, Color(0xFF061329)], begin: Alignment.topLeft, end: Alignment.bottomRight)),
       child: SafeArea(child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
         ScaleTransition(scale: scale, child: Container(margin: const EdgeInsets.symmetric(horizontal: 32), clipBehavior: Clip.antiAlias, decoration: BoxDecoration(borderRadius: BorderRadius.circular(26), boxShadow: [BoxShadow(color: gold.withOpacity(.2), blurRadius: 28)]), child: Image.asset('assets/sanskrit_network_logo.png'))),
-        const SizedBox(height: 24),
-        const Text('संस्कृत व्यावसायिक मंच', style: TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 8), const Text('ज्ञानम् • संवादः • सहयोगः', style: TextStyle(color: gold, fontSize: 16)),
-        const SizedBox(height: 30), const CircularProgressIndicator(color: gold),
+        SizedBox(height: 24),
+        LocalizedText('संस्कृत व्यावसायिक मंच', style: TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.bold)),
+        SizedBox(height: 8), LocalizedText('ज्ञानम् • संवादः • सहयोगः', style: TextStyle(color: gold, fontSize: 16)),
+        SizedBox(height: 30), CircularProgressIndicator(color: gold),
       ])),
     ),
   );
@@ -366,10 +792,10 @@ class _LanguageScreenState extends State<LanguageScreen> {
   String selected = appLanguage.value;
   @override Widget build(BuildContext context) => Scaffold(
     body: SafeArea(child: Padding(padding: const EdgeInsets.all(24), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const SizedBox(height: 22), Center(child: Image.asset('assets/sanskrit_network_logo.png', height: 185)),
-      const SizedBox(height: 24), Text(selected == 'English' ? 'Choose your language' : selected == 'हिन्दी' ? 'अपनी भाषा चुनें' : 'भाषां चिनुत', style: const TextStyle(fontSize: 27, fontWeight: FontWeight.bold, color: navy)),
-      const SizedBox(height: 5), Text(tr('Choose your preferred language'), style: const TextStyle(color: Colors.black54)),
-      const SizedBox(height: 20),
+      SizedBox(height: 22), Center(child: Image.asset('assets/sanskrit_network_logo.png', height: 185)),
+      SizedBox(height: 24), LocalizedText(selected == 'English' ? 'Choose your language' : selected == 'हिन्दी' ? 'अपनी भाषा चुनें' : 'भाषां चिनुत', style: const TextStyle(fontSize: 27, fontWeight: FontWeight.bold, color: navy)),
+      SizedBox(height: 5), LocalizedText('Choose your preferred language', style: const TextStyle(color: Colors.black54)),
+      SizedBox(height: 20),
       ...['संस्कृतम्', 'हिन्दी', 'English'].map((language) => Padding(padding: const EdgeInsets.only(bottom: 11), child: ListTile(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: selected == language ? gold : Colors.black12, width: selected == language ? 2 : 1)),
         tileColor: selected == language ? navy : Colors.white,
@@ -381,7 +807,7 @@ class _LanguageScreenState extends State<LanguageScreen> {
       SizedBox(width: double.infinity, height: 52, child: FilledButton(
         style: FilledButton.styleFrom(backgroundColor: navy),
         onPressed: () { appLanguage.value = selected; Navigator.push(context, MaterialPageRoute(builder: (_) => const LoginScreen())); },
-        child: Text(tr('Continue') + '  →', style: TextStyle(fontSize: 17)),
+        child: LocalizedText('Continue' + '  →', style: TextStyle(fontSize: 17)),
       )),
     ]))),
   );
@@ -459,32 +885,32 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   @override Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Sanskrit Network')),
+    appBar: AppBar(title: LocalizedText('Sanskrit Network')),
     body: ListView(padding: const EdgeInsets.all(22), children: [
-      const Text('स्वागतम्!', style: TextStyle(fontSize: 30, fontWeight: FontWeight.bold, color: navy)),
-      const SizedBox(height: 6), const Text('संस्कृत-जगत के professionals से जुड़ें।'),
-      const SizedBox(height: 22),
-      SegmentedButton<bool>(segments: const [ButtonSegment(value: false, label: Text('Login')), ButtonSegment(value: true, label: Text('Register'))], selected: {register}, onSelectionChanged: (s) => setState(() => register = s.first)),
-      const SizedBox(height: 20),
+      LocalizedText('स्वागतम्!', style: TextStyle(fontSize: 30, fontWeight: FontWeight.bold, color: navy)),
+      SizedBox(height: 6), LocalizedText('संस्कृत-जगत के professionals से जुड़ें।'),
+      SizedBox(height: 22),
+      SegmentedButton<bool>(segments: [ButtonSegment(value: false, label: LocalizedText('Login')), ButtonSegment(value: true, label: LocalizedText('Register'))], selected: {register}, onSelectionChanged: (s) => setState(() => register = s.first)),
+      SizedBox(height: 20),
       if (register) ...[
-        const Text('अपनी भूमिका चुनें', style: TextStyle(fontWeight: FontWeight.bold)),
-        const SizedBox(height: 9),
+        LocalizedText('अपनी भूमिका चुनें', style: TextStyle(fontWeight: FontWeight.bold)),
+        SizedBox(height: 9),
         Wrap(spacing: 7, children: ['विद्यार्थी','शिक्षक','शोधकर्ता','आचार्य','लेखक','अन्य'].map((r) => ChoiceChip(label: Text(r), selected: role == r, onSelected: (_) => setState(() => role = r))).toList()),
-        const SizedBox(height: 14),
-        TextField(controller: _name, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'पूरा नाम', prefixIcon: Icon(Icons.person_outline))),
-        const SizedBox(height: 12),
+        SizedBox(height: 14),
+        TextField(controller: _name, textCapitalization: TextCapitalization.words, decoration: InputDecoration(labelText: tr('पूरा नाम'), prefixIcon: Icon(Icons.person_outline))),
+        SizedBox(height: 12),
       ],
-      TextField(controller: _email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email address', prefixIcon: Icon(Icons.alternate_email))),
-      const SizedBox(height: 12),
-      TextField(controller: _password, obscureText: true, decoration: const InputDecoration(labelText: 'Password', prefixIcon: Icon(Icons.lock_outline))),
-      if (!register) Align(alignment: Alignment.centerRight, child: TextButton(onPressed: busy ? null : _forgotPassword, child: const Text('Forgot password?'))),
-      const SizedBox(height: 16),
-      SizedBox(height: 52, child: FilledButton(style: FilledButton.styleFrom(backgroundColor: navy), onPressed: busy ? null : _submit, child: busy ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : Text(register ? 'Create Account' : 'Login'))),
-      const SizedBox(height: 12),
+      TextField(controller: _email, keyboardType: TextInputType.emailAddress, decoration: InputDecoration(labelText: tr('Email address'), prefixIcon: Icon(Icons.alternate_email))),
+      SizedBox(height: 12),
+      TextField(controller: _password, obscureText: true, decoration: InputDecoration(labelText: tr('Password'), prefixIcon: Icon(Icons.lock_outline))),
+      if (!register) Align(alignment: Alignment.centerRight, child: TextButton(onPressed: busy ? null : _forgotPassword, child: LocalizedText('Forgot password?'))),
+      SizedBox(height: 16),
+      SizedBox(height: 52, child: FilledButton(style: FilledButton.styleFrom(backgroundColor: navy), onPressed: busy ? null : _submit, child: busy ? SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : Text(register ? 'Create Account' : 'Login'))),
+      SizedBox(height: 12),
       if (!SupabaseConfig.isConfigured)
-        const Text('Supabase connection last step mein karenge. Abhi app Demo Mode mein chalega; real account create/login active nahi hai.', textAlign: TextAlign.center, style: TextStyle(color: Colors.black54)),
+        LocalizedText('Supabase connection last step mein karenge. Abhi app Demo Mode mein chalega; real account create/login active nahi hai.', textAlign: TextAlign.center, style: TextStyle(color: Colors.black54)),
       if (SupabaseConfig.isConfigured)
-        const Text('Secure account powered by Supabase Auth.', textAlign: TextAlign.center, style: TextStyle(color: Colors.black54)),
+        LocalizedText('Secure account powered by Supabase Auth.', textAlign: TextAlign.center, style: TextStyle(color: Colors.black54)),
     ]),
   );
 }
@@ -522,55 +948,37 @@ class _MainNavigationState extends State<MainNavigation> {
         Container(width: double.infinity, padding: const EdgeInsets.fromLTRB(20, 22, 20, 20), decoration: const BoxDecoration(gradient: LinearGradient(colors: [navy, blue])),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Container(width: 62, height: 62, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)), child: const Icon(Icons.menu_book_rounded, color: navy, size: 38)),
-            const SizedBox(height: 12), const Text('Sanskrit Professional Network', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 3), const Text('ज्ञानम् • संवादः • सहयोगः', style: TextStyle(color: gold, fontSize: 12)),
+            SizedBox(height: 12), LocalizedText('Sanskrit Professional Network', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold)),
+            SizedBox(height: 3), LocalizedText('ज्ञानम् • संवादः • सहयोगः', style: TextStyle(color: gold, fontSize: 12)),
           ])),
-        const SizedBox(height: 8),
+        SizedBox(height: 8),
         _drawerItem(Icons.home_outlined, tr('Home Feed'), 0),
         _drawerItem(Icons.people_outline, tr('Connections'), 1),
         _drawerItem(Icons.person_outline, tr('My Profile & Portfolio'), 2),
         _drawerItem(Icons.chat_bubble_outline, tr('Messages'), 3),
         _drawerItem(Icons.work_outline, tr('Jobs & Opportunities'), 4),
         ListTile(
-          leading: const Icon(Icons.hub_outlined, color: navy),
-          title: const Text('Networking Dashboard', style: TextStyle(color: navy, fontWeight: FontWeight.w600)),
-          subtitle: const Text('आपकी community activity का overview'),
-          onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const NetworkingDashboardScreen())); },
-        ),
-        ListTile(
-          leading: const Icon(Icons.person_add_alt_1_outlined, color: navy),
-          title: const Text('Connection Requests', style: TextStyle(color: navy, fontWeight: FontWeight.w600)),
-          subtitle: const Text('Received और sent requests manage करें'),
-          onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const ConnectionRequestsScreen())); },
-        ),
-        ListTile(
-          leading: const Icon(Icons.account_balance_outlined, color: navy),
-          title: const Text('Sanskrit Community Directory', style: TextStyle(color: navy, fontWeight: FontWeight.w600)),
-          subtitle: const Text('Universities, colleges और institutions खोजें'),
-          onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const SanskritInstitutionDirectoryScreen())); },
-        ),
-        ListTile(
           leading: const Icon(Icons.auto_awesome, color: navy),
-          title: const Text('Sanskrit AI Assistant', style: TextStyle(color: navy, fontWeight: FontWeight.w600)),
-          subtitle: const Text('व्याकरण • अनुवाद • श्लोक • अध्ययन'),
+          title: LocalizedText('Sanskrit AI Assistant', style: TextStyle(color: navy, fontWeight: FontWeight.w600)),
+          subtitle: LocalizedText('व्याकरण • अनुवाद • श्लोक • अध्ययन'),
           onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const SanskritAIAssistantScreen())); },
         ),
         ListTile(
           leading: const Icon(Icons.bookmark_outline, color: navy),
-          title: Text(tr('Saved Posts'), style: TextStyle(color: navy, fontWeight: FontWeight.w600)),
+          title: LocalizedText('Saved Posts', style: TextStyle(color: navy, fontWeight: FontWeight.w600)),
           onTap: () {
             Navigator.pop(context);
             Navigator.push(context, MaterialPageRoute(builder: (_) => const SavedPostsScreen()));
           },
         ),
-        const Divider(height: 22),
-        ListTile(leading: const Icon(Icons.settings_outlined, color: navy), title: Text(tr('Settings'), style: TextStyle(color: navy, fontWeight: FontWeight.w600)), onTap: _openSettings),
-        ListTile(leading: const Icon(Icons.info_outline, color: navy), title: Text(tr('About the Platform'), style: TextStyle(color: navy, fontWeight: FontWeight.w600)), onTap: () {
+        Divider(height: 22),
+        ListTile(leading: const Icon(Icons.settings_outlined, color: navy), title: LocalizedText('Settings', style: TextStyle(color: navy, fontWeight: FontWeight.w600)), onTap: _openSettings),
+        ListTile(leading: const Icon(Icons.info_outline, color: navy), title: LocalizedText('About the Platform', style: TextStyle(color: navy, fontWeight: FontWeight.w600)), onTap: () {
           Navigator.pop(context);
-          showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V29 Advanced Networking & Community Discovery', children: const [Text('संस्कृत जगत के विद्यार्थियों, शिक्षकों, शोधकर्ताओं और संस्थानों को जोड़ने का एक मंच।')]);
+          showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V28 Sanskrit Community Network', children: [LocalizedText('संस्कृत जगत के विद्यार्थियों, शिक्षकों, शोधकर्ताओं और संस्थानों को जोड़ने का एक मंच।')]);
         }),
         const Spacer(),
-        const Padding(padding: EdgeInsets.all(14), child: Text('Version 29 • Advanced Networking & Community Discovery', style: TextStyle(color: Colors.black45, fontSize: 11))),
+        Padding(padding: EdgeInsets.all(14), child: LocalizedText('Version 28 • Sanskrit Community Network', style: TextStyle(color: Colors.black45, fontSize: 11))),
       ])),
     ),
     body: IndexedStack(index: index, children: pages),
@@ -579,12 +987,12 @@ class _MainNavigationState extends State<MainNavigation> {
       child: NavigationBar(
         selectedIndex: index, onDestinationSelected: (i) => setState(() => index = i),
         backgroundColor: Colors.white, indicatorColor: gold.withOpacity(.25),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
-          NavigationDestination(icon: Icon(Icons.people_outline), selectedIcon: Icon(Icons.people), label: 'Connections'),
-          NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Profile'),
-          NavigationDestination(icon: Icon(Icons.chat_bubble_outline), selectedIcon: Icon(Icons.chat), label: 'Messages'),
-          NavigationDestination(icon: Icon(Icons.work_outline), selectedIcon: Icon(Icons.work), label: 'Jobs'),
+        destinations: [
+          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: tr('Home')),
+          NavigationDestination(icon: Icon(Icons.people_outline), selectedIcon: Icon(Icons.people), label: tr('Connections')),
+          NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: tr('Profile')),
+          NavigationDestination(icon: Icon(Icons.chat_bubble_outline), selectedIcon: Icon(Icons.chat), label: tr('Messages')),
+          NavigationDestination(icon: Icon(Icons.work_outline), selectedIcon: Icon(Icons.work), label: tr('Jobs')),
         ],
       ),
     ),
@@ -614,20 +1022,20 @@ class _EventsCompetitionsScreenState extends State<EventsCompetitionsScreen> {
   @override Widget build(BuildContext context) {
     final visible = events.where((e) => filter == 'सभी' || e.category == filter).toList();
     return Scaffold(
-      appBar: AppBar(title: const Text('Events & Competitions', style: TextStyle(fontWeight: FontWeight.bold))),
+      appBar: AppBar(title: LocalizedText('Events & Competitions', style: TextStyle(fontWeight: FontWeight.bold))),
       body: ListView(padding: const EdgeInsets.all(16), children: [
-        Container(padding: const EdgeInsets.all(17), decoration: BoxDecoration(gradient: const LinearGradient(colors: [navy, blue]), borderRadius: BorderRadius.circular(16)), child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('संस्कृत जगत के कार्यक्रमों से जुड़ें', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)), SizedBox(height: 5), Text('सम्मेलन, संगोष्ठी, कार्यशालाएँ, व्याख्यान और प्रतियोगिताएँ एक ही जगह।', style: TextStyle(color: Colors.white70))])),
-        const SizedBox(height: 14),
+        Container(padding: const EdgeInsets.all(17), decoration: BoxDecoration(gradient: const LinearGradient(colors: [navy, blue]), borderRadius: BorderRadius.circular(16)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [LocalizedText('संस्कृत जगत के कार्यक्रमों से जुड़ें', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)), SizedBox(height: 5), LocalizedText('सम्मेलन, संगोष्ठी, कार्यशालाएँ, व्याख्यान और प्रतियोगिताएँ एक ही जगह।', style: TextStyle(color: Colors.white70))])),
+        SizedBox(height: 14),
         Wrap(spacing: 8, children: ['सभी', 'सम्मेलन', 'प्रतियोगिता', 'कार्यशाला', 'व्याख्यान'].map((v) => ChoiceChip(label: Text(v), selected: filter == v, selectedColor: gold.withOpacity(.35), onSelected: (_) => setState(() => filter = v))).toList()),
-        const SizedBox(height: 12),
+        SizedBox(height: 12),
         ...visible.map((e) => Card(color: Colors.white, margin: const EdgeInsets.only(bottom: 11), child: Padding(padding: const EdgeInsets.all(15), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [Chip(label: Text(e.category), backgroundColor: gold.withOpacity(.20)), const Spacer(), const Icon(Icons.event, color: navy, size: 18), const SizedBox(width: 5), Text(e.date, style: const TextStyle(fontSize: 11, color: navy, fontWeight: FontWeight.w600))]),
+          Row(children: [Chip(label: Text(e.category), backgroundColor: gold.withOpacity(.20)), const Spacer(), const Icon(Icons.event, color: navy, size: 18), SizedBox(width: 5), Text(e.date, style: const TextStyle(fontSize: 11, color: navy, fontWeight: FontWeight.w600))]),
           Text(e.title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: navy)),
-          const SizedBox(height: 4), Text(e.organizer, style: const TextStyle(color: Colors.black54)),
-          const SizedBox(height: 8), Text(e.description),
-          const SizedBox(height: 8), Row(children: [const Icon(Icons.location_on_outlined, size: 16, color: blue), const SizedBox(width: 4), Expanded(child: Text(e.location, style: const TextStyle(fontSize: 12, color: Colors.black54))), FilledButton.tonal(onPressed: () => setState(() { if (interested.contains(e.title)) { interested.remove(e.title); } else { interested.add(e.title); } }), child: Text(interested.contains(e.title) ? 'Interested ✓' : 'I’m Interested'))]),
+          SizedBox(height: 4), Text(e.organizer, style: const TextStyle(color: Colors.black54)),
+          SizedBox(height: 8), Text(e.description),
+          SizedBox(height: 8), Row(children: [const Icon(Icons.location_on_outlined, size: 16, color: blue), SizedBox(width: 4), Expanded(child: Text(e.location, style: const TextStyle(fontSize: 12, color: Colors.black54))), FilledButton.tonal(onPressed: () => setState(() { if (interested.contains(e.title)) { interested.remove(e.title); } else { interested.add(e.title); } }), child: Text(interested.contains(e.title) ? 'Interested ✓' : 'I’m Interested'))]),
         ])))),
-        const Padding(padding: EdgeInsets.only(top: 6), child: Text('नोट: ये नमूना कार्यक्रम हैं। वास्तविक आयोजनों, पंजीकरण और अपडेट के लिए backend/event publisher integration आवश्यक होगा।', style: TextStyle(fontSize: 11, color: Colors.black54))),
+        Padding(padding: EdgeInsets.only(top: 6), child: LocalizedText('नोट: ये नमूना कार्यक्रम हैं। वास्तविक आयोजनों, पंजीकरण और अपडेट के लिए backend/event publisher integration आवश्यक होगा।', style: TextStyle(fontSize: 11, color: Colors.black54))),
       ]),
     );
   }
@@ -664,13 +1072,13 @@ class _SanskritAIAssistantScreenState extends State<SanskritAIAssistantScreen> {
   }
   @override void dispose() { input.dispose(); super.dispose(); }
   @override Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Sanskrit AI Assistant', style: TextStyle(fontWeight: FontWeight.bold)), actions: [IconButton(tooltip: 'Clear chat', onPressed: () => setState(() => conversation.clear()), icon: const Icon(Icons.delete_outline))]),
+    appBar: AppBar(title: LocalizedText('Sanskrit AI Assistant', style: TextStyle(fontWeight: FontWeight.bold)), actions: [IconButton(tooltip: tr('Clear chat'), onPressed: () => setState(() => conversation.clear()), icon: const Icon(Icons.delete_outline))]),
     body: Column(children: [
-      Container(width: double.infinity, margin: const EdgeInsets.fromLTRB(14, 8, 14, 8), padding: const EdgeInsets.all(14), decoration: BoxDecoration(gradient: const LinearGradient(colors: [navy, blue]), borderRadius: BorderRadius.circular(15)), child: const Row(children: [Icon(Icons.auto_awesome, color: gold, size: 30), SizedBox(width: 11), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('संस्कृत ज्ञान सहायक', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)), Text('व्याकरण • शब्दार्थ • श्लोक • अनुवाद', style: TextStyle(color: Colors.white70, fontSize: 12))]))])),
-      if (conversation.isEmpty) Expanded(child: ListView(padding: const EdgeInsets.all(16), children: [const Text('नमस्कार! आज आप क्या जानना चाहते हैं?', style: TextStyle(color: navy, fontSize: 20, fontWeight: FontWeight.bold)), const SizedBox(height: 7), const Text('नीचे दिए उदाहरणों में से चुनें या अपना प्रश्न लिखें।'), const SizedBox(height: 16), ...prompts.map((p) => Card(color: Colors.white, child: ListTile(leading: const Icon(Icons.lightbulb_outline, color: navy), title: Text(p, style: const TextStyle(fontSize: 13)), trailing: const Icon(Icons.arrow_forward_ios, size: 14), onTap: () => send(p))))]))
-      else Expanded(child: ListView.builder(padding: const EdgeInsets.all(14), itemCount: conversation.length + (busy ? 1 : 0), itemBuilder: (context, i) { if (i == conversation.length) return const Padding(padding: EdgeInsets.all(12), child: Align(alignment: Alignment.centerLeft, child: CircularProgressIndicator())); final m = conversation[i]; final mine = m['role'] == 'user'; return Align(alignment: mine ? Alignment.centerRight : Alignment.centerLeft, child: Container(constraints: const BoxConstraints(maxWidth: 310), margin: const EdgeInsets.only(bottom: 10), padding: const EdgeInsets.all(13), decoration: BoxDecoration(color: mine ? navy : Colors.white, borderRadius: BorderRadius.circular(14), border: mine ? null : Border.all(color: Colors.black12)), child: Text(m['text']!, style: TextStyle(color: mine ? Colors.white : navy, height: 1.4)))); })),
-      Container(padding: EdgeInsets.fromLTRB(12, 9, 12, MediaQuery.of(context).padding.bottom + 10), color: Colors.white, child: Row(children: [Expanded(child: TextField(controller: input, minLines: 1, maxLines: 4, textInputAction: TextInputAction.send, onSubmitted: (_) => send(), decoration: const InputDecoration(hintText: 'अपना संस्कृत प्रश्न लिखें...', contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 12)))), const SizedBox(width: 8), IconButton.filled(onPressed: busy ? null : () => send(), style: IconButton.styleFrom(backgroundColor: navy, foregroundColor: gold), icon: const Icon(Icons.send))])),
-      const Padding(padding: EdgeInsets.fromLTRB(14, 0, 14, 8), child: Text('Preview mode: अभी वास्तविक AI सेवा connect नहीं है। उत्तर सीमित demo examples पर आधारित हैं; शास्त्रीय/शैक्षणिक उपयोग से पहले स्रोत से जाँचें।', textAlign: TextAlign.center, style: TextStyle(fontSize: 10, color: Colors.black54))),
+      Container(width: double.infinity, margin: const EdgeInsets.fromLTRB(14, 8, 14, 8), padding: const EdgeInsets.all(14), decoration: BoxDecoration(gradient: const LinearGradient(colors: [navy, blue]), borderRadius: BorderRadius.circular(15)), child: Row(children: [Icon(Icons.auto_awesome, color: gold, size: 30), SizedBox(width: 11), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [LocalizedText('संस्कृत ज्ञान सहायक', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)), LocalizedText('व्याकरण • शब्दार्थ • श्लोक • अनुवाद', style: TextStyle(color: Colors.white70, fontSize: 12))]))])),
+      if (conversation.isEmpty) Expanded(child: ListView(padding: const EdgeInsets.all(16), children: [LocalizedText('नमस्कार! आज आप क्या जानना चाहते हैं?', style: TextStyle(color: navy, fontSize: 20, fontWeight: FontWeight.bold)), SizedBox(height: 7), LocalizedText('नीचे दिए उदाहरणों में से चुनें या अपना प्रश्न लिखें।'), SizedBox(height: 16), ...prompts.map((p) => Card(color: Colors.white, child: ListTile(leading: const Icon(Icons.lightbulb_outline, color: navy), title: Text(p, style: const TextStyle(fontSize: 13)), trailing: const Icon(Icons.arrow_forward_ios, size: 14), onTap: () => send(p))))]))
+      else Expanded(child: ListView.builder(padding: const EdgeInsets.all(14), itemCount: conversation.length + (busy ? 1 : 0), itemBuilder: (context, i) { if (i == conversation.length) return Padding(padding: EdgeInsets.all(12), child: Align(alignment: Alignment.centerLeft, child: CircularProgressIndicator())); final m = conversation[i]; final mine = m['role'] == 'user'; return Align(alignment: mine ? Alignment.centerRight : Alignment.centerLeft, child: Container(constraints: const BoxConstraints(maxWidth: 310), margin: const EdgeInsets.only(bottom: 10), padding: const EdgeInsets.all(13), decoration: BoxDecoration(color: mine ? navy : Colors.white, borderRadius: BorderRadius.circular(14), border: mine ? null : Border.all(color: Colors.black12)), child: Text(m['text']!, style: TextStyle(color: mine ? Colors.white : navy, height: 1.4)))); })),
+      Container(padding: EdgeInsets.fromLTRB(12, 9, 12, MediaQuery.of(context).padding.bottom + 10), color: Colors.white, child: Row(children: [Expanded(child: TextField(controller: input, minLines: 1, maxLines: 4, textInputAction: TextInputAction.send, onSubmitted: (_) => send(), decoration: InputDecoration(hintText: tr('अपना संस्कृत प्रश्न लिखें...'), contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 12)))), SizedBox(width: 8), IconButton.filled(onPressed: busy ? null : () => send(), style: IconButton.styleFrom(backgroundColor: navy, foregroundColor: gold), icon: const Icon(Icons.send))])),
+      Padding(padding: EdgeInsets.fromLTRB(14, 0, 14, 8), child: LocalizedText('Preview mode: अभी वास्तविक AI सेवा connect नहीं है। उत्तर सीमित demo examples पर आधारित हैं; शास्त्रीय/शैक्षणिक उपयोग से पहले स्रोत से जाँचें।', textAlign: TextAlign.center, style: TextStyle(fontSize: 10, color: Colors.black54))),
     ]),
   );
 }
@@ -723,14 +1131,14 @@ class _MessagesScreenState extends State<MessagesScreen> {
     final unreadTotal = chats.fold<int>(0, (sum, c) => sum + c.unread);
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(tooltip: 'Menu', onPressed: () => mainNavigationScaffoldKey.currentState?.openDrawer(), icon: const Icon(Icons.menu)),
-        title: const Text('सन्देशाः', style: TextStyle(fontWeight: FontWeight.bold)),
+        leading: IconButton(tooltip: tr('Menu'), onPressed: () => mainNavigationScaffoldKey.currentState?.openDrawer(), icon: const Icon(Icons.menu)),
+        title: LocalizedText('सन्देशाः', style: TextStyle(fontWeight: FontWeight.bold)),
         actions: [
           Padding(padding: const EdgeInsets.only(right: 16), child: Center(
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(color: gold.withOpacity(.25), borderRadius: BorderRadius.circular(18)),
-              child: Text('$unreadTotal unread', style: const TextStyle(color: navy, fontSize: 11, fontWeight: FontWeight.bold)),
+              child: LocalizedText('$unreadTotal unread', style: const TextStyle(color: navy, fontSize: 11, fontWeight: FontWeight.bold)),
             ),
           )),
         ],
@@ -740,44 +1148,43 @@ class _MessagesScreenState extends State<MessagesScreen> {
           padding: const EdgeInsets.fromLTRB(15, 6, 15, 12),
           child: TextField(
             onChanged: (v) => setState(() => query = v),
-            decoration: const InputDecoration(hintText: 'बातचीत या व्यक्ति खोजें...', prefixIcon: Icon(Icons.search)),
+            decoration: InputDecoration(hintText: tr('बातचीत या व्यक्ति खोजें...'), prefixIcon: Icon(Icons.search)),
           ),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 9),
           child: Row(children: [
-            const Expanded(child: Text('हाल की बातचीत', style: TextStyle(color: navy, fontSize: 17, fontWeight: FontWeight.bold))),
-            Text('${visible.length} chats', style: const TextStyle(color: Colors.black45, fontSize: 12)),
+            Expanded(child: LocalizedText('हाल की बातचीत', style: TextStyle(color: navy, fontSize: 17, fontWeight: FontWeight.bold))),
+            LocalizedText('${visible.length} chats', style: const TextStyle(color: Colors.black45, fontSize: 12)),
           ]),
         ),
         Expanded(child: visible.isEmpty
-          ? const Center(child: Text('कोई बातचीत नहीं मिली।'))
+          ? Center(child: LocalizedText('कोई बातचीत नहीं मिली।'))
           : ListView.separated(
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
               itemCount: visible.length,
-              separatorBuilder: (_, __) => const Divider(height: 1, indent: 76),
+              separatorBuilder: (_, __) => Divider(height: 1, indent: 76),
               itemBuilder: (context, index) {
                 final chat = visible[index];
                 return ListTile(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
-                  leading: GestureDetector(
-                    onTap: () => _openPublicProfileFromAnywhere(context, name: chat.name, role: chat.role),
-                    child: Stack(clipBehavior: Clip.none, children: [
-                      CircleAvatar(radius: 26, backgroundColor: chat.avatarColor, child: Text(chat.name.substring(0, 1), style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.bold))),
-                      if (chat.isOnline) Positioned(right: -1, bottom: -1, child: Container(width: 13, height: 13, decoration: BoxDecoration(color: const Color(0xFF22C55E), shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)))),
-                    ]),
-                  ),
-                  title: InkWell(
-                    onTap: () => _openPublicProfileFromAnywhere(context, name: chat.name, role: chat.role),
-                    child: Text(chat.name, style: const TextStyle(fontWeight: FontWeight.bold, color: navy)),
-                  ),
+                  // The entire conversation row opens the chat. Profile is opened
+                  // separately from the chat header, avoiding tiny tap-target confusion.
+                  leading: Stack(clipBehavior: Clip.none, children: [
+                    CircleAvatar(radius: 26, backgroundColor: chat.avatarColor, child: Text(chat.name.substring(0, 1), style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.bold))),
+                    if (chat.isOnline) Positioned(right: -1, bottom: -1, child: Container(width: 13, height: 13, decoration: BoxDecoration(color: const Color(0xFF22C55E), shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)))),
+                  ]),
+                  title: Text(chat.name, style: const TextStyle(fontWeight: FontWeight.bold, color: navy)),
                   subtitle: Padding(padding: const EdgeInsets.only(top: 4), child: Text(chat.lastMessage, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: chat.unread > 0 ? navy : Colors.black54, fontWeight: chat.unread > 0 ? FontWeight.w600 : FontWeight.normal))),
                   trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
                     Text(chat.time, style: const TextStyle(fontSize: 11, color: Colors.black45)),
-                    const SizedBox(height: 6),
-                    if (chat.unread > 0) Container(width: 20, height: 20, alignment: Alignment.center, decoration: const BoxDecoration(color: navy, shape: BoxShape.circle), child: Text('${chat.unread}', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold))),
+                    SizedBox(height: 6),
+                    if (chat.unread > 0) Container(width: 20, height: 20, alignment: Alignment.center, decoration: const BoxDecoration(color: navy, shape: BoxShape.circle), child: LocalizedText('${chat.unread}', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold))),
                   ]),
-                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => DemoChatScreen(chat: chat))),
+                  onTap: () {
+                    if (chat.unread > 0) setState(() => chat.unread = 0);
+                    Navigator.push(context, MaterialPageRoute(builder: (_) => DemoChatScreen(chat: chat)));
+                  },
                 );
               },
             )),
@@ -860,16 +1267,16 @@ class _DemoChatScreenState extends State<DemoChatScreen> {
       builder: (sheetContext) => SafeArea(
         child: Wrap(children: [
           if (message.mine && !message.deletedForEveryone)
-            ListTile(leading: const Icon(Icons.edit_outlined, color: navy), title: Text(tr('Edit message')), onTap: () {
+            ListTile(leading: const Icon(Icons.edit_outlined, color: navy), title: LocalizedText('Edit message'), onTap: () {
               Navigator.pop(sheetContext);
               setState(() { editingMessage = message; replyingTo = null; controller.text = message.text; });
             }),
           if (!message.deletedForEveryone)
-            ListTile(leading: const Icon(Icons.reply, color: navy), title: Text(tr('Reply')), onTap: () {
+            ListTile(leading: const Icon(Icons.reply, color: navy), title: LocalizedText('Reply'), onTap: () {
               Navigator.pop(sheetContext);
               setState(() { replyingTo = message; editingMessage = null; });
             }),
-          ListTile(leading: const Icon(Icons.delete_outline, color: Colors.deepOrange), title: Text(tr('Delete for me')), onTap: () {
+          ListTile(leading: const Icon(Icons.delete_outline, color: Colors.deepOrange), title: LocalizedText('Delete for me'), onTap: () {
             Navigator.pop(sheetContext);
             setState(() {
               messages.remove(message);
@@ -878,11 +1285,11 @@ class _DemoChatScreenState extends State<DemoChatScreen> {
             });
           }),
           if (message.mine && !message.deletedForEveryone)
-            ListTile(leading: const Icon(Icons.delete_forever_outlined, color: Colors.red), title: Text(tr('Delete for everyone')), onTap: () {
+            ListTile(leading: const Icon(Icons.delete_forever_outlined, color: Colors.red), title: LocalizedText('Delete for everyone'), onTap: () {
               Navigator.pop(sheetContext);
               setState(() { message.text = 'यह संदेश हटा दिया गया'; message.deletedForEveryone = true; message.replyTo = null; });
             }),
-          ListTile(leading: const Icon(Icons.close), title: Text(tr('Cancel')), onTap: () => Navigator.pop(sheetContext)),
+          ListTile(leading: const Icon(Icons.close), title: LocalizedText('Cancel'), onTap: () => Navigator.pop(sheetContext)),
         ]),
       ),
     );
@@ -935,12 +1342,12 @@ class _DemoChatScreenState extends State<DemoChatScreen> {
             CircleAvatar(backgroundColor: widget.chat.avatarColor, child: Text(widget.chat.name.substring(0, 1), style: const TextStyle(color: Colors.white))),
             if (widget.chat.isOnline) Positioned(right: -1, bottom: -1, child: Container(width: 12, height: 12, decoration: BoxDecoration(color: const Color(0xFF22C55E), shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)))),
           ]),
-          const SizedBox(width: 10),
+          SizedBox(width: 10),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(widget.chat.name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: navy)),
             Row(children: [
               if (widget.chat.isOnline) Container(width: 7, height: 7, decoration: const BoxDecoration(color: Color(0xFF22C55E), shape: BoxShape.circle)),
-              if (widget.chat.isOnline) const SizedBox(width: 4),
+              if (widget.chat.isOnline) SizedBox(width: 4),
               Flexible(child: Text(widget.chat.isOnline ? 'Online' : widget.chat.role, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10, color: widget.chat.isOnline ? const Color(0xFF16A34A) : Colors.black54, fontWeight: widget.chat.isOnline ? FontWeight.w600 : FontWeight.normal))),
             ]),
           ])),
@@ -948,7 +1355,7 @@ class _DemoChatScreenState extends State<DemoChatScreen> {
       ),
     ),
     body: Column(children: [
-      Container(width: double.infinity, padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12), color: gold.withOpacity(.15), child: const Text('यह demo बातचीत है • संदेश केवल इसी डिवाइस सत्र में दिखेंगे', textAlign: TextAlign.center, style: TextStyle(fontSize: 10, color: navy))),
+      Container(width: double.infinity, padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12), color: gold.withOpacity(.15), child: LocalizedText('यह demo बातचीत है • संदेश केवल इसी डिवाइस सत्र में दिखेंगे', textAlign: TextAlign.center, style: TextStyle(fontSize: 10, color: navy))),
       Expanded(child: ListView.builder(
         controller: scrollController,
         padding: const EdgeInsets.all(14),
@@ -973,14 +1380,14 @@ class _DemoChatScreenState extends State<DemoChatScreen> {
                 ),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                   if (m.replyTo != null && !m.deletedForEveryone)
-                    Container(width: double.infinity, margin: const EdgeInsets.only(bottom: 6), padding: const EdgeInsets.all(7), decoration: BoxDecoration(color: m.mine ? Colors.white.withOpacity(.12) : gold.withOpacity(.18), borderRadius: BorderRadius.circular(7)), child: Text('↪ ${m.replyTo}', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: m.mine ? Colors.white70 : navy, fontSize: 11))),
+                    Container(width: double.infinity, margin: const EdgeInsets.only(bottom: 6), padding: const EdgeInsets.all(7), decoration: BoxDecoration(color: m.mine ? Colors.white.withOpacity(.12) : gold.withOpacity(.18), borderRadius: BorderRadius.circular(7)), child: LocalizedText('↪ ${m.replyTo}', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: m.mine ? Colors.white70 : navy, fontSize: 11))),
                   Align(alignment: Alignment.centerLeft, child: Text(m.text, style: TextStyle(color: m.mine ? (m.deletedForEveryone ? Colors.white60 : Colors.white) : (m.deletedForEveryone ? Colors.black38 : navy), fontSize: 14, fontStyle: m.deletedForEveryone ? FontStyle.italic : FontStyle.normal))),
-                  const SizedBox(height: 4),
+                  SizedBox(height: 4),
                   Row(mainAxisSize: MainAxisSize.min, children: [
-                    if (m.mine && !m.deletedForEveryone) Padding(padding: const EdgeInsets.only(right: 4), child: Text(tr('Long press for options'), style: const TextStyle(color: Colors.white38, fontSize: 8))),
+                    if (m.mine && !m.deletedForEveryone) Padding(padding: const EdgeInsets.only(right: 4), child: LocalizedText('Long press for options', style: const TextStyle(color: Colors.white38, fontSize: 8))),
                     Text(m.time, style: TextStyle(color: m.mine ? Colors.white60 : Colors.black38, fontSize: 9)),
                     if (m.mine && !m.deletedForEveryone) ...[
-                      const SizedBox(width: 4),
+                      SizedBox(width: 4),
                       Icon(m.read || m.delivered ? Icons.done_all_rounded : Icons.done_rounded, size: 14,
                         color: m.read ? const Color(0xFF69D5FF) : (m.delivered ? Colors.white70 : Colors.white54)),
                     ],
@@ -1000,14 +1407,14 @@ class _DemoChatScreenState extends State<DemoChatScreen> {
         padding: const EdgeInsets.fromLTRB(10, 7, 10, 9),
         child: Row(children: [
           IconButton(
-            tooltip: 'Demo attachment',
+            tooltip: tr('Demo attachment'),
             onPressed: () {
               showModalBottomSheet(
                 context: context,
                 builder: (sheetContext) => SafeArea(child: Wrap(children: [
-                  ListTile(leading: const Icon(Icons.image, color: blue), title: const Text('Photo भेजें (Demo)'), onTap: () { Navigator.pop(sheetContext); setState(() => messages.add(ChatMessage('🖼️ Photo attachment (Demo)', TimeOfDay.now().format(context), true))); }),
-                  ListTile(leading: const Icon(Icons.videocam, color: blue), title: const Text('Video भेजें (Demo)'), onTap: () { Navigator.pop(sheetContext); setState(() => messages.add(ChatMessage('🎬 Video attachment (Demo)', TimeOfDay.now().format(context), true))); }),
-                  ListTile(leading: const Icon(Icons.insert_drive_file, color: blue), title: const Text('Document भेजें (Demo)'), onTap: () { Navigator.pop(sheetContext); setState(() => messages.add(ChatMessage('📎 Document attachment (Demo)', TimeOfDay.now().format(context), true))); }),
+                  ListTile(leading: const Icon(Icons.image, color: blue), title: LocalizedText('Photo भेजें (Demo)'), onTap: () { Navigator.pop(sheetContext); setState(() => messages.add(ChatMessage('🖼️ Photo attachment (Demo)', TimeOfDay.now().format(context), true))); }),
+                  ListTile(leading: const Icon(Icons.videocam, color: blue), title: LocalizedText('Video भेजें (Demo)'), onTap: () { Navigator.pop(sheetContext); setState(() => messages.add(ChatMessage('🎬 Video attachment (Demo)', TimeOfDay.now().format(context), true))); }),
+                  ListTile(leading: const Icon(Icons.insert_drive_file, color: blue), title: LocalizedText('Document भेजें (Demo)'), onTap: () { Navigator.pop(sheetContext); setState(() => messages.add(ChatMessage('📎 Document attachment (Demo)', TimeOfDay.now().format(context), true))); }),
                 ])),
               );
             },
@@ -1019,7 +1426,7 @@ class _DemoChatScreenState extends State<DemoChatScreen> {
             textInputAction: TextInputAction.send,
             onSubmitted: (_) => sendMessage(),
             decoration: InputDecoration(
-              hintText: 'सन्देश लिखें...',
+              hintText: tr('सन्देश लिखें...'),
               contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
               suffixIcon: IconButton(
                 icon: const Icon(Icons.emoji_emotions_outlined),
@@ -1027,7 +1434,7 @@ class _DemoChatScreenState extends State<DemoChatScreen> {
               ),
             ),
           )),
-          const SizedBox(width: 7),
+          SizedBox(width: 7),
           CircleAvatar(radius: 23, backgroundColor: navy, child: IconButton(onPressed: sendMessage, icon: const Icon(Icons.send_rounded, color: gold, size: 20))),
         ]),
       )),
@@ -1141,10 +1548,10 @@ class VerifiedBadge extends StatelessWidget {
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Icon(VerifiedBadgeStyle.icon(type), size: showLabel ? 16 : 17, color: c),
-          const SizedBox(width: 2),
+          SizedBox(width: 2),
           Icon(Icons.check_circle, size: showLabel ? 13 : 12, color: c),
           if (showLabel) ...[
-            const SizedBox(width: 5),
+            SizedBox(width: 5),
             Text(VerifiedBadgeStyle.label(type), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: c)),
           ],
         ]),
@@ -1187,18 +1594,18 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
     final counts = [people.length, people.where((p) => p.connected).length, people.where((p) => p.followsMe).length, people.where((p) => p.following).length, people.where((p) => !p.connected).length];
     final labels = ['सभी', 'सम्बन्ध', 'Followers', 'Following', 'सुझाव'];
     return Scaffold(
-      appBar: AppBar(leading: IconButton(tooltip: 'Menu', onPressed: () => mainNavigationScaffoldKey.currentState?.openDrawer(), icon: const Icon(Icons.menu)), title: const Text('सम्बन्धाः एवं नेटवर्क', style: TextStyle(fontWeight: FontWeight.bold)), actions: [IconButton(onPressed: () => setState(() { tab = 4; query = ''; }), icon: const Icon(Icons.person_add_alt_1_outlined))]),
+      appBar: AppBar(leading: IconButton(tooltip: tr('Menu'), onPressed: () => mainNavigationScaffoldKey.currentState?.openDrawer(), icon: const Icon(Icons.menu)), title: LocalizedText('सम्बन्धाः एवं नेटवर्क', style: TextStyle(fontWeight: FontWeight.bold)), actions: [IconButton(onPressed: () => setState(() { tab = 4; query = ''; }), icon: const Icon(Icons.person_add_alt_1_outlined))]),
       body: Column(children: [
         Padding(padding: const EdgeInsets.fromLTRB(15, 8, 15, 12), child: TextField(
           onChanged: (v) => setState(() => query = v),
-          decoration: const InputDecoration(hintText: 'नाम, संस्था या विशेषज्ञता खोजें...', prefixIcon: Icon(Icons.search), suffixIcon: Icon(Icons.tune)),
+          decoration: InputDecoration(hintText: tr('नाम, संस्था या विशेषज्ञता खोजें...'), prefixIcon: Icon(Icons.search), suffixIcon: Icon(Icons.tune)),
         )),
         SizedBox(height: 92, child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 10), children: List.generate(5, (i) => GestureDetector(
           onTap: () => setState(() => tab = i),
-          child: Container(width: 112, margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 5), padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: tab == i ? navy : Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: tab == i ? gold : Colors.black12)), child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [Text('${counts[i]}', style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold, color: tab == i ? gold : navy)), Text(labels[i], style: TextStyle(fontSize: 12, color: tab == i ? Colors.white : navy, fontWeight: FontWeight.w600))]))
+          child: Container(width: 112, margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 5), padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: tab == i ? navy : Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: tab == i ? gold : Colors.black12)), child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [LocalizedText('${counts[i]}', style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold, color: tab == i ? gold : navy)), Text(labels[i], style: TextStyle(fontSize: 12, color: tab == i ? Colors.white : navy, fontWeight: FontWeight.w600))]))
         )))),
-        Padding(padding: const EdgeInsets.fromLTRB(16, 5, 16, 8), child: Row(children: [Expanded(child: Text(['संस्कृत समुदाय', 'आपके सम्बन्ध', 'आपके अनुयायी', 'जिन्हें आप Follow करते हैं', 'आपके लिए सुझाव'][tab], style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: navy))), Text('${filtered.length} परिणाम', style: const TextStyle(color: Colors.black54, fontSize: 12))])),
-        Expanded(child: filtered.isEmpty ? const Center(child: Text('कोई परिणाम नहीं मिला। खोज बदलकर देखें।')) : ListView.builder(padding: const EdgeInsets.fromLTRB(13, 0, 13, 16), itemCount: filtered.length, itemBuilder: (context, i) => _personCard(filtered[i]))),
+        Padding(padding: const EdgeInsets.fromLTRB(16, 5, 16, 8), child: Row(children: [Expanded(child: Text(['संस्कृत समुदाय', 'आपके सम्बन्ध', 'आपके अनुयायी', 'जिन्हें आप Follow करते हैं', 'आपके लिए सुझाव'][tab], style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: navy))), LocalizedText('${filtered.length} परिणाम', style: const TextStyle(color: Colors.black54, fontSize: 12))])),
+        Expanded(child: filtered.isEmpty ? Center(child: LocalizedText('कोई परिणाम नहीं मिला। खोज बदलकर देखें।')) : ListView.builder(padding: const EdgeInsets.fromLTRB(13, 0, 13, 16), itemCount: filtered.length, itemBuilder: (context, i) => _personCard(filtered[i]))),
       ]),
     );
   }
@@ -1212,15 +1619,15 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
         onTap: () => _openMemberProfile(p),
         child: CircleAvatar(radius: 25, backgroundColor: navy, child: Text(p.name.substring(0, 1), style: const TextStyle(color: gold, fontWeight: FontWeight.bold, fontSize: 20))),
       ),
-      const SizedBox(width: 11),
+      SizedBox(width: 11),
       Expanded(child: InkWell(
         onTap: () => _openMemberProfile(p),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Row(children: [Flexible(child: Text(p.name, style: const TextStyle(fontWeight: FontWeight.bold, color: navy, fontSize: 15))), if (p.badgeType.isNotEmpty) ...[const SizedBox(width: 5), VerifiedBadge(type: p.badgeType)]]), Text(p.role, style: const TextStyle(color: Colors.black87, fontSize: 13)), const SizedBox(height: 3), Text(p.institution, style: const TextStyle(color: Colors.black54, fontSize: 12)), Text(p.location, style: const TextStyle(color: Colors.black45, fontSize: 11))]),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Row(children: [Flexible(child: Text(p.name, style: const TextStyle(fontWeight: FontWeight.bold, color: navy, fontSize: 15))), if (p.badgeType.isNotEmpty) ...[SizedBox(width: 5), VerifiedBadge(type: p.badgeType)]]), Text(p.role, style: const TextStyle(color: Colors.black87, fontSize: 13)), SizedBox(height: 3), Text(p.institution, style: const TextStyle(color: Colors.black54, fontSize: 12)), Text(p.location, style: const TextStyle(color: Colors.black45, fontSize: 11))]),
       )),
       const Icon(Icons.more_horiz, color: Colors.black45)
     ]),
-    const SizedBox(height: 9), Row(children: [const Icon(Icons.auto_awesome_outlined, size: 15, color: blue), const SizedBox(width: 6), Expanded(child: Text(p.expertise, style: const TextStyle(fontSize: 12, color: blue))) ]),
-    const Divider(height: 20), Row(children: [Expanded(child: OutlinedButton.icon(onPressed: () => setState(() { p.following = !p.following; _recordDemoNotification(p.following ? 'Following' : 'Unfollowed', '${p.name} के साथ आपकी following स्थिति बदली।', 'connection'); }), icon: Icon(p.following ? Icons.check : Icons.add, size: 17), label: Text(p.following ? 'Following' : 'Follow'), style: OutlinedButton.styleFrom(foregroundColor: navy))), const SizedBox(width: 9), Expanded(child: FilledButton.icon(onPressed: () => setState(() { p.connected = !p.connected; _recordDemoNotification(p.connected ? 'Connection added' : 'Connection removed', '${p.name} के साथ connection स्थिति बदली।', 'connection'); }), icon: Icon(p.connected ? Icons.check : Icons.person_add_alt_1, size: 17), label: Text(p.connected ? 'Connected' : 'Connect'), style: FilledButton.styleFrom(backgroundColor: navy)))])
+    SizedBox(height: 9), Row(children: [const Icon(Icons.auto_awesome_outlined, size: 15, color: blue), SizedBox(width: 6), Expanded(child: Text(p.expertise, style: const TextStyle(fontSize: 12, color: blue))) ]),
+    Divider(height: 20), Row(children: [Expanded(child: OutlinedButton.icon(onPressed: () => setState(() { p.following = !p.following; _recordDemoNotification(p.following ? 'Following' : 'Unfollowed', '${p.name} के साथ आपकी following स्थिति बदली।', 'connection'); }), icon: Icon(p.following ? Icons.check : Icons.add, size: 17), label: Text(p.following ? 'Following' : 'Follow'), style: OutlinedButton.styleFrom(foregroundColor: navy))), SizedBox(width: 9), Expanded(child: FilledButton.icon(onPressed: () => setState(() { p.connected = !p.connected; _recordDemoNotification(p.connected ? 'Connection added' : 'Connection removed', '${p.name} के साथ connection स्थिति बदली।', 'connection'); }), icon: Icon(p.connected ? Icons.check : Icons.person_add_alt_1, size: 17), label: Text(p.connected ? 'Connected' : 'Connect'), style: FilledButton.styleFrom(backgroundColor: navy)))])
   ])));
 }
 
@@ -1290,10 +1697,10 @@ class _ProfessionalSearchScreenState extends State<ProfessionalSearchScreen> {
     final found = results;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('व्यावसायिक अन्वेषणम्', style: TextStyle(fontWeight: FontWeight.bold)),
+        title: LocalizedText('व्यावसायिक अन्वेषणम्', style: TextStyle(fontWeight: FontWeight.bold)),
         actions: [
           IconButton(
-            tooltip: 'फ़िल्टर साफ़ करें',
+            tooltip: tr('फ़िल्टर साफ़ करें'),
             onPressed: () => setState(() {
               searchController.clear();
               category = 'सभी';
@@ -1312,7 +1719,7 @@ class _ProfessionalSearchScreenState extends State<ProfessionalSearchScreen> {
             controller: searchController,
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
-              hintText: 'नाम, विषय, संस्था या स्थान खोजें...',
+              hintText: tr('नाम, विषय, संस्था या स्थान खोजें...'),
               prefixIcon: const Icon(Icons.search),
               suffixIcon: searchController.text.isEmpty ? null : IconButton(
                 onPressed: () { searchController.clear(); setState(() {}); },
@@ -1344,9 +1751,9 @@ class _ProfessionalSearchScreenState extends State<ProfessionalSearchScreen> {
           padding: const EdgeInsets.fromLTRB(15, 7, 15, 8),
           child: Row(children: [
             const Icon(Icons.tune, color: blue, size: 19),
-            const SizedBox(width: 7),
-            const Expanded(child: Text('विस्तृत फ़िल्टर', style: TextStyle(fontWeight: FontWeight.bold, color: navy))),
-            Text('${found.length} परिणाम', style: const TextStyle(color: Colors.black54, fontSize: 12)),
+            SizedBox(width: 7),
+            Expanded(child: LocalizedText('विस्तृत फ़िल्टर', style: TextStyle(fontWeight: FontWeight.bold, color: navy))),
+            LocalizedText('${found.length} परिणाम', style: const TextStyle(color: Colors.black54, fontSize: 12)),
           ]),
         ),
         Padding(
@@ -1369,17 +1776,17 @@ class _ProfessionalSearchScreenState extends State<ProfessionalSearchScreen> {
             ),
           ]),
         ),
-        const SizedBox(height: 7),
+        SizedBox(height: 7),
         Expanded(
           child: found.isEmpty
-            ? const Center(child: Padding(
+            ? Center(child: Padding(
                 padding: EdgeInsets.all(28),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   Icon(Icons.person_search_outlined, size: 58, color: Colors.black26),
                   SizedBox(height: 12),
-                  Text('कोई प्रोफ़ाइल नहीं मिली', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: navy)),
+                  LocalizedText('कोई प्रोफ़ाइल नहीं मिली', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: navy)),
                   SizedBox(height: 5),
-                  Text('खोज शब्द या फ़िल्टर बदलकर पुनः प्रयास करें।', textAlign: TextAlign.center, style: TextStyle(color: Colors.black54)),
+                  LocalizedText('खोज शब्द या फ़िल्टर बदलकर पुनः प्रयास करें।', textAlign: TextAlign.center, style: TextStyle(color: Colors.black54)),
                 ]),
               ))
             : ListView.builder(
@@ -1404,7 +1811,7 @@ class _ProfessionalSearchScreenState extends State<ProfessionalSearchScreen> {
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: Colors.black12)),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Text(value, style: const TextStyle(fontSize: 12, color: navy)),
-        const SizedBox(width: 4),
+        SizedBox(width: 4),
         const Icon(Icons.keyboard_arrow_down, size: 17, color: navy),
       ]),
     ),
@@ -1421,30 +1828,30 @@ class _ProfessionalSearchScreenState extends State<ProfessionalSearchScreen> {
             onTap: () => _openMemberProfile(p),
             child: CircleAvatar(radius: 25, backgroundColor: navy, child: Text(p.name.substring(0, 1), style: const TextStyle(color: gold, fontSize: 19, fontWeight: FontWeight.bold))),
           ),
-          const SizedBox(width: 11),
+          SizedBox(width: 11),
           Expanded(child: InkWell(
             onTap: () => _openMemberProfile(p),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [Flexible(child: Text(p.name, style: const TextStyle(fontWeight: FontWeight.bold, color: navy, fontSize: 15))), if (p.badgeType.isNotEmpty) ...[const SizedBox(width: 5), VerifiedBadge(type: p.badgeType)]]),
+              Row(children: [Flexible(child: Text(p.name, style: const TextStyle(fontWeight: FontWeight.bold, color: navy, fontSize: 15))), if (p.badgeType.isNotEmpty) ...[SizedBox(width: 5), VerifiedBadge(type: p.badgeType)]]),
               Text(p.role, style: const TextStyle(fontSize: 13)),
-              const SizedBox(height: 3),
+              SizedBox(height: 3),
               Text(p.institution, style: const TextStyle(fontSize: 12, color: Colors.black54)),
               Text(p.location, style: const TextStyle(fontSize: 11, color: Colors.black45)),
             ]),
           )),
           IconButton(
-            tooltip: 'पूरी प्रोफ़ाइल खोलें',
+            tooltip: tr('पूरी प्रोफ़ाइल खोलें'),
             onPressed: () => _openMemberProfile(p),
             icon: const Icon(Icons.open_in_new, color: blue),
           ),
         ]),
-        const SizedBox(height: 8),
+        SizedBox(height: 8),
         Row(children: [
           const Icon(Icons.auto_awesome_outlined, size: 15, color: blue),
-          const SizedBox(width: 6),
+          SizedBox(width: 6),
           Expanded(child: Text(p.expertise, style: const TextStyle(fontSize: 12, color: blue))),
         ]),
-        const Divider(height: 19),
+        Divider(height: 19),
         Row(children: [
           Expanded(child: OutlinedButton.icon(
             onPressed: () => setState(() { p.following = !p.following; _recordDemoNotification(p.following ? 'Following' : 'Unfollowed', '${p.name} के साथ आपकी following स्थिति बदली।', 'connection'); }),
@@ -1452,7 +1859,7 @@ class _ProfessionalSearchScreenState extends State<ProfessionalSearchScreen> {
             label: Text(p.following ? 'Following' : 'Follow'),
             style: OutlinedButton.styleFrom(foregroundColor: navy),
           )),
-          const SizedBox(width: 9),
+          SizedBox(width: 9),
           Expanded(child: FilledButton.icon(
             onPressed: () => setState(() { p.connected = !p.connected; _recordDemoNotification(p.connected ? 'Connection added' : 'Connection removed', '${p.name} के साथ connection स्थिति बदली।', 'connection'); }),
             icon: Icon(p.connected ? Icons.check : Icons.person_add_alt_1, size: 17),
@@ -1475,7 +1882,7 @@ class _ProfessionalSearchScreenState extends State<ProfessionalSearchScreen> {
 
   Widget _detailLine(IconData icon, String value) => Padding(
     padding: const EdgeInsets.only(bottom: 11),
-    child: Row(children: [Icon(icon, size: 19, color: blue), const SizedBox(width: 10), Expanded(child: Text(value))]),
+    child: Row(children: [Icon(icon, size: 19, color: blue), SizedBox(width: 10), Expanded(child: Text(value))]),
   );
 }
 
@@ -1543,8 +1950,8 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
 
   void _showNotifications() {
     showModalBottomSheet(context: context, builder: (ctx) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
-      const ListTile(title: Text('Notifications', style: TextStyle(fontWeight: FontWeight.bold, color: navy)), leading: Icon(Icons.notifications_active, color: blue)),
-      const Divider(height: 1),
+      ListTile(title: LocalizedText('Notifications', style: TextStyle(fontWeight: FontWeight.bold, color: navy)), leading: Icon(Icons.notifications_active, color: blue)),
+      Divider(height: 1),
       ..._notificationItems().reversed.map((n) => ListTile(
         leading: CircleAvatar(backgroundColor: gold.withOpacity(.25), child: Icon(
           n.type == 'job' ? Icons.work : n.type == 'connection' ? Icons.person_add_alt_1 : n.type == 'message' ? Icons.message : Icons.notifications, color: navy)),
@@ -1553,7 +1960,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
         trailing: n.isRead ? null : const Icon(Icons.circle, size: 8, color: blue),
         onTap: () { n.isRead = true; (ctx as Element).markNeedsBuild(); },
       )),
-      TextButton(onPressed: () { for (final n in _notificationItems()) { n.isRead = true; } Navigator.pop(ctx); }, child: const Text('सभी पढ़े हुए करें')),
+      TextButton(onPressed: () { for (final n in _notificationItems()) { n.isRead = true; } Navigator.pop(ctx); }, child: LocalizedText('सभी पढ़े हुए करें')),
     ])));
   }
 
@@ -1568,11 +1975,11 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       builder: (sheetContext) => StatefulBuilder(builder: (context, modalSetState) => Padding(
         padding: EdgeInsets.fromLTRB(18, 20, 18, MediaQuery.of(context).viewInsets.bottom + 18),
         child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [const Expanded(child: Text('नई पोस्ट बनाएँ', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: navy))), IconButton(onPressed: () => Navigator.pop(sheetContext), icon: const Icon(Icons.close))]),
-          const SizedBox(height: 10),
+          Row(children: [Expanded(child: LocalizedText('नई पोस्ट बनाएँ', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: navy))), IconButton(onPressed: () => Navigator.pop(sheetContext), icon: const Icon(Icons.close))]),
+          SizedBox(height: 10),
           TextField(controller: textController, autofocus: true, minLines: 3, maxLines: 6,
-            decoration: const InputDecoration(hintText: 'आज आप क्या साझा करना चाहेंगे?', alignLabelWithHint: true)),
-          const SizedBox(height: 12),
+            decoration: InputDecoration(hintText: tr('आज आप क्या साझा करना चाहेंगे?'), alignLabelWithHint: true)),
+          SizedBox(height: 12),
           Wrap(spacing: 8, runSpacing: 8, children: [
             _mediaChoice('Photo', Icons.photo, 'photo', media, (v) => modalSetState(() { media = v; mediaLabel = 'Demo Photo • संस्कृत अध्ययन'; })),
             _mediaChoice('Video', Icons.videocam, 'video', media, (v) => modalSetState(() { media = v; mediaLabel = 'Demo Video • संस्कृत व्याख्यान 00:30'; })),
@@ -1581,15 +1988,15 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
           ]),
           if (media.isNotEmpty) Container(width: double.infinity, margin: const EdgeInsets.only(top: 12), padding: const EdgeInsets.all(13),
             decoration: BoxDecoration(color: cream, borderRadius: BorderRadius.circular(13), border: Border.all(color: gold)),
-            child: Row(children: [Icon(media == 'video' ? Icons.play_circle_fill : media == 'photo' ? Icons.image : media == 'event' ? Icons.event : Icons.description, color: blue, size: 30), const SizedBox(width: 10), Expanded(child: Text('$mediaLabel\nयह demo attachment है; असली file upload नहीं होगा।', style: const TextStyle(fontSize: 12, color: navy)))])),
-          const SizedBox(height: 15),
+            child: Row(children: [Icon(media == 'video' ? Icons.play_circle_fill : media == 'photo' ? Icons.image : media == 'event' ? Icons.event : Icons.description, color: blue, size: 30), SizedBox(width: 10), Expanded(child: LocalizedText('$mediaLabel\nयह demo attachment है; असली file upload नहीं होगा।', style: const TextStyle(fontSize: 12, color: navy)))])),
+          SizedBox(height: 15),
           SizedBox(width: double.infinity, child: FilledButton.icon(
             style: FilledButton.styleFrom(backgroundColor: navy),
-            icon: const Icon(Icons.send), label: const Text('Share Post'),
+            icon: const Icon(Icons.send), label: LocalizedText('Share Post'),
             onPressed: () {
               final body = textController.text.trim();
               if (body.isEmpty && media.isEmpty) {
-                ScaffoldMessenger.of(this.context).showSnackBar(const SnackBar(content: Text('पोस्ट में कुछ लिखें या attachment चुनें।')));
+                ScaffoldMessenger.of(this.context).showSnackBar(const SnackBar(content: LocalizedText('पोस्ट में कुछ लिखें या attachment चुनें।')));
                 return;
               }
               setState(() => posts.insert(0, DemoPostData(
@@ -1599,7 +2006,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
               )));
               Navigator.pop(sheetContext);
               _recordDemoNotification('नई पोस्ट', 'आपने Feed में नई पोस्ट साझा की।', 'post');
-              ScaffoldMessenger.of(this.context).showSnackBar(const SnackBar(content: Text('आपकी पोस्ट Feed में जुड़ गई। (Demo)')));
+              ScaffoldMessenger.of(this.context).showSnackBar(const SnackBar(content: LocalizedText('आपकी पोस्ट Feed में जुड़ गई। (Demo)')));
             },
           )),
         ])),
@@ -1615,15 +2022,15 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
   void _editPost(DemoPostData post) {
     final controller = TextEditingController(text: post.text);
     showDialog(context: context, builder: (ctx) => AlertDialog(
-      title: Text(tr('Edit Post')),
-      content: TextField(controller: controller, minLines: 3, maxLines: 6, decoration: const InputDecoration(hintText: 'पोस्ट अपडेट करें...')),
+      title: LocalizedText('Edit Post'),
+      content: TextField(controller: controller, minLines: 3, maxLines: 6, decoration: InputDecoration(hintText: tr('पोस्ट अपडेट करें...'))),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+        TextButton(onPressed: () => Navigator.pop(ctx), child: LocalizedText('Cancel')),
         FilledButton(onPressed: () {
           if (controller.text.trim().isNotEmpty) { setState(() { post.text = controller.text.trim(); }); }
           Navigator.pop(ctx);
           _recordDemoNotification('Post updated', 'आपकी पोस्ट अपडेट की गई।', 'post');
-        }, child: const Text('Save')),
+        }, child: LocalizedText('Save')),
       ],
     )).whenComplete(controller.dispose);
   }
@@ -1633,15 +2040,15 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
     if (!current.startsWith('आप: ')) return;
     final controller = TextEditingController(text: current.substring(4));
     showDialog(context: context, builder: (ctx) => AlertDialog(
-      title: const Text('Edit comment'),
+      title: LocalizedText('Edit comment'),
       content: TextField(controller: controller, autofocus: true, minLines: 1, maxLines: 4),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+        TextButton(onPressed: () => Navigator.pop(ctx), child: LocalizedText('Cancel')),
         FilledButton(onPressed: () {
           final value = controller.text.trim();
           if (value.isNotEmpty) setState(() => post.comments[index] = 'आप: $value');
           Navigator.pop(ctx);
-        }, child: const Text('Save')),
+        }, child: LocalizedText('Save')),
       ],
     )).whenComplete(controller.dispose);
   }
@@ -1649,14 +2056,14 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
   void _deleteComment(DemoPostData post, int index) {
     if (!post.comments[index].startsWith('आप: ')) return;
     showDialog(context: context, builder: (ctx) => AlertDialog(
-      title: const Text('Delete comment?'),
-      content: const Text('यह comment आपकी demo feed से हट जाएगा।'),
+      title: LocalizedText('Delete comment?'),
+      content: LocalizedText('यह comment आपकी demo feed से हट जाएगा।'),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+        TextButton(onPressed: () => Navigator.pop(ctx), child: LocalizedText('Cancel')),
         FilledButton(onPressed: () {
           setState(() => post.comments.removeAt(index));
           Navigator.pop(ctx);
-        }, child: const Text('Delete')),
+        }, child: LocalizedText('Delete')),
       ],
     ));
   }
@@ -1664,9 +2071,9 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
   void _showTranslationInfo() {
     final language = appLanguage.value;
     showDialog(context: context, builder: (ctx) => AlertDialog(
-      title: const Text('Post translation'),
-      content: Text('Selected app language: $language. Original post content will remain unchanged. Automatic translation will be enabled after a translation service is connected; this demo build does not generate translated text yet.'),
-      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
+      title: LocalizedText('Post translation'),
+      content: LocalizedText('Selected app language: $language. Original post content will remain unchanged. Automatic translation will be enabled after a translation service is connected; this demo build does not generate translated text yet.'),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: LocalizedText('OK'))],
     ));
   }
 
@@ -1675,34 +2082,34 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
     showModalBottomSheet(context: context, isScrollControlled: true, builder: (ctx) => Padding(
       padding: EdgeInsets.fromLTRB(16, 18, 16, MediaQuery.of(ctx).viewInsets.bottom + 18),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(tr('Comments'), style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: navy)),
-        const SizedBox(height: 10),
-        if (post.comments.isEmpty) const Text('अभी कोई comment नहीं है। पहले comment करें।'),
+        LocalizedText('Comments', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: navy)),
+        SizedBox(height: 10),
+        if (post.comments.isEmpty) LocalizedText('अभी कोई comment नहीं है। पहले comment करें।'),
         ...List.generate(post.comments.length, (index) {
           final comment = post.comments[index];
           final isMine = comment.startsWith('आप: ');
           return ListTile(
             dense: true,
-            leading: const CircleAvatar(child: Icon(Icons.person, size: 17)),
+            leading: CircleAvatar(child: Icon(Icons.person, size: 17)),
             title: Text(comment),
             trailing: isMine ? PopupMenuButton<String>(
               onSelected: (value) {
                 if (value == 'edit') _editComment(post, index);
                 if (value == 'delete') _deleteComment(post, index);
               },
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'edit', child: Text('Edit comment')),
-                PopupMenuItem(value: 'delete', child: Text('Delete comment')),
+              itemBuilder: (_) => [
+                PopupMenuItem(value: 'edit', child: LocalizedText('Edit comment')),
+                PopupMenuItem(value: 'delete', child: LocalizedText('Delete comment')),
               ],
             ) : null,
           );
         }),
-        TextField(controller: c, decoration: const InputDecoration(hintText: 'अपना comment लिखें...')),
-        const SizedBox(height: 10),
+        TextField(controller: c, decoration: InputDecoration(hintText: tr('अपना comment लिखें...'))),
+        SizedBox(height: 10),
         SizedBox(width: double.infinity, child: FilledButton(onPressed: () {
           if (c.text.trim().isNotEmpty) { setState(() => post.comments.add('आप: ${c.text.trim()}')); _recordDemoNotification('नया comment', 'आपकी पोस्ट पर comment जोड़ा गया।', 'comment'); }
           Navigator.pop(ctx);
-        }, child: const Text('Comment भेजें'))),
+        }, child: LocalizedText('Comment भेजें'))),
       ]),
     )).whenComplete(c.dispose);
   }
@@ -1711,32 +2118,32 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
     body: SafeArea(child: ListView(padding: const EdgeInsets.all(14), children: [
       Row(children: [
         Container(height: 44, width: 44, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(13)),
-          child: IconButton(tooltip: 'Menu', onPressed: () => mainNavigationScaffoldKey.currentState?.openDrawer(), icon: const Icon(Icons.menu, color: navy))),
-        const SizedBox(width: 8),
+          child: IconButton(tooltip: tr('Menu'), onPressed: () => mainNavigationScaffoldKey.currentState?.openDrawer(), icon: const Icon(Icons.menu, color: navy))),
+        SizedBox(width: 8),
         Expanded(child: SizedBox(height: 44, child: TextField(readOnly: true, onTap: _openSearch,
-          decoration: const InputDecoration(isDense: true, hintText: 'संस्कृत जगत में खोजें...', prefixIcon: Icon(Icons.search))))),
-        const SizedBox(width: 8),
+          decoration: InputDecoration(isDense: true, hintText: tr('संस्कृत जगत में खोजें...'), prefixIcon: Icon(Icons.search))))),
+        SizedBox(width: 8),
         Container(height: 44, width: 44, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(13)),
-          child: IconButton(tooltip: 'Notifications', onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen())), icon: const Icon(Icons.notifications_none, color: navy))),
+          child: IconButton(tooltip: tr('Notifications'), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen())), icon: const Icon(Icons.notifications_none, color: navy))),
       ]),
-      const SizedBox(height: 13),
+      SizedBox(height: 13),
       Card(color: Colors.white, child: Padding(padding: const EdgeInsets.all(13), child: Column(children: [
-        InkWell(onTap: () => _showCreatePost('Post'), child: const Row(children: [
+        InkWell(onTap: () => _showCreatePost('Post'), child: Row(children: [
           CircleAvatar(backgroundColor: navy, child: Icon(Icons.person, color: gold)),
-          SizedBox(width: 10), Expanded(child: Text('आज आप क्या साझा करना चाहेंगे?', style: TextStyle(color: Colors.black54))),
+          SizedBox(width: 10), Expanded(child: LocalizedText('आज आप क्या साझा करना चाहेंगे?', style: TextStyle(color: Colors.black54))),
           Icon(Icons.edit_outlined, color: blue),
         ])),
-        const Divider(height: 20),
+        Divider(height: 20),
         Wrap(alignment: WrapAlignment.spaceAround, spacing: 8, children: [
-          TextButton.icon(onPressed: () => _showCreatePost('Photo'), icon: const Icon(Icons.image_outlined), label: const Text('Photo')),
-          TextButton.icon(onPressed: () => _showCreatePost('Video'), icon: const Icon(Icons.videocam_outlined), label: const Text('Video')),
-          TextButton.icon(onPressed: () => _showCreatePost('Article'), icon: const Icon(Icons.article_outlined), label: const Text('Article')),
-          TextButton.icon(onPressed: () => _showCreatePost('Event'), icon: const Icon(Icons.event_outlined), label: const Text('Event')),
+          TextButton.icon(onPressed: () => _showCreatePost('Photo'), icon: const Icon(Icons.image_outlined), label: LocalizedText('Photo')),
+          TextButton.icon(onPressed: () => _showCreatePost('Video'), icon: const Icon(Icons.videocam_outlined), label: LocalizedText('Video')),
+          TextButton.icon(onPressed: () => _showCreatePost('Article'), icon: const Icon(Icons.article_outlined), label: LocalizedText('Article')),
+          TextButton.icon(onPressed: () => _showCreatePost('Event'), icon: const Icon(Icons.event_outlined), label: LocalizedText('Event')),
         ]),
       ]))),
-      const SizedBox(height: 12),
-      const Text('आपके लिए', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: navy)),
-      const SizedBox(height: 8),
+      SizedBox(height: 12),
+      LocalizedText('आपके लिए', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: navy)),
+      SizedBox(height: 8),
       SizedBox(
         height: 42,
         child: ListView(
@@ -1753,15 +2160,15 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
           )).toList(),
         ),
       ),
-      const SizedBox(height: 10),
+      SizedBox(height: 10),
       if (visiblePosts.isEmpty)
-        const Padding(
+        Padding(
           padding: EdgeInsets.all(28),
-          child: Center(child: Text('इस श्रेणी में अभी कोई पोस्ट नहीं है।', style: TextStyle(color: Colors.black54))),
+          child: Center(child: LocalizedText('इस श्रेणी में अभी कोई पोस्ट नहीं है।', style: TextStyle(color: Colors.black54))),
         )
       else
         ...visiblePosts.map((post) => _postCard(post)),
-      const SizedBox(height: 20),
+      SizedBox(height: 20),
     ])),
   );
 
@@ -1770,9 +2177,9 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       Row(children: [
         GestureDetector(
           onTap: () => _openPublicProfileFromAnywhere(context, name: post.name, role: post.role),
-          child: const CircleAvatar(backgroundColor: navy, child: Icon(Icons.person, color: gold)),
+          child: CircleAvatar(backgroundColor: navy, child: Icon(Icons.person, color: gold)),
         ),
-        const SizedBox(width: 9),
+        SizedBox(width: 9),
         Expanded(child: InkWell(
           onTap: () => _openPublicProfileFromAnywhere(context, name: post.name, role: post.role),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1789,17 +2196,22 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
             }
           },
           itemBuilder: (_) => [
-            const PopupMenuItem(value: 'edit', child: Text('Edit post')),
+            const PopupMenuItem(value: 'edit', child: LocalizedText('Edit post')),
             PopupMenuItem(value: 'save', child: Text(post.saved ? 'Remove from saved' : 'Save post')),
-            const PopupMenuItem(value: 'delete', child: Text('Delete post')),
+            const PopupMenuItem(value: 'delete', child: LocalizedText('Delete post')),
           ],
         )]),
-      const SizedBox(height: 12),
+      SizedBox(height: 12),
       if (post.text.isNotEmpty) ...[
-        Text(post.text, maxLines: _expandedPosts.contains(post) ? null : 4,
-          overflow: _expandedPosts.contains(post) ? TextOverflow.visible : TextOverflow.ellipsis,
-          style: const TextStyle(height: 1.4)),
-        if (post.text.length > 220)
+        // SelectionArea enables normal long-press selection and copy on mobile/web.
+        SelectionArea(
+          child: Text(post.text, maxLines: _expandedPosts.contains(post) ? null : 4,
+            overflow: _expandedPosts.contains(post) ? TextOverflow.visible : TextOverflow.ellipsis,
+            style: const TextStyle(height: 1.4)),
+        ),
+        // Use a lower threshold so medium-length posts that exceed four lines
+        // still expose the expand control instead of silently truncating.
+        if (post.text.length > 120)
           Align(alignment: Alignment.centerLeft, child: TextButton(
             onPressed: () => setState(() {
               if (_expandedPosts.contains(post)) { _expandedPosts.remove(post); }
@@ -1810,16 +2222,16 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
         Align(alignment: Alignment.centerLeft, child: TextButton.icon(
           onPressed: _showTranslationInfo,
           icon: const Icon(Icons.translate, size: 16),
-          label: const Text('Translate post'),
+          label: LocalizedText('Translate post'),
           style: TextButton.styleFrom(padding: EdgeInsets.zero),
         )),
       ],
       if (post.mediaType.isNotEmpty) _mediaPreview(post),
-      const SizedBox(height: 8),
+      SizedBox(height: 8),
       Text(post.tags, style: const TextStyle(color: blue, fontWeight: FontWeight.w600)),
-      const SizedBox(height: 5),
-      Text('${post.likes} likes • ${post.comments.length} comments', style: const TextStyle(fontSize: 11, color: Colors.black54)),
-      const Divider(height: 18),
+      SizedBox(height: 5),
+      LocalizedText('${post.likes} likes • ${post.comments.length} comments', style: const TextStyle(fontSize: 11, color: Colors.black54)),
+      Divider(height: 18),
       Row(children: [
         Expanded(child: TextButton.icon(
           onPressed: () => setState(() { post.liked = !post.liked; post.likes += post.liked ? 1 : -1; if (post.liked) _recordDemoNotification('Post liked', 'आपने ${post.name} की पोस्ट पसंद की।', 'like'); }),
@@ -1830,14 +2242,25 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
         Expanded(child: TextButton.icon(
           onPressed: () => _comment(post),
           icon: const Icon(Icons.mode_comment_outlined, size: 18),
-          label: const Text('Comment', maxLines: 1, overflow: TextOverflow.ellipsis),
+          label: LocalizedText('Comment', maxLines: 1, overflow: TextOverflow.ellipsis),
           style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 3)),
         )),
         Expanded(child: TextButton.icon(
-          onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Post link copied (Demo).'))),
+          onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: LocalizedText('Post link copied (Demo).'))),
           icon: const Icon(Icons.share_outlined, size: 18),
-          label: const Text('Share', maxLines: 1, overflow: TextOverflow.ellipsis),
+          label: LocalizedText('Share', maxLines: 1, overflow: TextOverflow.ellipsis),
           style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 3)),
+        )),
+        SizedBox(width: 38, child: IconButton(
+          tooltip: 'Copy post text',
+          onPressed: () async {
+            await Clipboard.setData(ClipboardData(text: post.text));
+            if (!context.mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: LocalizedText('Post text copied')),
+            );
+          },
+          icon: const Icon(Icons.copy_outlined, size: 18, color: Colors.black54),
         )),
         SizedBox(width: 38, child: IconButton(
           tooltip: post.saved ? 'Saved' : 'Save post',
@@ -1858,12 +2281,12 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       child: Stack(alignment: Alignment.center, children: [
         Column(mainAxisAlignment: MainAxisAlignment.center, children: [
           Icon(icon, size: 42, color: isVideo ? navy : blue),
-          const SizedBox(height: 7),
+          SizedBox(height: 7),
           Text(post.mediaLabel, style: const TextStyle(fontWeight: FontWeight.w600, color: navy)),
-          const Text('Demo media preview', style: TextStyle(fontSize: 10, color: Colors.black54)),
+          LocalizedText('Demo media preview', style: TextStyle(fontSize: 10, color: Colors.black54)),
         ]),
         if (isVideo) Positioned(right: 10, bottom: 8, child: Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          decoration: BoxDecoration(color: navy, borderRadius: BorderRadius.circular(8)), child: const Text('00:30', style: TextStyle(color: Colors.white, fontSize: 10)))),
+          decoration: BoxDecoration(color: navy, borderRadius: BorderRadius.circular(8)), child: LocalizedText('00:30', style: TextStyle(color: Colors.white, fontSize: 10)))),
       ]),
     );
   }
@@ -1882,18 +2305,18 @@ class _SavedPostsScreenState extends State<SavedPostsScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Saved Posts | सुरक्षित पोस्ट')),
+    appBar: AppBar(title: LocalizedText('Saved Posts | सुरक्षित पोस्ट')),
     body: savedPosts.isEmpty
-        ? const Center(
+        ? Center(
             child: Padding(
               padding: EdgeInsets.all(28),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 Icon(Icons.bookmark_border, size: 58, color: Colors.black26),
                 SizedBox(height: 12),
-                Text('अभी कोई पोस्ट सुरक्षित नहीं है।',
+                LocalizedText('अभी कोई पोस्ट सुरक्षित नहीं है।',
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: navy)),
                 SizedBox(height: 5),
-                Text('Feed में bookmark icon दबाकर पोस्ट यहाँ जोड़ें।',
+                LocalizedText('Feed में bookmark icon दबाकर पोस्ट यहाँ जोड़ें।',
                     textAlign: TextAlign.center, style: TextStyle(color: Colors.black54)),
               ]),
             ),
@@ -1911,16 +2334,16 @@ class _SavedPostsScreenState extends State<SavedPostsScreen> {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(post.name, style: const TextStyle(fontWeight: FontWeight.bold, color: navy)),
                     Text(post.role, style: const TextStyle(fontSize: 12, color: Colors.black54)),
-                    const SizedBox(height: 10),
+                    SizedBox(height: 10),
                     Text(post.text),
-                    const SizedBox(height: 8),
+                    SizedBox(height: 8),
                     Text(post.tags, style: const TextStyle(color: blue)),
                     Align(
                       alignment: Alignment.centerRight,
                       child: TextButton.icon(
                         onPressed: () => setState(() => post.saved = false),
                         icon: const Icon(Icons.bookmark_remove_outlined),
-                        label: const Text('Remove saved post'),
+                        label: LocalizedText('Remove saved post'),
                       ),
                     ),
                   ]),
@@ -1952,17 +2375,17 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     final unread = _notificationItems().where((n) => !n.isRead).length;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Notifications | सूचनाएँ'),
+        title: LocalizedText('Notifications | सूचनाएँ'),
         actions: [
-          TextButton(onPressed: unread == 0 ? null : _markAllRead, child: const Text('Mark all read')),
+          TextButton(onPressed: unread == 0 ? null : _markAllRead, child: LocalizedText('Mark all read')),
         ],
       ),
       body: items.isEmpty
-          ? const Center(child: Text('अभी कोई notification नहीं है।'))
+          ? Center(child: LocalizedText('अभी कोई notification नहीं है।'))
           : ListView.separated(
               padding: const EdgeInsets.all(12),
               itemCount: items.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 7),
+              separatorBuilder: (_, __) => SizedBox(height: 7),
               itemBuilder: (context, index) {
                 final n = items[index];
                 final icon = n.type == 'job'
@@ -1992,7 +2415,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         child: OutlinedButton.icon(
           onPressed: unread == 0 ? null : _markAllRead,
           icon: const Icon(Icons.done_all),
-          label: Text('सभी पढ़े हुए करें ($unread unread)'),
+          label: LocalizedText('सभी पढ़े हुए करें ($unread unread)'),
         ),
       ),
     );
@@ -2059,18 +2482,18 @@ class _JobsScreenState extends State<JobsScreen> {
     showModalBottomSheet(context: context, isScrollControlled: true, builder: (ctx) => Padding(
       padding: EdgeInsets.fromLTRB(18, 20, 18, MediaQuery.of(ctx).viewInsets.bottom + 20),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const Text('नई Job पोस्ट करें (Demo)', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: navy)),
-        const SizedBox(height: 12),
-        TextField(controller: title, decoration: const InputDecoration(labelText: 'Job title')),
-        const SizedBox(height: 9), TextField(controller: org, decoration: const InputDecoration(labelText: 'Organization')),
-        const SizedBox(height: 9), TextField(controller: desc, maxLines: 2, decoration: const InputDecoration(labelText: 'Job description')),
-        const SizedBox(height: 13), SizedBox(width: double.infinity, child: FilledButton(onPressed: () {
+        LocalizedText('नई Job पोस्ट करें (Demo)', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: navy)),
+        SizedBox(height: 12),
+        TextField(controller: title, decoration: InputDecoration(labelText: tr('Job title'))),
+        SizedBox(height: 9), TextField(controller: org, decoration: InputDecoration(labelText: tr('Organization'))),
+        SizedBox(height: 9), TextField(controller: desc, maxLines: 2, decoration: InputDecoration(labelText: tr('Job description'))),
+        SizedBox(height: 13), SizedBox(width: double.infinity, child: FilledButton(onPressed: () {
           if (title.text.trim().isEmpty || org.text.trim().isEmpty) return;
           setState(() => jobs.insert(0, DemoJob(title.text.trim(), org.text.trim(), 'भारत / Remote', 'Demo', 'वेतन चर्चा योग्य', desc.text.trim().isEmpty ? 'विवरण उपलब्ध नहीं।' : desc.text.trim())));
           Navigator.pop(ctx);
           _recordDemoNotification('नई Job पोस्ट', '${title.text.trim()} प्रकाशित हुई।', 'job');
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('आपकी Job पोस्ट हो गई। (Demo)')));
-        }, child: const Text('Publish Job'))),
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: LocalizedText('आपकी Job पोस्ट हो गई। (Demo)')));
+        }, child: LocalizedText('Publish Job'))),
       ]),
     )).whenComplete(() { title.dispose(); org.dispose(); desc.dispose(); });
   }
@@ -2090,9 +2513,9 @@ class _JobsScreenState extends State<JobsScreen> {
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           GestureDetector(
             onTap: () => _openPublicProfileFromAnywhere(context, name: job.organization, role: 'Job Publisher / संस्था', institution: job.organization, expertise: 'संस्था • भर्ती एवं अवसर', location: job.location),
-            child: const CircleAvatar(backgroundColor: cream, child: Icon(Icons.work_outline, color: navy)),
+            child: CircleAvatar(backgroundColor: cream, child: Icon(Icons.work_outline, color: navy)),
           ),
-          const SizedBox(width: 10),
+          SizedBox(width: 10),
           Expanded(child: InkWell(
             onTap: () => _openPublicProfileFromAnywhere(context, name: job.organization, role: 'Job Publisher / संस्था', institution: job.organization, expertise: 'संस्था • भर्ती एवं अवसर', location: job.location),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -2108,15 +2531,15 @@ class _JobsScreenState extends State<JobsScreen> {
           ),
           Chip(label: Text(job.type, style: const TextStyle(fontSize: 10)), visualDensity: VisualDensity.compact),
         ]),
-        const SizedBox(height: 8),
+        SizedBox(height: 8),
         Text(job.description, style: const TextStyle(height: 1.35)),
-        const SizedBox(height: 9),
+        SizedBox(height: 9),
         Wrap(spacing: 12, runSpacing: 5, children: [
           _jobInfo(Icons.location_on_outlined, job.location),
           _jobInfo(Icons.currency_rupee, job.salary),
           _jobInfo(Icons.people_outline, '${job.applicants} applicants'),
         ]),
-        const SizedBox(height: 10),
+        SizedBox(height: 10),
         SizedBox(width: double.infinity, child: FilledButton.icon(
           style: FilledButton.styleFrom(backgroundColor: navy),
           onPressed: () => _apply(job),
@@ -2130,46 +2553,46 @@ class _JobsScreenState extends State<JobsScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      leading: IconButton(tooltip: 'Menu', onPressed: () => mainNavigationScaffoldKey.currentState?.openDrawer(), icon: const Icon(Icons.menu)),
-      title: const Text('Jobs & Opportunities', style: TextStyle(fontWeight: FontWeight.bold)),
+      leading: IconButton(tooltip: tr('Menu'), onPressed: () => mainNavigationScaffoldKey.currentState?.openDrawer(), icon: const Icon(Icons.menu)),
+      title: LocalizedText('Jobs & Opportunities', style: TextStyle(fontWeight: FontWeight.bold)),
       actions: [
         PopupMenuButton<String>(
-          tooltip: 'Career tools',
+          tooltip: tr('Career tools'),
           onSelected: (value) {
             if (value == 'saved') _openCollection(saved: true);
             if (value == 'applications') _openCollection(saved: false);
           },
-          itemBuilder: (_) => const [
-            PopupMenuItem(value: 'saved', child: ListTile(leading: Icon(Icons.bookmark_outline), title: Text('Saved Jobs'), contentPadding: EdgeInsets.zero)),
-            PopupMenuItem(value: 'applications', child: ListTile(leading: Icon(Icons.assignment_outlined), title: Text('My Applications'), contentPadding: EdgeInsets.zero)),
+          itemBuilder: (_) => [
+            PopupMenuItem(value: 'saved', child: ListTile(leading: Icon(Icons.bookmark_outline), title: LocalizedText('Saved Jobs'), contentPadding: EdgeInsets.zero)),
+            PopupMenuItem(value: 'applications', child: ListTile(leading: Icon(Icons.assignment_outlined), title: LocalizedText('My Applications'), contentPadding: EdgeInsets.zero)),
           ],
         ),
-        IconButton(onPressed: _postJob, icon: const Icon(Icons.add_box_outlined), tooltip: 'Post a Job'),
+        IconButton(onPressed: _postJob, icon: const Icon(Icons.add_box_outlined), tooltip: tr('Post a Job')),
       ],
     ),
     body: ListView(padding: const EdgeInsets.all(14), children: [
       Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(gradient: const LinearGradient(colors: [navy, blue]), borderRadius: BorderRadius.circular(16)),
-        child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('संस्कृत जगत में अपना अगला अवसर खोजें', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-          SizedBox(height: 6), Text('Teaching • Research • Translation • Content • Online Classes', style: TextStyle(color: Colors.white70, fontSize: 12)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          LocalizedText('संस्कृत जगत में अपना अगला अवसर खोजें', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+          SizedBox(height: 6), LocalizedText('Teaching • Research • Translation • Content • Online Classes', style: TextStyle(color: Colors.white70, fontSize: 12)),
         ])),
-      const SizedBox(height: 12),
+      SizedBox(height: 12),
       Card(
         color: Colors.white,
         child: ListTile(
           leading: Container(width: 44, height: 44, decoration: BoxDecoration(color: gold.withOpacity(.20), borderRadius: BorderRadius.circular(12)), child: const Icon(Icons.event_available, color: navy)),
-          title: const Text('Events & Competitions', style: TextStyle(color: navy, fontWeight: FontWeight.bold)),
-          subtitle: const Text('सम्मेलन • संगोष्ठी • कार्यशाला • प्रतियोगिताएँ'),
+          title: LocalizedText('Events & Competitions', style: TextStyle(color: navy, fontWeight: FontWeight.bold)),
+          subtitle: LocalizedText('सम्मेलन • संगोष्ठी • कार्यशाला • प्रतियोगिताएँ'),
           trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: navy),
           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const EventsCompetitionsScreen())),
         ),
       ),
-      const SizedBox(height: 8),
+      SizedBox(height: 8),
       TextField(
         controller: _searchController,
         onChanged: (_) => setState(() {}),
         decoration: InputDecoration(
-          hintText: 'Job, संस्था, स्थान या skill खोजें...',
+          hintText: tr('Job, संस्था, स्थान या skill खोजें...'),
           prefixIcon: const Icon(Icons.search),
           suffixIcon: _searchController.text.isEmpty
               ? null
@@ -2177,7 +2600,7 @@ class _JobsScreenState extends State<JobsScreen> {
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
         ),
       ),
-      const SizedBox(height: 10),
+      SizedBox(height: 10),
       SizedBox(
         height: 42,
         child: ListView(
@@ -2194,23 +2617,23 @@ class _JobsScreenState extends State<JobsScreen> {
           )).toList(),
         ),
       ),
-      const SizedBox(height: 12),
+      SizedBox(height: 12),
       Row(children: [
-        const Expanded(child: Text('उपलब्ध अवसर', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: navy))),
-        Text('${_filteredJobs.length} / ${jobs.length} Jobs', style: const TextStyle(color: Colors.black54)),
+        Expanded(child: LocalizedText('उपलब्ध अवसर', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: navy))),
+        LocalizedText('${_filteredJobs.length} / ${jobs.length} Jobs', style: const TextStyle(color: Colors.black54)),
       ]),
-      const SizedBox(height: 8),
+      SizedBox(height: 8),
       if (_filteredJobs.isEmpty)
-        const Padding(
+        Padding(
           padding: EdgeInsets.all(28),
-          child: Center(child: Text('कोई Job नहीं मिली। Search या filter बदलकर देखें।', textAlign: TextAlign.center)),
+          child: Center(child: LocalizedText('कोई Job नहीं मिली। Search या filter बदलकर देखें।', textAlign: TextAlign.center)),
         )
       else
         ..._filteredJobs.map(_jobCard),
     ]),
   );
 
-  Widget _jobInfo(IconData icon, String text) => Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 15, color: blue), const SizedBox(width: 4), Text(text, style: const TextStyle(fontSize: 11, color: Colors.black54))]);
+  Widget _jobInfo(IconData icon, String text) => Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 15, color: blue), SizedBox(width: 4), Text(text, style: const TextStyle(fontSize: 11, color: Colors.black54))]);
 }
 
 class JobCollectionScreen extends StatefulWidget {
@@ -2240,13 +2663,13 @@ class _JobCollectionScreenState extends State<JobCollectionScreen> {
                 padding: const EdgeInsets.all(28),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   Icon(widget.showSaved ? Icons.bookmark_border : Icons.assignment_outlined, size: 58, color: Colors.black26),
-                  const SizedBox(height: 12),
+                  SizedBox(height: 12),
                   Text(
                     widget.showSaved ? 'अभी कोई Job सुरक्षित नहीं है।' : 'अभी आपने किसी Job के लिए आवेदन नहीं किया है।',
                     textAlign: TextAlign.center,
                     style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: navy),
                   ),
-                  const SizedBox(height: 5),
+                  SizedBox(height: 5),
                   Text(
                     widget.showSaved ? 'Jobs screen पर bookmark दबाकर Job यहाँ जोड़ें।' : 'Jobs screen से Apply Now दबाने पर आवेदन यहाँ दिखेगा।',
                     textAlign: TextAlign.center,
@@ -2268,8 +2691,8 @@ class _JobCollectionScreenState extends State<JobCollectionScreen> {
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(job.title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: navy)),
                       Text(job.organization, style: const TextStyle(color: Colors.black54)),
-                      const SizedBox(height: 8),
-                      Text('${job.location} • ${job.type}'),
+                      SizedBox(height: 8),
+                      LocalizedText('${job.location} • ${job.type}'),
                       Text(job.salary, style: const TextStyle(color: blue, fontWeight: FontWeight.w600)),
                       Align(
                         alignment: Alignment.centerRight,
@@ -2326,12 +2749,12 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
                       style: const TextStyle(fontSize: 68, color: gold, fontWeight: FontWeight.bold)),
                 ),
               ),
-              const SizedBox(height: 14),
+              SizedBox(height: 14),
               Text(widget.person.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: navy)),
-              const SizedBox(height: 4),
-              const Text('Demo profile image', style: TextStyle(color: Colors.black54, fontSize: 12)),
-              const SizedBox(height: 8),
-              const Text('बंद करने के लिए टैप करें', style: TextStyle(color: Colors.black45, fontSize: 11)),
+              SizedBox(height: 4),
+              LocalizedText('Demo profile image', style: TextStyle(color: Colors.black54, fontSize: 12)),
+              SizedBox(height: 8),
+              LocalizedText('बंद करने के लिए टैप करें', style: TextStyle(color: Colors.black45, fontSize: 11)),
             ]),
           ),
         ),
@@ -2344,12 +2767,12 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
     final p = widget.person;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Professional Profile'),
+        title: LocalizedText('Professional Profile'),
         actions: [
           IconButton(
-            tooltip: 'Share profile',
+            tooltip: tr('Share profile'),
             onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Profile link copied (Demo).')),
+              const SnackBar(content: LocalizedText('Profile link copied (Demo).')),
             ),
             icon: const Icon(Icons.share_outlined),
           ),
@@ -2382,35 +2805,35 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
                 ),
               ),
             ),
-            const Positioned(right: 18, bottom: 12, child: Icon(Icons.public, color: gold, size: 25)),
+            Positioned(right: 18, bottom: 12, child: Icon(Icons.public, color: gold, size: 25)),
           ]),
-          const SizedBox(height: 54),
+          SizedBox(height: 54),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 Flexible(child: Text(p.name, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: navy))),
-                if (p.badgeType.isNotEmpty) ...[const SizedBox(width: 8), VerifiedBadge(type: p.badgeType)],
+                if (p.badgeType.isNotEmpty) ...[SizedBox(width: 8), VerifiedBadge(type: p.badgeType)],
               ]),
               if (p.badgeType.isNotEmpty) ...[
-                const SizedBox(height: 7),
+                SizedBox(height: 7),
                 VerifiedBadge(type: p.badgeType, showLabel: true),
-                const SizedBox(height: 5),
-                const Text('यह केवल badge design का demo है; वास्तविक verification नहीं हुई है।', style: TextStyle(fontSize: 11, color: Colors.black54)),
+                SizedBox(height: 5),
+                LocalizedText('यह केवल badge design का demo है; वास्तविक verification नहीं हुई है।', style: TextStyle(fontSize: 11, color: Colors.black54)),
               ],
-              const SizedBox(height: 4),
+              SizedBox(height: 4),
               Text(p.role, style: const TextStyle(fontSize: 15, color: Colors.black87)),
-              const SizedBox(height: 5),
+              SizedBox(height: 5),
               Text(p.institution, style: const TextStyle(color: Colors.black54)),
-              const SizedBox(height: 5),
+              SizedBox(height: 5),
               Row(children: [
                 const Icon(Icons.location_on_outlined, size: 16, color: Colors.black54),
-                const SizedBox(width: 4),
+                SizedBox(width: 4),
                 Text(p.location, style: const TextStyle(color: Colors.black54)),
               ]),
-              const SizedBox(height: 12),
+              SizedBox(height: 12),
               Text(p.expertise, style: const TextStyle(color: blue, fontWeight: FontWeight.w600)),
-              const SizedBox(height: 16),
+              SizedBox(height: 16),
               Row(children: [
                 Expanded(
                   child: OutlinedButton.icon(
@@ -2426,7 +2849,7 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
                     label: Text(p.following ? 'Following' : 'Follow'),
                   ),
                 ),
-                const SizedBox(width: 10),
+                SizedBox(width: 10),
                 Expanded(
                   child: FilledButton.icon(
                     style: FilledButton.styleFrom(backgroundColor: navy),
@@ -2443,12 +2866,12 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
                   ),
                 ),
               ]),
-              const SizedBox(height: 18),
+              SizedBox(height: 18),
               _publicSection('विशेषज्ञता', p.expertise),
               _publicSection('संस्था', p.institution),
               _publicSection('स्थान', p.location),
               _publicSection('प्रोफ़ाइल परिचय', 'यह demo public profile है। सदस्य का विस्तृत परिचय, शिक्षा, अनुभव और प्रकाशन backend connect होने पर वास्तविक profile data से दिखेंगे।'),
-              const SizedBox(height: 24),
+              SizedBox(height: 24),
             ]),
           ),
         ],
@@ -2467,7 +2890,7 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
     ),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(title, style: const TextStyle(fontWeight: FontWeight.bold, color: navy)),
-      const SizedBox(height: 6),
+      SizedBox(height: 6),
       Text(value, style: const TextStyle(height: 1.4)),
     ]),
   );
@@ -2528,21 +2951,21 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
     showModalBottomSheet(context: context, isScrollControlled: true, builder: (ctx) => Padding(
       padding: EdgeInsets.fromLTRB(18, 20, 18, MediaQuery.of(ctx).viewInsets.bottom + 22),
       child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Edit Professional Profile', style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold, color: navy)),
-        const SizedBox(height: 13),
-        TextField(controller: n, decoration: const InputDecoration(labelText: 'पूरा नाम')),
-        const SizedBox(height: 9), TextField(controller: h, decoration: const InputDecoration(labelText: 'Professional Headline')),
-        const SizedBox(height: 9), TextField(controller: i, decoration: const InputDecoration(labelText: 'University / Institution')),
-        const SizedBox(height: 9), TextField(controller: sp, decoration: const InputDecoration(labelText: 'Sanskrit Specialization / विशेषज्ञता')),
-        const SizedBox(height: 9), TextField(controller: loc, decoration: const InputDecoration(labelText: 'City / Location')),
-        const SizedBox(height: 9), TextField(controller: lang, decoration: const InputDecoration(labelText: 'Languages')),
-        const SizedBox(height: 9), TextField(controller: a, maxLines: 3, decoration: const InputDecoration(labelText: 'About / परिचय')),
-        const SizedBox(height: 14),
+        LocalizedText('Edit Professional Profile', style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold, color: navy)),
+        SizedBox(height: 13),
+        TextField(controller: n, decoration: InputDecoration(labelText: tr('पूरा नाम'))),
+        SizedBox(height: 9), TextField(controller: h, decoration: InputDecoration(labelText: tr('Professional Headline'))),
+        SizedBox(height: 9), TextField(controller: i, decoration: InputDecoration(labelText: tr('University / Institution'))),
+        SizedBox(height: 9), TextField(controller: sp, decoration: InputDecoration(labelText: tr('Sanskrit Specialization / विशेषज्ञता'))),
+        SizedBox(height: 9), TextField(controller: loc, decoration: InputDecoration(labelText: tr('City / Location'))),
+        SizedBox(height: 9), TextField(controller: lang, decoration: InputDecoration(labelText: tr('Languages'))),
+        SizedBox(height: 9), TextField(controller: a, maxLines: 3, decoration: InputDecoration(labelText: tr('About / परिचय'))),
+        SizedBox(height: 14),
         SizedBox(width: double.infinity, child: FilledButton(style: FilledButton.styleFrom(backgroundColor: navy), onPressed: () {
           setState(() { name = n.text.trim().isEmpty ? name : n.text.trim(); headline = h.text.trim(); institution = i.text.trim(); specialization = sp.text.trim(); location = loc.text.trim(); languages = lang.text.trim(); about = a.text.trim(); profileData.name = name; profileData.headline = headline; profileData.institution = institution; profileData.location = location; profileData.about = about; });
           Navigator.pop(ctx);
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profile update हो गई। (Demo session)')));
-        }, child: const Text('Save Profile'))),
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: LocalizedText('Profile update हो गई। (Demo session)')));
+        }, child: LocalizedText('Save Profile'))),
       ])),
     )).whenComplete(() { n.dispose(); h.dispose(); i.dispose(); a.dispose(); sp.dispose(); loc.dispose(); lang.dispose(); });
   }
@@ -2551,23 +2974,23 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
     final c = TextEditingController();
     showDialog(context: context, builder: (ctx) => AlertDialog(
       title: Text(title),
-      content: TextField(controller: c, autofocus: true, decoration: const InputDecoration(hintText: 'विवरण लिखें...')),
+      content: TextField(controller: c, autofocus: true, decoration: InputDecoration(hintText: tr('विवरण लिखें...'))),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-        FilledButton(onPressed: () { if (c.text.trim().isNotEmpty) setState(() => items.add(c.text.trim())); Navigator.pop(ctx); }, child: const Text('Add')),
+        TextButton(onPressed: () => Navigator.pop(ctx), child: LocalizedText('Cancel')),
+        FilledButton(onPressed: () { if (c.text.trim().isNotEmpty) setState(() => items.add(c.text.trim())); Navigator.pop(ctx); }, child: LocalizedText('Add')),
       ],
     )).whenComplete(c.dispose);
   }
 
   void _showVideoPreview(String title) {
     showDialog(context: context, builder: (ctx) => AlertDialog(
-      title: const Text('Video Portfolio'),
+      title: LocalizedText('Video Portfolio'),
       content: Column(mainAxisSize: MainAxisSize.min, children: [
         Container(height: 145, width: double.infinity, decoration: BoxDecoration(color: navy, borderRadius: BorderRadius.circular(14)), child: const Icon(Icons.play_circle_fill, color: gold, size: 64)),
-        const SizedBox(height: 12), Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-        const SizedBox(height: 6), const Text('यह demo video preview है। वास्तविक video upload/playback बाद में backend से जुड़ेगा।', style: TextStyle(fontSize: 12, color: Colors.black54)),
+        SizedBox(height: 12), Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+        SizedBox(height: 6), LocalizedText('यह demo video preview है। वास्तविक video upload/playback बाद में backend से जुड़ेगा।', style: TextStyle(fontSize: 12, color: Colors.black54)),
       ]),
-      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('बंद करें'))],
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: LocalizedText('बंद करें'))],
     ));
   }
 
@@ -2582,13 +3005,13 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
             padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22)),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              const CircleAvatar(radius: 82, backgroundColor: gold, child: CircleAvatar(radius: 76, backgroundColor: cream, child: Icon(Icons.person, size: 92, color: navy))),
-              const SizedBox(height: 14),
+              CircleAvatar(radius: 82, backgroundColor: gold, child: CircleAvatar(radius: 76, backgroundColor: cream, child: Icon(Icons.person, size: 92, color: navy))),
+              SizedBox(height: 14),
               Text(displayName, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: navy)),
-              const SizedBox(height: 4),
-              const Text('Demo profile image', style: TextStyle(color: Colors.black54, fontSize: 12)),
-              const SizedBox(height: 8),
-              const Text('बंद करने के लिए टैप करें', style: TextStyle(color: Colors.black45, fontSize: 11)),
+              SizedBox(height: 4),
+              LocalizedText('Demo profile image', style: TextStyle(color: Colors.black54, fontSize: 12)),
+              SizedBox(height: 8),
+              LocalizedText('बंद करने के लिए टैप करें', style: TextStyle(color: Colors.black45, fontSize: 11)),
             ]),
           ),
         ),
@@ -2597,9 +3020,9 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
   }
 
   @override Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(leading: IconButton(tooltip: 'Menu', onPressed: () => mainNavigationScaffoldKey.currentState?.openDrawer(), icon: const Icon(Icons.menu)),
-      title: const Text('मम परिचयः', style: TextStyle(fontWeight: FontWeight.bold)),
-      actions: [IconButton(tooltip: 'Edit Profile', onPressed: _showEdit, icon: const Icon(Icons.edit_outlined)), IconButton(tooltip: 'Share Profile', onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profile link copied (Demo).'))), icon: const Icon(Icons.share_outlined))]),
+    appBar: AppBar(leading: IconButton(tooltip: tr('Menu'), onPressed: () => mainNavigationScaffoldKey.currentState?.openDrawer(), icon: const Icon(Icons.menu)),
+      title: LocalizedText('मम परिचयः', style: TextStyle(fontWeight: FontWeight.bold)),
+      actions: [IconButton(tooltip: tr('Edit Profile'), onPressed: _showEdit, icon: const Icon(Icons.edit_outlined)), IconButton(tooltip: tr('Share Profile'), onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: LocalizedText('Profile link copied (Demo).'))), icon: const Icon(Icons.share_outlined))]),
     body: ListView(children: [
       Stack(clipBehavior: Clip.none, children: [
         Container(height: 145, decoration: const BoxDecoration(gradient: LinearGradient(colors: [navy, blue]), borderRadius: BorderRadius.vertical(bottom: Radius.circular(22)))),
@@ -2608,43 +3031,43 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
           bottom: -42,
           child: GestureDetector(
             onTap: () => _showAvatarPreview(name),
-            child: const CircleAvatar(radius: 48, backgroundColor: gold, child: CircleAvatar(radius: 44, backgroundColor: Colors.white, child: Icon(Icons.person, size: 54, color: navy))),
+            child: CircleAvatar(radius: 48, backgroundColor: gold, child: CircleAvatar(radius: 44, backgroundColor: Colors.white, child: Icon(Icons.person, size: 54, color: navy))),
           ),
         ),
-        const Positioned(right: 18, bottom: 12, child: Icon(Icons.account_circle_outlined, color: gold, size: 25)),
+        Positioned(right: 18, bottom: 12, child: Icon(Icons.account_circle_outlined, color: gold, size: 25)),
       ]),
-      const SizedBox(height: 52),
+      SizedBox(height: 52),
       Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(name, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: navy)),
-        const SizedBox(height: 4), Text(headline, style: const TextStyle(fontSize: 14, color: Colors.black87)),
-        const SizedBox(height: 5), Text(institution, style: const TextStyle(color: Colors.black54, fontSize: 13)),
-        const SizedBox(height: 5), Row(children: [const Icon(Icons.location_on_outlined, size: 15, color: Colors.black54), const SizedBox(width: 3), Text(location, style: const TextStyle(color: Colors.black54, fontSize: 12))]),
-        const SizedBox(height: 13),
+        SizedBox(height: 4), Text(headline, style: const TextStyle(fontSize: 14, color: Colors.black87)),
+        SizedBox(height: 5), Text(institution, style: const TextStyle(color: Colors.black54, fontSize: 13)),
+        SizedBox(height: 5), Row(children: [const Icon(Icons.location_on_outlined, size: 15, color: Colors.black54), SizedBox(width: 3), Text(location, style: const TextStyle(color: Colors.black54, fontSize: 12))]),
+        SizedBox(height: 13),
         Container(padding: const EdgeInsets.all(13), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(15), border: Border.all(color: Colors.black12)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Verified Badge Preview • Demo', style: TextStyle(fontWeight: FontWeight.bold, color: navy)),
-          const SizedBox(height: 10),
-          Wrap(spacing: 8, runSpacing: 8, children: const [
+          LocalizedText('Verified Badge Preview • Demo', style: TextStyle(fontWeight: FontWeight.bold, color: navy)),
+          SizedBox(height: 10),
+          Wrap(spacing: 8, runSpacing: 8, children: [
             VerifiedBadge(type: VerifiedBadgeStyle.authority, showLabel: true),
             VerifiedBadge(type: VerifiedBadgeStyle.academic, showLabel: true),
             VerifiedBadge(type: VerifiedBadgeStyle.phd, showLabel: true),
             VerifiedBadge(type: VerifiedBadgeStyle.student, showLabel: true),
           ]),
-          const SizedBox(height: 8),
-          const Text('सभी उदाहरण केवल design preview हैं; कोई वास्तविक सदस्य verified नहीं है।', style: TextStyle(fontSize: 11, color: Colors.black54)),
+          SizedBox(height: 8),
+          LocalizedText('सभी उदाहरण केवल design preview हैं; कोई वास्तविक सदस्य verified नहीं है।', style: TextStyle(fontSize: 11, color: Colors.black54)),
         ])),
-        const SizedBox(height: 15),
+        SizedBox(height: 15),
         Row(children: [
-          Expanded(child: FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: navy), onPressed: _showEdit, icon: const Icon(Icons.edit, size: 17), label: const Text('Edit Profile'))),
-          const SizedBox(width: 10), OutlinedButton(onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profile link copied (Demo).'))), child: const Text('Share')),
+          Expanded(child: FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: navy), onPressed: _showEdit, icon: const Icon(Icons.edit, size: 17), label: LocalizedText('Edit Profile'))),
+          SizedBox(width: 10), OutlinedButton(onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: LocalizedText('Profile link copied (Demo).'))), child: LocalizedText('Share')),
         ]),
-        const SizedBox(height: 14),
+        SizedBox(height: 14),
         Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(15), border: Border.all(color: Colors.black12)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [const Expanded(child: Text('Profile Strength', style: TextStyle(fontWeight: FontWeight.bold, color: navy))), Text('$profileCompletion%', style: const TextStyle(fontWeight: FontWeight.bold, color: blue))]),
-          const SizedBox(height: 9), ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: profileCompletion / 100, minHeight: 8, backgroundColor: gold.withOpacity(.18), color: blue)),
-          const SizedBox(height: 7), const Text('अपनी शिक्षा, कौशल, प्रमाणपत्र और portfolio जोड़कर profile पूरी करें।', style: TextStyle(fontSize: 11, color: Colors.black54)),
+          Row(children: [Expanded(child: LocalizedText('Profile Strength', style: TextStyle(fontWeight: FontWeight.bold, color: navy))), LocalizedText('$profileCompletion%', style: const TextStyle(fontWeight: FontWeight.bold, color: blue))]),
+          SizedBox(height: 9), ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: profileCompletion / 100, minHeight: 8, backgroundColor: gold.withOpacity(.18), color: blue)),
+          SizedBox(height: 7), LocalizedText('अपनी शिक्षा, कौशल, प्रमाणपत्र और portfolio जोड़कर profile पूरी करें।', style: TextStyle(fontSize: 11, color: Colors.black54)),
         ])),
-        const SizedBox(height: 15),
-        Row(children: [_stat('12', 'Connections'), const SizedBox(width: 28), _stat('38', 'Followers'), const SizedBox(width: 28), _stat('6', 'Posts')]),
+        SizedBox(height: 15),
+        Row(children: [_stat('12', 'Connections'), SizedBox(width: 28), _stat('38', 'Followers'), SizedBox(width: 28), _stat('6', 'Posts')]),
         _section('परिचय | About', Icons.info_outline, Text(about, style: const TextStyle(height: 1.45)), onAdd: _showEdit),
         _section('विशेषज्ञता | Specialization', Icons.workspace_premium_outlined, Text(specialization, style: const TextStyle(height: 1.4)), onAdd: _showEdit),
         _section('शिक्षा एवं योग्यताएँ | Education', Icons.school_outlined, _itemList(education), onAdd: () => _addItem('Add Education / Qualification', education)),
@@ -2653,12 +3076,12 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
         _section('शोध एवं प्रकाशन | Publications', Icons.menu_book_outlined, _itemList(publications), onAdd: () => _addItem('Add Publication', publications)),
         _section('प्रमाणपत्र | Certificates', Icons.workspace_premium, _itemList(certificates), onAdd: () => _addItem('Add Certificate', certificates)),
         _section('वीडियो पोर्टफोलियो | Video Lectures', Icons.video_library_outlined,
-          Column(crossAxisAlignment: CrossAxisAlignment.start, children: videoPortfolio.map((v) => ListTile(contentPadding: EdgeInsets.zero, leading: const CircleAvatar(backgroundColor: navy, child: Icon(Icons.play_arrow, color: gold)), title: Text(v, style: const TextStyle(fontSize: 13)), trailing: const Icon(Icons.chevron_right), onTap: () => _showVideoPreview(v))).toList()),
+          Column(crossAxisAlignment: CrossAxisAlignment.start, children: videoPortfolio.map((v) => ListTile(contentPadding: EdgeInsets.zero, leading: CircleAvatar(backgroundColor: navy, child: Icon(Icons.play_arrow, color: gold)), title: Text(v, style: const TextStyle(fontSize: 13)), trailing: const Icon(Icons.chevron_right), onTap: () => _showVideoPreview(v))).toList()),
           onAdd: () => _addItem('Add Video Lecture Link / Title', videoPortfolio)),
         _section('रुचि के विषय | Research Interests', Icons.lightbulb_outline, Wrap(spacing: 7, runSpacing: 7, children: interests.map((e) => Chip(label: Text(e), backgroundColor: blue.withOpacity(.08))).toList()), onAdd: () => _addItem('Add Research Interest', interests)),
         _section('भाषाएँ | Languages', Icons.translate, Text(languages, style: const TextStyle(height: 1.4)), onAdd: _showEdit),
         _section('उपलब्धियाँ | Achievements', Icons.emoji_events_outlined, _itemList(achievements), onAdd: () => _addItem('Add Achievement', achievements)),
-        const SizedBox(height: 24),
+        SizedBox(height: 24),
       ])),
     ]),
   );
@@ -2669,15 +3092,15 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
   ]);
   Widget _itemList(List<String> items) => Column(crossAxisAlignment: CrossAxisAlignment.start,
     children: items.map((e) => Padding(padding: const EdgeInsets.only(bottom: 7), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Icon(Icons.check_circle_outline, size: 17, color: blue), const SizedBox(width: 7), Expanded(child: Text(e)),
+      const Icon(Icons.check_circle_outline, size: 17, color: blue), SizedBox(width: 7), Expanded(child: Text(e)),
     ]))).toList());
   Widget _section(String title, IconData icon, Widget content, {VoidCallback? onAdd}) => Container(
     width: double.infinity, margin: const EdgeInsets.only(top: 13), padding: const EdgeInsets.all(15),
     decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.black12)),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [Icon(icon, color: blue), const SizedBox(width: 8), Expanded(child: Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: navy))),
+      Row(children: [Icon(icon, color: blue), SizedBox(width: 8), Expanded(child: Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: navy))),
         if (onAdd != null) IconButton(onPressed: onAdd, icon: const Icon(Icons.add_circle_outline, color: blue), visualDensity: VisualDensity.compact)]),
-      const SizedBox(height: 5), content,
+      SizedBox(height: 5), content,
     ]),
   );
 }
@@ -2716,33 +3139,33 @@ class _PrivacySecurityScreenState extends State<PrivacySecurityScreen> {
   bool publicProfile = true, showActivity = true, showOnline = true;
   bool publicPosts = true, allowEveryoneMessages = true, showPhoto = true;
   final Set<String> blockedUsers = {};
-  void _info(String value) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$value (Demo setting)')));
+  void _info(String value) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: LocalizedText('$value (Demo setting)')));
   @override Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Privacy & Security')),
+    appBar: AppBar(title: LocalizedText('Privacy & Security')),
     body: ListView(padding: const EdgeInsets.all(16), children: [
-      const Text('Profile Privacy', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: navy)),
-      SwitchListTile(contentPadding: EdgeInsets.zero, activeColor: blue, value: publicProfile, title: const Text('Public Profile'), subtitle: const Text('Allow other members to view your profile'), onChanged: (v) => setState(() => publicProfile = v)),
-      SwitchListTile(contentPadding: EdgeInsets.zero, activeColor: blue, value: showActivity, title: const Text('Show Activity'), subtitle: const Text('Show your posts and activity on your profile'), onChanged: (v) => setState(() => showActivity = v)),
-      SwitchListTile(contentPadding: EdgeInsets.zero, activeColor: blue, value: showPhoto, title: const Text('Show Profile Photo'), subtitle: const Text('Allow others to see your profile photo'), onChanged: (v) => setState(() => showPhoto = v)),
-      const Divider(height: 28),
-      const Text('Posts & Presence', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: navy)),
-      SwitchListTile(contentPadding: EdgeInsets.zero, activeColor: blue, value: publicPosts, title: const Text('Public Posts'), subtitle: const Text('When off, new posts are intended for connections only'), onChanged: (v) => setState(() => publicPosts = v)),
-      SwitchListTile(contentPadding: EdgeInsets.zero, activeColor: blue, value: showOnline, title: const Text('Show Online Status'), subtitle: const Text('Let connections see when you are online'), onChanged: (v) => setState(() => showOnline = v)),
-      const Divider(height: 28),
-      const Text('Messaging Privacy', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: navy)),
-      SwitchListTile(contentPadding: EdgeInsets.zero, activeColor: blue, value: allowEveryoneMessages, title: const Text('Messages from Everyone'), subtitle: const Text('Turn off to limit messages to your connections'), onChanged: (v) => setState(() => allowEveryoneMessages = v)),
-      const Divider(height: 28),
-      const Text('Blocked Users', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: navy)),
-      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.block, color: navy), title: const Text('Manage Blocked Users'), subtitle: Text('${blockedUsers.length} blocked'), trailing: const Icon(Icons.chevron_right), onTap: () async {
-        final name = await showDialog<String>(context: context, builder: (ctx) { final c = TextEditingController(); return AlertDialog(title: const Text('Block a user (Demo)'), content: TextField(controller: c, decoration: const InputDecoration(labelText: 'User name')), actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')), ElevatedButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('Block'))]); });
+      LocalizedText('Profile Privacy', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: navy)),
+      SwitchListTile(contentPadding: EdgeInsets.zero, activeColor: blue, value: publicProfile, title: LocalizedText('Public Profile'), subtitle: LocalizedText('Allow other members to view your profile'), onChanged: (v) => setState(() => publicProfile = v)),
+      SwitchListTile(contentPadding: EdgeInsets.zero, activeColor: blue, value: showActivity, title: LocalizedText('Show Activity'), subtitle: LocalizedText('Show your posts and activity on your profile'), onChanged: (v) => setState(() => showActivity = v)),
+      SwitchListTile(contentPadding: EdgeInsets.zero, activeColor: blue, value: showPhoto, title: LocalizedText('Show Profile Photo'), subtitle: LocalizedText('Allow others to see your profile photo'), onChanged: (v) => setState(() => showPhoto = v)),
+      Divider(height: 28),
+      LocalizedText('Posts & Presence', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: navy)),
+      SwitchListTile(contentPadding: EdgeInsets.zero, activeColor: blue, value: publicPosts, title: LocalizedText('Public Posts'), subtitle: LocalizedText('When off, new posts are intended for connections only'), onChanged: (v) => setState(() => publicPosts = v)),
+      SwitchListTile(contentPadding: EdgeInsets.zero, activeColor: blue, value: showOnline, title: LocalizedText('Show Online Status'), subtitle: LocalizedText('Let connections see when you are online'), onChanged: (v) => setState(() => showOnline = v)),
+      Divider(height: 28),
+      LocalizedText('Messaging Privacy', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: navy)),
+      SwitchListTile(contentPadding: EdgeInsets.zero, activeColor: blue, value: allowEveryoneMessages, title: LocalizedText('Messages from Everyone'), subtitle: LocalizedText('Turn off to limit messages to your connections'), onChanged: (v) => setState(() => allowEveryoneMessages = v)),
+      Divider(height: 28),
+      LocalizedText('Blocked Users', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: navy)),
+      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.block, color: navy), title: LocalizedText('Manage Blocked Users'), subtitle: LocalizedText('${blockedUsers.length} blocked'), trailing: const Icon(Icons.chevron_right), onTap: () async {
+        final name = await showDialog<String>(context: context, builder: (ctx) { final c = TextEditingController(); return AlertDialog(title: LocalizedText('Block a user (Demo)'), content: TextField(controller: c, decoration: InputDecoration(labelText: tr('User name'))), actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: LocalizedText('Cancel')), ElevatedButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: LocalizedText('Block'))]); });
         if (name != null && name.isNotEmpty) setState(() => blockedUsers.add(name));
       }),
-      if (blockedUsers.isNotEmpty) ...blockedUsers.map((name) => ListTile(dense: true, title: Text(name), trailing: TextButton(onPressed: () => setState(() => blockedUsers.remove(name)), child: const Text('Unblock')))),
-      const Divider(height: 28),
-      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.flag_outlined, color: navy), title: const Text('Report a Profile or Post'), subtitle: const Text('Send a report to the support team'), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpCenterScreen(initialCategory: 'Report / Safety')))),
-      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.lock_reset, color: navy), title: const Text('Password & Account Security'), subtitle: const Text('Password reset and account options'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PasswordSecurityScreen()))),
-      const SizedBox(height: 12),
-      const Text('Note: Ye settings abhi demo UI mein hain. Actual privacy enforcement ke liye Supabase database policies (RLS) zaroori hongi.', style: TextStyle(fontSize: 12, color: Colors.black54)),
+      if (blockedUsers.isNotEmpty) ...blockedUsers.map((name) => ListTile(dense: true, title: Text(name), trailing: TextButton(onPressed: () => setState(() => blockedUsers.remove(name)), child: LocalizedText('Unblock')))),
+      Divider(height: 28),
+      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.flag_outlined, color: navy), title: LocalizedText('Report a Profile or Post'), subtitle: LocalizedText('Send a report to the support team'), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpCenterScreen(initialCategory: 'Report / Safety')))),
+      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.lock_reset, color: navy), title: LocalizedText('Password & Account Security'), subtitle: LocalizedText('Password reset and account options'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PasswordSecurityScreen()))),
+      SizedBox(height: 12),
+      LocalizedText('Note: Ye settings abhi demo UI mein hain. Actual privacy enforcement ke liye Supabase database policies (RLS) zaroori hongi.', style: TextStyle(fontSize: 12, color: Colors.black54)),
     ]),
   );
 }
@@ -2756,34 +3179,34 @@ class _PasswordSecurityScreenState extends State<PasswordSecurityScreen> {
   bool _busy = false;
   @override void dispose() { _email.dispose(); super.dispose(); }
   Future<void> _reset() async {
-    if (_email.text.trim().isEmpty || !_email.text.contains('@')) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Valid email address enter karein.'))); return; }
-    if (!SupabaseConfig.isConfigured) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Password reset tab available hoga jab Supabase connect hoga. Abhi demo mode hai.'))); return; }
+    if (_email.text.trim().isEmpty || !_email.text.contains('@')) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: LocalizedText('Valid email address enter karein.'))); return; }
+    if (!SupabaseConfig.isConfigured) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: LocalizedText('Password reset tab available hoga jab Supabase connect hoga. Abhi demo mode hai.'))); return; }
     setState(() => _busy = true);
-    try { await SupabaseAuthService.instance.sendPasswordReset(_email.text.trim()); if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Password reset email bhej diya gaya hai.'))); }
-    catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e'))); }
+    try { await SupabaseAuthService.instance.sendPasswordReset(_email.text.trim()); if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: LocalizedText('Password reset email bhej diya gaya hai.'))); }
+    catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: LocalizedText('Error: $e'))); }
     finally { if (mounted) setState(() => _busy = false); }
   }
-  @override Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('Password & Security')), body: ListView(padding: const EdgeInsets.all(18), children: [
-    const Icon(Icons.shield_outlined, size: 58, color: blue), const SizedBox(height: 12),
-    const Text('Account Security', textAlign: TextAlign.center, style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold, color: navy)),
-    const SizedBox(height: 8), const Text('Password reset ke liye apne registered email ka use karein.', textAlign: TextAlign.center), const SizedBox(height: 22),
-    TextField(controller: _email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Registered Email', border: OutlineInputBorder(), prefixIcon: Icon(Icons.email_outlined))),
-    const SizedBox(height: 12), SizedBox(height: 48, child: ElevatedButton(onPressed: _busy ? null : _reset, child: Text(_busy ? 'Please wait...' : 'Send Password Reset Email'))),
-    const SizedBox(height: 24), ListTile(leading: const Icon(Icons.devices_outlined, color: navy), title: const Text('Active Sessions'), subtitle: const Text('Session management backend connection ke baad available hoga.')),
+  @override Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: LocalizedText('Password & Security')), body: ListView(padding: const EdgeInsets.all(18), children: [
+    const Icon(Icons.shield_outlined, size: 58, color: blue), SizedBox(height: 12),
+    LocalizedText('Account Security', textAlign: TextAlign.center, style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold, color: navy)),
+    SizedBox(height: 8), LocalizedText('Password reset ke liye apne registered email ka use karein.', textAlign: TextAlign.center), SizedBox(height: 22),
+    TextField(controller: _email, keyboardType: TextInputType.emailAddress, decoration: InputDecoration(labelText: tr('Registered Email'), border: OutlineInputBorder(), prefixIcon: Icon(Icons.email_outlined))),
+    SizedBox(height: 12), SizedBox(height: 48, child: ElevatedButton(onPressed: _busy ? null : _reset, child: Text(_busy ? 'Please wait...' : 'Send Password Reset Email'))),
+    SizedBox(height: 24), ListTile(leading: const Icon(Icons.devices_outlined, color: navy), title: LocalizedText('Active Sessions'), subtitle: LocalizedText('Session management backend connection ke baad available hoga.')),
     ListTile(
       leading: const Icon(Icons.no_accounts_outlined, color: navy),
-      title: const Text('Deactivate Account'),
-      subtitle: const Text('Account deactivation admin review ke through hoga.'),
+      title: LocalizedText('Deactivate Account'),
+      subtitle: LocalizedText('Account deactivation admin review ke through hoga.'),
       onTap: () => showDialog(context: context, builder: (ctx) => AlertDialog(
-        title: const Text('Account Deactivation'),
-        content: const Text('Demo version mein account deactivate nahi hoga. Help Center par request bhej sakte hain.'),
+        title: LocalizedText('Account Deactivation'),
+        content: LocalizedText('Demo version mein account deactivate nahi hoga. Help Center par request bhej sakte hain.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
-          TextButton(onPressed: () { Navigator.pop(ctx); Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpCenterScreen(initialCategory: 'Account / Login'))); }, child: const Text('Contact Support')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: LocalizedText('Close')),
+          TextButton(onPressed: () { Navigator.pop(ctx); Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpCenterScreen(initialCategory: 'Account / Login'))); }, child: LocalizedText('Contact Support')),
         ],
       )),
     ),
-    const SizedBox(height: 12), const Text('Real account security Supabase Auth aur verified backend policies connect hone ke baad hi active hogi.', style: TextStyle(fontSize: 12, color: Colors.black54)),
+    SizedBox(height: 12), LocalizedText('Real account security Supabase Auth aur verified backend policies connect hone ke baad hi active hogi.', style: TextStyle(fontSize: 12, color: Colors.black54)),
   ]));
 }
 
@@ -2791,12 +3214,12 @@ class HelpCenterScreen extends StatelessWidget {
   final String? initialCategory;
   const HelpCenterScreen({super.key, this.initialCategory});
   static const categories = ['General Help', 'Account / Login', 'Profile', 'Verification', 'Subscription / Payment', 'Jobs & Career', 'Messages / Chat', 'Report / Safety', 'Technical Issue'];
-  @override Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('Help Center | सहायता केंद्र')), body: ListView(padding: const EdgeInsets.all(16), children: [
-    Container(padding: const EdgeInsets.all(18), decoration: BoxDecoration(gradient: const LinearGradient(colors: [navy, blue]), borderRadius: BorderRadius.circular(18)), child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Icon(Icons.support_agent, color: gold, size: 38), SizedBox(height: 10), Text('How can we help you?', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.bold)), Text('Hamari Admin Support Team se seedha chat karein.', style: TextStyle(color: Colors.white70))])),
-    const SizedBox(height: 16),
-    Card(child: ListTile(leading: const CircleAvatar(backgroundColor: navy, child: Icon(Icons.admin_panel_settings, color: gold)), title: const Text('Chat with Admin', style: TextStyle(fontWeight: FontWeight.bold)), subtitle: const Text('Apni query ya complaint directly bhejein'), trailing: const Icon(Icons.arrow_forward_ios, size: 17), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => SupportChatScreen(initialCategory: initialCategory))))),
-    const SizedBox(height: 18), const Text('Choose a support category', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: navy)),
-    const SizedBox(height: 8),
+  @override Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: LocalizedText('Help Center | सहायता केंद्र')), body: ListView(padding: const EdgeInsets.all(16), children: [
+    Container(padding: const EdgeInsets.all(18), decoration: BoxDecoration(gradient: const LinearGradient(colors: [navy, blue]), borderRadius: BorderRadius.circular(18)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Icon(Icons.support_agent, color: gold, size: 38), SizedBox(height: 10), LocalizedText('How can we help you?', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.bold)), LocalizedText('Hamari Admin Support Team se seedha chat karein.', style: TextStyle(color: Colors.white70))])),
+    SizedBox(height: 16),
+    Card(child: ListTile(leading: CircleAvatar(backgroundColor: navy, child: Icon(Icons.admin_panel_settings, color: gold)), title: LocalizedText('Chat with Admin', style: TextStyle(fontWeight: FontWeight.bold)), subtitle: LocalizedText('Apni query ya complaint directly bhejein'), trailing: const Icon(Icons.arrow_forward_ios, size: 17), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => SupportChatScreen(initialCategory: initialCategory))))),
+    SizedBox(height: 18), LocalizedText('Choose a support category', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: navy)),
+    SizedBox(height: 8),
     ...categories.map((c) => Card(
       margin: const EdgeInsets.only(bottom: 7),
       child: ListTile(
@@ -2804,11 +3227,11 @@ class HelpCenterScreen extends StatelessWidget {
         onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => SupportChatScreen(initialCategory: c))),
       ),
     )),
-    const SizedBox(height: 16), const Text('Frequently Asked Questions', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: navy)),
-    const ExpansionTile(title: Text('How can I update my profile?'), children: [Padding(padding: EdgeInsets.all(14), child: Text('Profile section mein jaakar Edit Profile option use karein.'))]),
-    const ExpansionTile(title: Text('How do I apply for a job?'), children: [Padding(padding: EdgeInsets.all(14), child: Text('Jobs section mein job details kholkar Apply option select karein.'))]),
-    const ExpansionTile(title: Text('How can I request scholar verification?'), children: [Padding(padding: EdgeInsets.all(14), child: Text('Verification feature launch hone par Help Center se guidance le sakenge.'))]),
-    const SizedBox(height: 12), const Text('Support chat abhi local demo hai. Admin tak real-time messages pahunchane ke liye Supabase backend, admin login aur realtime policies connect karni hongi.', style: TextStyle(fontSize: 12, color: Colors.black54)),
+    SizedBox(height: 16), LocalizedText('Frequently Asked Questions', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: navy)),
+    ExpansionTile(title: LocalizedText('How can I update my profile?'), children: [Padding(padding: EdgeInsets.all(14), child: LocalizedText('Profile section mein jaakar Edit Profile option use karein.'))]),
+    ExpansionTile(title: LocalizedText('How do I apply for a job?'), children: [Padding(padding: EdgeInsets.all(14), child: LocalizedText('Jobs section mein job details kholkar Apply option select karein.'))]),
+    ExpansionTile(title: LocalizedText('How can I request scholar verification?'), children: [Padding(padding: EdgeInsets.all(14), child: LocalizedText('Verification feature launch hone par Help Center se guidance le sakenge.'))]),
+    SizedBox(height: 12), LocalizedText('Support chat abhi local demo hai. Admin tak real-time messages pahunchane ke liye Supabase backend, admin login aur realtime policies connect karni hongi.', style: TextStyle(fontSize: 12, color: Colors.black54)),
   ]));
 }
 
@@ -2830,8 +3253,8 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
     _controller.clear();
     WidgetsBinding.instance.addPostFrameCallback((_) { if (_scroll.hasClients) _scroll.animateTo(_scroll.position.maxScrollExtent, duration: const Duration(milliseconds: 250), curve: Curves.easeOut); });
   }
-  @override Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('Admin Support Chat'), actions: [IconButton(tooltip: 'Ticket details', onPressed: () => showDialog(context: context, builder: (ctx) => AlertDialog(title: const Text('Support Ticket'), content: Text('Ticket ID: ${_store.ticketId}\nCategory: ${_store.category}\nStatus: ${_store.status}'), actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))])), icon: const Icon(Icons.info_outline))]), body: Column(children: [
-    Container(width: double.infinity, color: cream, padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9), child: Row(children: [const Icon(Icons.confirmation_number_outlined, color: navy), const SizedBox(width: 7), Expanded(child: Text('${_store.ticketId} • ${_store.category}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))), Chip(label: Text(_store.status), visualDensity: VisualDensity.compact)])),
+  @override Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: LocalizedText('Admin Support Chat'), actions: [IconButton(tooltip: tr('Ticket details'), onPressed: () => showDialog(context: context, builder: (ctx) => AlertDialog(title: LocalizedText('Support Ticket'), content: LocalizedText('Ticket ID: ${_store.ticketId}\nCategory: ${_store.category}\nStatus: ${_store.status}'), actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: LocalizedText('Close'))])), icon: const Icon(Icons.info_outline))]), body: Column(children: [
+    Container(width: double.infinity, color: cream, padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9), child: Row(children: [const Icon(Icons.confirmation_number_outlined, color: navy), SizedBox(width: 7), Expanded(child: LocalizedText('${_store.ticketId} • ${_store.category}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))), Chip(label: Text(_store.status), visualDensity: VisualDensity.compact)])),
     Expanded(child: ListView.builder(
       controller: _scroll, padding: const EdgeInsets.all(13), itemCount: _store.messages.length,
       itemBuilder: (context, i) {
@@ -2842,17 +3265,17 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
             constraints: const BoxConstraints(maxWidth: 300), margin: const EdgeInsets.only(bottom: 9), padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(color: m.fromUser ? navy : Colors.white, borderRadius: BorderRadius.circular(14), border: m.fromUser ? null : Border.all(color: Colors.black12)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              if (!m.fromUser) const Text('Admin Support', style: TextStyle(color: gold, fontWeight: FontWeight.bold, fontSize: 11)),
+              if (!m.fromUser) LocalizedText('Admin Support', style: TextStyle(color: gold, fontWeight: FontWeight.bold, fontSize: 11)),
               Text(m.text, style: TextStyle(color: m.fromUser ? Colors.white : navy)),
-              if (m.attachmentName != null) Text('📎 ${m.attachmentName}', style: TextStyle(color: m.fromUser ? Colors.white70 : blue, fontSize: 12)),
-              const SizedBox(height: 4),
-              Text('${m.time.hour.toString().padLeft(2, '0')}:${m.time.minute.toString().padLeft(2, '0')}', style: TextStyle(color: m.fromUser ? Colors.white60 : Colors.black45, fontSize: 10)),
+              if (m.attachmentName != null) LocalizedText('📎 ${m.attachmentName}', style: TextStyle(color: m.fromUser ? Colors.white70 : blue, fontSize: 12)),
+              SizedBox(height: 4),
+              LocalizedText('${m.time.hour.toString().padLeft(2, '0')}:${m.time.minute.toString().padLeft(2, '0')}', style: TextStyle(color: m.fromUser ? Colors.white60 : Colors.black45, fontSize: 10)),
             ]),
           ),
         );
       },
     )),
-    SafeArea(top: false, child: Padding(padding: const EdgeInsets.fromLTRB(8, 6, 8, 8), child: Row(children: [IconButton(onPressed: () => showModalBottomSheet(context: context, builder: (ctx) => SafeArea(child: Wrap(children: [ListTile(leading: const Icon(Icons.image_outlined), title: const Text('Share Image (Demo)'), onTap: () { Navigator.pop(ctx); _send(attachment: 'image_attachment_demo.jpg'); }), ListTile(leading: const Icon(Icons.attach_file), title: const Text('Share Document (Demo)'), onTap: () { Navigator.pop(ctx); _send(attachment: 'support_document_demo.pdf'); })]))), icon: const Icon(Icons.attach_file, color: blue)), Expanded(child: TextField(controller: _controller, minLines: 1, maxLines: 4, decoration: InputDecoration(hintText: 'Admin ko message likhein...', filled: true, fillColor: Colors.grey.shade100, border: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide.none), contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10)), onSubmitted: (_) => _send())), const SizedBox(width: 6), CircleAvatar(backgroundColor: navy, child: IconButton(onPressed: _send, icon: const Icon(Icons.send, color: gold, size: 19)))]))),
+    SafeArea(top: false, child: Padding(padding: const EdgeInsets.fromLTRB(8, 6, 8, 8), child: Row(children: [IconButton(onPressed: () => showModalBottomSheet(context: context, builder: (ctx) => SafeArea(child: Wrap(children: [ListTile(leading: const Icon(Icons.image_outlined), title: LocalizedText('Share Image (Demo)'), onTap: () { Navigator.pop(ctx); _send(attachment: 'image_attachment_demo.jpg'); }), ListTile(leading: const Icon(Icons.attach_file), title: LocalizedText('Share Document (Demo)'), onTap: () { Navigator.pop(ctx); _send(attachment: 'support_document_demo.pdf'); })]))), icon: const Icon(Icons.attach_file, color: blue)), Expanded(child: TextField(controller: _controller, minLines: 1, maxLines: 4, decoration: InputDecoration(hintText: tr('Admin ko message likhein...'), filled: true, fillColor: Colors.grey.shade100, border: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide.none), contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10)), onSubmitted: (_) => _send())), SizedBox(width: 6), CircleAvatar(backgroundColor: navy, child: IconButton(onPressed: _send, icon: const Icon(Icons.send, color: gold, size: 19)))]))),
   ]));
 }
 
@@ -2864,13 +3287,13 @@ class _AdminSupportDashboardScreenState extends State<AdminSupportDashboardScree
   final _store = SupportDemoStore.instance;
   final _reply = TextEditingController();
   @override void dispose() { _reply.dispose(); super.dispose(); }
-  @override Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('Admin Support Dashboard')), body: ListView(padding: const EdgeInsets.all(16), children: [
-    Card(child: ListTile(leading: const CircleAvatar(backgroundColor: navy, child: Icon(Icons.support_agent, color: gold)), title: Text(_store.ticketId), subtitle: Text('${_store.category} • ${_store.status} • ${_store.messages.length} messages'), trailing: const Chip(label: Text('Demo')))),
-    const SizedBox(height: 10), ..._store.messages.map((m) => ListTile(leading: Icon(m.fromUser ? Icons.person_outline : Icons.admin_panel_settings_outlined), title: Text(m.fromUser ? 'User' : 'Admin'), subtitle: Text(m.text))),
-    TextField(controller: _reply, minLines: 2, maxLines: 4, decoration: const InputDecoration(labelText: 'Admin reply (Demo)', border: OutlineInputBorder())), const SizedBox(height: 10),
-    ElevatedButton(onPressed: () { if (_reply.text.trim().isEmpty) return; setState(() { _store.messages.add(SupportMessage(text: _reply.text.trim(), fromUser: false)); _store.status = 'In Progress'; }); _reply.clear(); }, child: const Text('Send Admin Reply')),
-    OutlinedButton(onPressed: () => setState(() => _store.status = 'Resolved'), child: const Text('Mark Resolved')),
-    const Text('Ye demo admin panel isi device ke local messages dikhata hai. Real admin dashboard ke liye role-based admin authentication aur Supabase realtime setup required hai.', style: TextStyle(fontSize: 12, color: Colors.black54)),
+  @override Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: LocalizedText('Admin Support Dashboard')), body: ListView(padding: const EdgeInsets.all(16), children: [
+    Card(child: ListTile(leading: CircleAvatar(backgroundColor: navy, child: Icon(Icons.support_agent, color: gold)), title: Text(_store.ticketId), subtitle: LocalizedText('${_store.category} • ${_store.status} • ${_store.messages.length} messages'), trailing: Chip(label: LocalizedText('Demo')))),
+    SizedBox(height: 10), ..._store.messages.map((m) => ListTile(leading: Icon(m.fromUser ? Icons.person_outline : Icons.admin_panel_settings_outlined), title: Text(m.fromUser ? 'User' : 'Admin'), subtitle: Text(m.text))),
+    TextField(controller: _reply, minLines: 2, maxLines: 4, decoration: InputDecoration(labelText: tr('Admin reply (Demo)'), border: OutlineInputBorder())), SizedBox(height: 10),
+    ElevatedButton(onPressed: () { if (_reply.text.trim().isEmpty) return; setState(() { _store.messages.add(SupportMessage(text: _reply.text.trim(), fromUser: false)); _store.status = 'In Progress'; }); _reply.clear(); }, child: LocalizedText('Send Admin Reply')),
+    OutlinedButton(onPressed: () => setState(() => _store.status = 'Resolved'), child: LocalizedText('Mark Resolved')),
+    LocalizedText('Ye demo admin panel isi device ke local messages dikhata hai. Real admin dashboard ke liye role-based admin authentication aur Supabase realtime setup required hai.', style: TextStyle(fontSize: 12, color: Colors.black54)),
   ]));
 }
 
@@ -2940,12 +3363,12 @@ class _ScholarVerificationScreenState extends State<ScholarVerificationScreen> {
     if ([name, institution, department, qualification, experience, email]
         .any((c) => c.text.trim().isEmpty) || documentName.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('कृपया सभी जानकारी भरें और document का नाम जोड़ें।')));
+        content: LocalizedText('कृपया सभी जानकारी भरें और document का नाम जोड़ें।')));
       return;
     }
     if (!authorityRole && !subscriptionEligible) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('इस category में आवेदन करने के लिए subscription eligibility आवश्यक है।')));
+        content: LocalizedText('इस category में आवेदन करने के लिए subscription eligibility आवश्यक है।')));
       return;
     }
     final id = VerificationDemoStore.instance.nextId();
@@ -2957,42 +3380,42 @@ class _ScholarVerificationScreenState extends State<ScholarVerificationScreen> {
       badgeType: badgeType, status: 'Application Submitted',
     ));
     setState(() {});
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Application submit ho gayi. Ticket ID: $id')));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: LocalizedText('Application submit ho gayi. Ticket ID: $id')));
   }
 
   @override
   Widget build(BuildContext context) {
     final apps = VerificationDemoStore.instance.applications;
     return Scaffold(
-      appBar: AppBar(title: const Text('Scholar Verification')),
+      appBar: AppBar(title: LocalizedText('Scholar Verification')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         Container(
           padding: const EdgeInsets.all(15),
           decoration: BoxDecoration(gradient: const LinearGradient(colors: [navy, blue]), borderRadius: BorderRadius.circular(15)),
-          child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Verified Scholar & Teacher', style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.bold)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            LocalizedText('Verified Scholar & Teacher', style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.bold)),
             SizedBox(height: 6),
-            Text('अपनी academic identity verify कराने के लिए आवेदन करें। Badge केवल admin द्वारा documents review के बाद जारी होगा।', style: TextStyle(color: Colors.white70, height: 1.4)),
+            LocalizedText('अपनी academic identity verify कराने के लिए आवेदन करें। Badge केवल admin द्वारा documents review के बाद जारी होगा।', style: TextStyle(color: Colors.white70, height: 1.4)),
           ]),
         ),
-        const SizedBox(height: 14),
-        const Text('Verification Categories', style: TextStyle(color: navy, fontWeight: FontWeight.bold, fontSize: 16)),
-        const SizedBox(height: 8),
-        Wrap(spacing: 7, runSpacing: 7, children: const [
-          Chip(label: Text('Distinguished Authority')), Chip(label: Text('Verified Academic')),
-          Chip(label: Text('Verified PhD Scholar')), Chip(label: Text('Student Scholar')),
+        SizedBox(height: 14),
+        LocalizedText('Verification Categories', style: TextStyle(color: navy, fontWeight: FontWeight.bold, fontSize: 16)),
+        SizedBox(height: 8),
+        Wrap(spacing: 7, runSpacing: 7, children: [
+          Chip(label: LocalizedText('Distinguished Authority')), Chip(label: LocalizedText('Verified Academic')),
+          Chip(label: LocalizedText('Verified PhD Scholar')), Chip(label: LocalizedText('Student Scholar')),
         ]),
-        const SizedBox(height: 8),
-        const Text('Free application eligibility: Vice Chancellor, Pro Vice Chancellor, Director, Registrar और HOD. Professor/Teacher, PhD Scholar तथा Student Scholar के लिए subscription eligibility आवश्यक होगी. Subscription से badge automatic नहीं मिलेगा.', style: TextStyle(fontSize: 12, color: Colors.black87, height: 1.4)),
-        const Divider(height: 28),
-        const Text('Apply for Verification', style: TextStyle(color: navy, fontWeight: FontWeight.bold, fontSize: 17)),
-        const SizedBox(height: 10),
+        SizedBox(height: 8),
+        LocalizedText('Free application eligibility: Vice Chancellor, Pro Vice Chancellor, Director, Registrar और HOD. Professor/Teacher, PhD Scholar तथा Student Scholar के लिए subscription eligibility आवश्यक होगी. Subscription से badge automatic नहीं मिलेगा.', style: TextStyle(fontSize: 12, color: Colors.black87, height: 1.4)),
+        Divider(height: 28),
+        LocalizedText('Apply for Verification', style: TextStyle(color: navy, fontWeight: FontWeight.bold, fontSize: 17)),
+        SizedBox(height: 10),
         DropdownButtonFormField<String>(
-          value: role, isExpanded: true, decoration: const InputDecoration(labelText: 'Current Designation / Category'),
+          value: role, isExpanded: true, decoration: InputDecoration(labelText: tr('Current Designation / Category')),
           items: roles.map((r) => DropdownMenuItem(value: r, child: Text(r))).toList(),
           onChanged: (v) => setState(() => role = v ?? roles.first),
         ),
-        const SizedBox(height: 10),
+        SizedBox(height: 10),
         _field(name, 'Full Name'), _field(institution, 'University / College / Institution'),
         _field(department, 'Department'), _field(qualification, 'Highest Qualification'),
         _field(experience, 'Teaching / Research Experience'),
@@ -3001,39 +3424,39 @@ class _ScholarVerificationScreenState extends State<ScholarVerificationScreen> {
           SwitchListTile(
             contentPadding: EdgeInsets.zero, value: subscriptionEligible,
             onChanged: (v) => setState(() => subscriptionEligible = v),
-            title: const Text('I have an active eligible subscription (Demo)'),
-            subtitle: const Text('यह केवल demo eligibility switch है; कोई payment नहीं लिया जा रहा।'),
+            title: LocalizedText('I have an active eligible subscription (Demo)'),
+            subtitle: LocalizedText('यह केवल demo eligibility switch है; कोई payment नहीं लिया जा रहा।'),
           ),
         OutlinedButton.icon(
           onPressed: () async {
             final c = TextEditingController(text: documentName);
             final v = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
-              title: const Text('Document Details'),
-              content: TextField(controller: c, decoration: const InputDecoration(labelText: 'Document filename / type', hintText: 'ID Card / Appointment Letter / Certificate')),
-              actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('Save'))],
+              title: LocalizedText('Document Details'),
+              content: TextField(controller: c, decoration: InputDecoration(labelText: tr('Document filename / type'), hintText: tr('ID Card / Appointment Letter / Certificate'))),
+              actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: LocalizedText('Cancel')), FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: LocalizedText('Save'))],
             ));
             if (v != null && v.isNotEmpty) setState(() => documentName = v);
           },
           icon: const Icon(Icons.attach_file), label: Text(documentName.isEmpty ? 'Add ID Card / Appointment Letter / Certificate' : documentName),
         ),
-        const SizedBox(height: 12),
+        SizedBox(height: 12),
         SizedBox(width: double.infinity, child: FilledButton.icon(
           style: FilledButton.styleFrom(backgroundColor: navy),
           onPressed: submit, icon: const Icon(Icons.verified_user_outlined),
-          label: const Text('Submit Verification Application'),
+          label: LocalizedText('Submit Verification Application'),
         )),
-        const SizedBox(height: 22),
-        const Text('My Applications', style: TextStyle(color: navy, fontSize: 16, fontWeight: FontWeight.bold)),
-        if (apps.isEmpty) const Padding(padding: EdgeInsets.only(top: 8), child: Text('अभी कोई आवेदन नहीं है।')),
+        SizedBox(height: 22),
+        LocalizedText('My Applications', style: TextStyle(color: navy, fontSize: 16, fontWeight: FontWeight.bold)),
+        if (apps.isEmpty) Padding(padding: EdgeInsets.only(top: 8), child: LocalizedText('अभी कोई आवेदन नहीं है।')),
         ...apps.map((a) => Card(child: ListTile(
           leading: Icon(Icons.verified_user, color: VerifiedBadgeStyle.color(a.badgeType)),
-          title: Text('${a.designation} • ${a.name}'),
-          subtitle: Text('${a.id}\n${a.status}${a.adminNote.isEmpty ? '' : '\n${a.adminNote}'}'),
+          title: LocalizedText('${a.designation} • ${a.name}'),
+          subtitle: LocalizedText('${a.id}\n${a.status}${a.adminNote.isEmpty ? '' : '\n${a.adminNote}'}'),
           isThreeLine: true,
         ))),
-        const SizedBox(height: 10),
-        const Text('Status flow: Not Applied → Application Submitted → Under Review → More Information Required → Approved / Rejected.', style: TextStyle(fontSize: 11, color: Colors.black54)),
-        const Text('Document selection, subscription eligibility and application records are demo-only. Secure uploads, official verification and persistent records require backend integration.', style: TextStyle(fontSize: 11, color: Colors.black54)),
+        SizedBox(height: 10),
+        LocalizedText('Status flow: Not Applied → Application Submitted → Under Review → More Information Required → Approved / Rejected.', style: TextStyle(fontSize: 11, color: Colors.black54)),
+        LocalizedText('Document selection, subscription eligibility and application records are demo-only. Secure uploads, official verification and persistent records require backend integration.', style: TextStyle(fontSize: 11, color: Colors.black54)),
       ]),
     );
   }
@@ -3053,16 +3476,16 @@ class VerificationAdminScreen extends StatefulWidget {
 class _VerificationAdminScreenState extends State<VerificationAdminScreen> {
   void update(VerificationApplication a, String status) {
     setState(() => a.status = status);
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${a.id}: $status (Demo)')));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: LocalizedText('${a.id}: $status (Demo)')));
   }
 
   @override
   Widget build(BuildContext context) {
     final apps = VerificationDemoStore.instance.applications;
     return Scaffold(
-      appBar: AppBar(title: const Text('Verification Admin Dashboard')),
+      appBar: AppBar(title: LocalizedText('Verification Admin Dashboard')),
       body: apps.isEmpty
-          ? const Center(child: Text('अभी कोई verification application नहीं है।'))
+          ? Center(child: LocalizedText('अभी कोई verification application नहीं है।'))
           : ListView.builder(
               padding: const EdgeInsets.all(12), itemCount: apps.length,
               itemBuilder: (context, index) {
@@ -3072,20 +3495,20 @@ class _VerificationAdminScreenState extends State<VerificationAdminScreen> {
                     padding: const EdgeInsets.all(13),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Row(children: [Expanded(child: Text(a.name, style: const TextStyle(fontWeight: FontWeight.bold, color: navy, fontSize: 16))), Chip(label: Text(a.status))]),
-                      Text('${a.designation} • ${a.institution}'),
-                      Text('Department: ${a.department}'),
-                      Text('Qualification: ${a.qualification} • Experience: ${a.experience}'),
-                      Text('Official Email: ${a.email}'),
-                      Text('Document: ${a.documentName}'),
-                      Text('Application ID: ${a.id}', style: const TextStyle(fontSize: 11, color: Colors.black54)),
-                      const SizedBox(height: 8),
+                      LocalizedText('${a.designation} • ${a.institution}'),
+                      LocalizedText('Department: ${a.department}'),
+                      LocalizedText('Qualification: ${a.qualification} • Experience: ${a.experience}'),
+                      LocalizedText('Official Email: ${a.email}'),
+                      LocalizedText('Document: ${a.documentName}'),
+                      LocalizedText('Application ID: ${a.id}', style: const TextStyle(fontSize: 11, color: Colors.black54)),
+                      SizedBox(height: 8),
                       Wrap(spacing: 7, runSpacing: 6, children: [
-                        OutlinedButton(onPressed: () => update(a, 'Under Review'), child: const Text('Under Review')),
-                        OutlinedButton(onPressed: () => update(a, 'More Information Required'), child: const Text('Request Info')),
-                        FilledButton(onPressed: () => update(a, 'Approved'), child: const Text('Approve & Issue Badge')),
-                        TextButton(onPressed: () => update(a, 'Rejected'), child: const Text('Reject')),
+                        OutlinedButton(onPressed: () => update(a, 'Under Review'), child: LocalizedText('Under Review')),
+                        OutlinedButton(onPressed: () => update(a, 'More Information Required'), child: LocalizedText('Request Info')),
+                        FilledButton(onPressed: () => update(a, 'Approved'), child: LocalizedText('Approve & Issue Badge')),
+                        TextButton(onPressed: () => update(a, 'Rejected'), child: LocalizedText('Reject')),
                       ]),
-                      const Text('Approval is a demo state only. Real identity/document verification is not performed.', style: TextStyle(fontSize: 10, color: Colors.black54)),
+                      LocalizedText('Approval is a demo state only. Real identity/document verification is not performed.', style: TextStyle(fontSize: 10, color: Colors.black54)),
                     ]),
                   ),
                 );
@@ -3107,7 +3530,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool showActivity = true;
   String get language => appLanguage.value;
 
-  void _message(String text) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$text (Demo)')));
+  void _message(String text) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: LocalizedText('$text (Demo)')));
 
   Future<void> _logout() async {
     if (SupabaseConfig.isConfigured) {
@@ -3121,166 +3544,40 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   @override Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Settings | सेटिंग्स', style: TextStyle(fontWeight: FontWeight.bold))),
+    appBar: AppBar(title: LocalizedText('Settings | सेटिंग्स', style: TextStyle(fontWeight: FontWeight.bold))),
     body: ListView(padding: const EdgeInsets.all(15), children: [
-      Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(gradient: const LinearGradient(colors: [navy, blue]), borderRadius: BorderRadius.circular(16)), child: const Row(children: [
-        CircleAvatar(backgroundColor: gold, child: Icon(Icons.settings, color: navy, size: 28)), SizedBox(width: 12), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('App Preferences', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold)), Text('अपने account और app अनुभव को नियंत्रित करें।', style: TextStyle(color: Colors.white70, fontSize: 12))])),
+      Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(gradient: const LinearGradient(colors: [navy, blue]), borderRadius: BorderRadius.circular(16)), child: Row(children: [
+        CircleAvatar(backgroundColor: gold, child: Icon(Icons.settings, color: navy, size: 28)), SizedBox(width: 12), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [LocalizedText('App Preferences', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold)), LocalizedText('अपने account और app अनुभव को नियंत्रित करें।', style: TextStyle(color: Colors.white70, fontSize: 12))])),
       ])),
-      const SizedBox(height: 16),
+      SizedBox(height: 16),
       _heading(tr('Notifications')),
-      SwitchListTile(contentPadding: EdgeInsets.zero, value: pushNotifications, activeColor: blue, title: const Text('Push Notifications'), subtitle: const Text('App में नई गतिविधियों की सूचना'), onChanged: (v) => setState(() => pushNotifications = v)),
-      SwitchListTile(contentPadding: EdgeInsets.zero, value: emailNotifications, activeColor: blue, title: const Text('Email Notifications'), subtitle: const Text('ईमेल द्वारा अपडेट प्राप्त करें'), onChanged: (v) => setState(() => emailNotifications = v)),
-      const Divider(height: 24),
+      SwitchListTile(contentPadding: EdgeInsets.zero, value: pushNotifications, activeColor: blue, title: LocalizedText('Push Notifications'), subtitle: LocalizedText('App में नई गतिविधियों की सूचना'), onChanged: (v) => setState(() => pushNotifications = v)),
+      SwitchListTile(contentPadding: EdgeInsets.zero, value: emailNotifications, activeColor: blue, title: LocalizedText('Email Notifications'), subtitle: LocalizedText('ईमेल द्वारा अपडेट प्राप्त करें'), onChanged: (v) => setState(() => emailNotifications = v)),
+      Divider(height: 24),
       _heading(tr('Privacy')),
-      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.privacy_tip_outlined, color: navy), title: const Text('Privacy Controls'), subtitle: const Text('Profile, posts, online status aur messages manage karein'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PrivacySecurityScreen()))),
-      const Divider(height: 24),
+      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.privacy_tip_outlined, color: navy), title: LocalizedText('Privacy Controls'), subtitle: LocalizedText('Profile, posts, online status aur messages manage karein'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PrivacySecurityScreen()))),
+      Divider(height: 24),
       _heading(tr('Preferences')),
-      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.storage_outlined, color: navy), title: const Text('Data Source'), subtitle: Text('Active: ${AppData.source.modeName} • Local in-memory data'), trailing: const Chip(label: Text('Demo')), onTap: () => _message('Backend Mode अभी उपलब्ध नहीं है; पहले वास्तविक backend repositories connect करनी होंगी।')),
-      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.language, color: navy), title: Text(tr('App Language')), subtitle: Text(language), trailing: const Icon(Icons.chevron_right), onTap: () async {
-        final choice = await showDialog<String>(context: context, builder: (ctx) => SimpleDialog(title: Text(tr('Choose Language')), children: ['हिन्दी', 'English', 'संस्कृतम्'].map((v) => SimpleDialogOption(onPressed: () => Navigator.pop(ctx, v), child: Text(v))).toList()));
-        if (choice != null) { appLanguage.value = choice; setState(() {}); _message('Language updated for this session'); }
+      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.storage_outlined, color: navy), title: LocalizedText('Data Source'), subtitle: LocalizedText('Active: ${AppData.source.modeName} • Local in-memory data'), trailing: Chip(label: LocalizedText('Demo')), onTap: () => _message('Backend Mode अभी उपलब्ध नहीं है; पहले वास्तविक backend repositories connect करनी होंगी।')),
+      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.language, color: navy), title: LocalizedText('App Language'), subtitle: Text(language), trailing: const Icon(Icons.chevron_right), onTap: () async {
+        final choice = await showDialog<String>(context: context, builder: (ctx) => SimpleDialog(title: LocalizedText('Choose Language'), children: ['हिन्दी', 'English', 'संस्कृतम्'].map((v) => SimpleDialogOption(onPressed: () => Navigator.pop(ctx, v), child: Text(v))).toList()));
+        if (choice != null) { appLanguage.value = choice; setState(() {}); _message(tr('Language updated for this session')); }
       }),
-      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.privacy_tip_outlined, color: navy), title: const Text('Privacy & Security'), subtitle: const Text('Profile, posts, online status aur messaging controls'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PrivacySecurityScreen()))),
-      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.lock_outline, color: navy), title: const Text('Password & Security'), subtitle: const Text('Password reset aur account options'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PasswordSecurityScreen()))),
-      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.help_outline, color: navy), title: const Text('Help Center & Chat with Admin'), subtitle: const Text('Direct support chat, tickets aur FAQs'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpCenterScreen()))),
-      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.admin_panel_settings_outlined, color: navy), title: const Text('Admin Support Dashboard (Demo)'), subtitle: const Text('Demo admin replies aur ticket status manage karein'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminSupportDashboardScreen()))),
-      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.verified_user_outlined, color: navy), title: const Text('Scholar & Teacher Verification'), subtitle: const Text('Verification application, eligibility aur badge status'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ScholarVerificationScreen()))),
-      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.admin_panel_settings_outlined, color: navy), title: const Text('Verification Admin Dashboard (Demo)'), subtitle: const Text('Applications review, approve ya reject karein'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const VerificationAdminScreen()))),
-      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.info_outline, color: navy), title: const Text('About'), subtitle: const Text('Sanskrit Professional Network • V29 Networking & Community Discovery'), trailing: const Icon(Icons.chevron_right), onTap: () => showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V29 Advanced Networking & Community Discovery')),
-      const SizedBox(height: 14),
-      SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: _logout, icon: const Icon(Icons.logout), label: const Text('Logout (Demo)'))),
-      const SizedBox(height: 20),
-      const Center(child: Text('Settings अभी demo session में लागू हैं; स्थायी save के लिए backend आवश्यक होगा।', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: Colors.black45))),
+      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.privacy_tip_outlined, color: navy), title: LocalizedText('Privacy & Security'), subtitle: LocalizedText('Profile, posts, online status aur messaging controls'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PrivacySecurityScreen()))),
+      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.lock_outline, color: navy), title: LocalizedText('Password & Security'), subtitle: LocalizedText('Password reset aur account options'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PasswordSecurityScreen()))),
+      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.help_outline, color: navy), title: LocalizedText('Help Center & Chat with Admin'), subtitle: LocalizedText('Direct support chat, tickets aur FAQs'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpCenterScreen()))),
+      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.admin_panel_settings_outlined, color: navy), title: LocalizedText('Admin Support Dashboard (Demo)'), subtitle: LocalizedText('Demo admin replies aur ticket status manage karein'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminSupportDashboardScreen()))),
+      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.verified_user_outlined, color: navy), title: LocalizedText('Scholar & Teacher Verification'), subtitle: LocalizedText('Verification application, eligibility aur badge status'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ScholarVerificationScreen()))),
+      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.admin_panel_settings_outlined, color: navy), title: LocalizedText('Verification Admin Dashboard (Demo)'), subtitle: LocalizedText('Applications review, approve ya reject karein'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const VerificationAdminScreen()))),
+      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.info_outline, color: navy), title: LocalizedText('About'), subtitle: LocalizedText('Sanskrit Professional Network • V27 Scholar Verification'), trailing: const Icon(Icons.chevron_right), onTap: () => showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V28 Sanskrit Community Network')),
+      SizedBox(height: 14),
+      SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: _logout, icon: const Icon(Icons.logout), label: LocalizedText('Logout (Demo)'))),
+      SizedBox(height: 20),
+      Center(child: LocalizedText('Settings अभी demo session में लागू हैं; स्थायी save के लिए backend आवश्यक होगा।', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: Colors.black45))),
     ]),
   );
 
   Widget _heading(String title) => Padding(padding: const EdgeInsets.only(top: 7, bottom: 4), child: Text(title, style: const TextStyle(color: navy, fontSize: 15, fontWeight: FontWeight.bold)));
-}
-
-// V29 demo-only connection request store. Replace with Supabase tables at backend integration.
-class DemoConnectionRequest {
-  final String name, role, institution, location, expertise;
-  bool accepted;
-  bool dismissed;
-  DemoConnectionRequest(this.name, this.role, this.institution, this.location, this.expertise,
-      {this.accepted = false, this.dismissed = false});
-}
-
-class ConnectionRequestsScreen extends StatefulWidget {
-  const ConnectionRequestsScreen({super.key});
-  @override State<ConnectionRequestsScreen> createState() => _ConnectionRequestsScreenState();
-}
-class _ConnectionRequestsScreenState extends State<ConnectionRequestsScreen> {
-  int tab = 0;
-  final received = <DemoConnectionRequest>[
-    DemoConnectionRequest('डॉ. कविता त्रिपाठी', 'विभागाध्यक्ष', 'मध्यभारत संस्कृत विश्वविद्यालय', 'जयपुर', 'वेद • मीमांसा'),
-    DemoConnectionRequest('माधव शुक्ल', 'कवि एवं लेखक', 'स्वतंत्र लेखक', 'लखनऊ', 'संस्कृत काव्य • रचनात्मक लेखन'),
-    DemoConnectionRequest('सिया शर्मा', 'MA संस्कृत विद्यार्थी', 'केन्द्रीय संस्कृत विश्वविद्यालय', 'नई दिल्ली', 'संस्कृत साहित्य'),
-  ];
-  final sent = <DemoConnectionRequest>[
-    DemoConnectionRequest('प्रो. शालिनी वर्मा', 'विभागाध्यक्ष', 'राजस्थान संस्कृत विश्वविद्यालय', 'जयपुर', 'मीमांसा • वेद अध्ययन'),
-    DemoConnectionRequest('डॉ. नीलम जोशी', 'शोधार्थी (PhD)', 'दिल्ली विश्वविद्यालय', 'दिल्ली', 'संस्कृत नाट्यशास्त्र'),
-  ];
-  @override Widget build(BuildContext context) {
-    final list = tab == 0 ? received.where((r) => !r.dismissed && !r.accepted).toList() : sent;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Connection Requests')),
-      body: Column(children: [
-        Padding(padding: const EdgeInsets.all(14), child: Row(children: [
-          Expanded(child: _tabButton('Received (${received.where((r) => !r.dismissed && !r.accepted).length})', 0)),
-          const SizedBox(width: 9), Expanded(child: _tabButton('Sent (${sent.length})', 1)),
-        ])),
-        Expanded(child: list.isEmpty ? const Center(child: Text('अभी कोई pending request नहीं है।')) : ListView.builder(
-          padding: const EdgeInsets.fromLTRB(14, 0, 14, 18), itemCount: list.length,
-          itemBuilder: (context, i) {
-            final r = list[i];
-            return Card(color: Colors.white, margin: const EdgeInsets.only(bottom: 11), child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [CircleAvatar(backgroundColor: navy, child: Text(r.name.characters.first, style: const TextStyle(color: gold, fontWeight: FontWeight.bold))), const SizedBox(width: 10), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(r.name, style: const TextStyle(fontWeight: FontWeight.bold, color: navy)), Text(r.role, style: const TextStyle(fontSize: 12)), Text('${r.institution} • ${r.location}', style: const TextStyle(fontSize: 11, color: Colors.black54))]))]),
-              const SizedBox(height: 8), Text(r.expertise, style: const TextStyle(color: blue, fontSize: 12)),
-              if (tab == 0) ...[const Divider(height: 20), Row(children: [Expanded(child: OutlinedButton(onPressed: () => setState(() => r.dismissed = true), child: const Text('Ignore'))), const SizedBox(width: 9), Expanded(child: FilledButton(onPressed: () { setState(() => r.accepted = true); _recordDemoNotification('Connection accepted', 'आपने ${r.name} की connection request स्वीकार की।', 'connection'); ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${r.name} अब आपके connections में हैं।'))); }, style: FilledButton.styleFrom(backgroundColor: navy), child: const Text('Accept')))])]
-              else const Padding(padding: EdgeInsets.only(top: 10), child: Chip(label: Text('Request sent • Demo'))),
-            ])));
-          },
-        )),
-      ]),
-    );
-  }
-  Widget _tabButton(String label, int value) => FilledButton.tonal(onPressed: () => setState(() => tab = value), style: FilledButton.styleFrom(backgroundColor: tab == value ? gold.withOpacity(.35) : Colors.white, foregroundColor: navy), child: Text(label));
-}
-
-class SanskritInstitution {
-  final String name, type, city, focus, description;
-  const SanskritInstitution(this.name, this.type, this.city, this.focus, this.description);
-}
-
-class SanskritInstitutionDirectoryScreen extends StatefulWidget {
-  const SanskritInstitutionDirectoryScreen({super.key});
-  @override State<SanskritInstitutionDirectoryScreen> createState() => _SanskritInstitutionDirectoryScreenState();
-}
-class _SanskritInstitutionDirectoryScreenState extends State<SanskritInstitutionDirectoryScreen> {
-  final controller = TextEditingController();
-  String type = 'सभी';
-  final institutions = const <SanskritInstitution>[
-    SanskritInstitution('केन्द्रीय संस्कृत विश्वविद्यालय', 'विश्वविद्यालय', 'नई दिल्ली', 'शास्त्र • साहित्य • शिक्षा', 'संस्कृत अध्ययन, अध्यापन और शोध से जुड़ा केंद्रीय संस्थान।'),
-    SanskritInstitution('सम्पूर्णानन्द संस्कृत विश्वविद्यालय', 'विश्वविद्यालय', 'वाराणसी', 'वेद • व्याकरण • दर्शन', 'परंपरागत एवं आधुनिक संस्कृत अध्ययन का विश्वविद्यालय।'),
-    SanskritInstitution('राष्ट्रीय संस्कृत विश्वविद्यालय', 'विश्वविद्यालय', 'तिरुपति', 'संस्कृत • शास्त्र • शोध', 'संस्कृत और पारंपरिक शास्त्रों में उच्च शिक्षा।'),
-    SanskritInstitution('काशी हिन्दू विश्वविद्यालय — संस्कृत विद्या धर्म विज्ञान संकाय', 'विश्वविद्यालय विभाग', 'वाराणसी', 'संस्कृत साहित्य • धर्मशास्त्र', 'संस्कृत और संबंधित विषयों में शिक्षण एवं अनुसंधान।'),
-    SanskritInstitution('दिल्ली विश्वविद्यालय — संस्कृत विभाग', 'विश्वविद्यालय विभाग', 'दिल्ली', 'भाषा • साहित्य • शोध', 'संस्कृत भाषा और साहित्य का अकादमिक अध्ययन।'),
-    SanskritInstitution('उस्मानिया विश्वविद्यालय — संस्कृत विभाग', 'विश्वविद्यालय विभाग', 'हैदराबाद', 'संस्कृत साहित्य • नाटक', 'संस्कृत अध्ययन, अध्यापन और शोध गतिविधियाँ।'),
-    SanskritInstitution('राजस्थान संस्कृत विश्वविद्यालय', 'विश्वविद्यालय', 'जयपुर', 'वेद • मीमांसा • संस्कृत शिक्षा', 'संस्कृत और पारंपरिक ज्ञान-विषयों पर केंद्रित विश्वविद्यालय।'),
-    SanskritInstitution('गुरुकुल संस्कृत महाविद्यालय', 'महाविद्यालय', 'हरिद्वार', 'वेदाध्ययन • संस्कृत संभाषण', 'गुरुकुल परंपरा में संस्कृत एवं शास्त्रीय अध्ययन।'),
-  ];
-  List<SanskritInstitution> get filtered {
-    final q = controller.text.trim().toLowerCase();
-    return institutions.where((x) => (type == 'सभी' || x.type == type) && (q.isEmpty || '${x.name} ${x.type} ${x.city} ${x.focus}'.toLowerCase().contains(q))).toList();
-  }
-  @override void dispose() { controller.dispose(); super.dispose(); }
-  @override Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Sanskrit Community Directory')),
-    body: Column(children: [
-      Padding(padding: const EdgeInsets.all(14), child: TextField(controller: controller, onChanged: (_) => setState(() {}), decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'संस्था, शहर या विषय खोजें...'))),
-      SizedBox(height: 45, child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 10), children: ['सभी', 'विश्वविद्यालय', 'विश्वविद्यालय विभाग', 'महाविद्यालय'].map((v) => Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: ChoiceChip(label: Text(v), selected: type == v, onSelected: (_) => setState(() => type = v))).toList())),
-      Expanded(child: ListView.builder(padding: const EdgeInsets.all(13), itemCount: filtered.length, itemBuilder: (context, i) {
-        final x = filtered[i];
-        return Card(color: Colors.white, margin: const EdgeInsets.only(bottom: 10), child: ListTile(
-          leading: const CircleAvatar(backgroundColor: navy, child: Icon(Icons.account_balance, color: gold)),
-          title: Text(x.name, style: const TextStyle(fontWeight: FontWeight.bold, color: navy)),
-          subtitle: Padding(padding: const EdgeInsets.only(top: 5), child: Text('${x.type} • ${x.city}\n${x.focus}\n${x.description}', style: const TextStyle(height: 1.35))),
-          isThreeLine: true, trailing: const Icon(Icons.info_outline, color: blue),
-          onTap: () => showDialog(context: context, builder: (_) => AlertDialog(title: Text(x.name), content: Text('${x.type}\n${x.city}\n\n${x.description}\n\nविषय: ${x.focus}\n\nयह directory demo entries पर आधारित है; आधिकारिक संपर्क विवरण बाद में जोड़े जाएंगे.'), actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('बंद करें'))])),
-        ));
-      })),
-      const Padding(padding: EdgeInsets.all(10), child: Text('Directory में अभी sample entries हैं। संस्था की आधिकारिक जानकारी और संपर्क विवरण बाद में verify करके जोड़े जाएंगे।', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: Colors.black54))),
-    ]),
-  );
-}
-
-class NetworkingDashboardScreen extends StatelessWidget {
-  const NetworkingDashboardScreen({super.key});
-  @override Widget build(BuildContext context) {
-    final people = _repositoryList<NetworkPerson>(AppRepositories.instance.connections, [
-      NetworkPerson('डॉ. आर्या शर्मा', 'सहायक प्राध्यापक', 'काशी हिन्दू विश्वविद्यालय', 'संस्कृत साहित्य • काव्यशास्त्र', 'वाराणसी', badgeType: VerifiedBadgeStyle.academic, connected: true),
-      NetworkPerson('आदित्य मिश्रा', 'शोधार्थी', 'दिल्ली विश्वविद्यालय', 'पाणिनीय व्याकरण • भाषा-विज्ञान', 'दिल्ली', connected: true),
-      NetworkPerson('प्रो. मीरा नायर', 'प्राध्यापक', 'केन्द्रीय संस्कृत विश्वविद्यालय', 'वेद • दर्शन • अनुसन्धान', 'नई दिल्ली'),
-      NetworkPerson('आचार्य विवेक शास्त्री', 'आचार्य', 'गुरुकुल संस्कृत महाविद्यालय', 'वेदाध्ययन • संस्कृत संभाषण', 'हरिद्वार'),
-    ]);
-    final connected = people.where((p) => p.connected).length;
-    return Scaffold(appBar: AppBar(title: const Text('Networking Dashboard')), body: ListView(padding: const EdgeInsets.all(16), children: [
-      Container(padding: const EdgeInsets.all(18), decoration: BoxDecoration(gradient: const LinearGradient(colors: [navy, blue]), borderRadius: BorderRadius.circular(18)), child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('संस्कृत जगत से जुड़ें', style: TextStyle(color: gold, fontSize: 21, fontWeight: FontWeight.bold)), SizedBox(height: 6), Text('अपने विचार साझा करें, विद्वानों से परिचित हों और संस्कृत समुदाय को मजबूत बनाएं।', style: TextStyle(color: Colors.white, height: 1.4))])),
-      const SizedBox(height: 15), Row(children: [Expanded(child: _metric('Community profiles', '${people.length}', Icons.people_alt_outlined)), const SizedBox(width: 10), Expanded(child: _metric('Your connections', '$connected', Icons.hub_outlined))]),
-      const SizedBox(height: 18), const Text('Quick Actions', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: navy)),
-      const SizedBox(height: 8),
-      _action(context, Icons.search, 'Advanced People Search', 'नाम, विषय, संस्था और शहर से खोजें', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProfessionalSearchScreen()))),
-      _action(context, Icons.person_add_alt_1, 'Manage Connection Requests', 'Received और sent requests देखें', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ConnectionRequestsScreen()))),
-      _action(context, Icons.account_balance, 'Institution Directory', 'Sanskrit universities और institutions खोजें', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SanskritInstitutionDirectoryScreen()))),
-      _action(context, Icons.people_outline, 'Explore Connections', 'Sanskrit community के सदस्यों से परिचित हों', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ConnectionsScreen()))),
-      _action(context, Icons.notifications_none, 'Notifications', 'अपनी networking activity देखें', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen()))),
-      const SizedBox(height: 12), const Text('Profile tip: अपनी शिक्षा, विशेषज्ञता, संस्था, स्थान और रुचियाँ पूरी भरें ताकि दूसरे Sanskrit-premi आपको आसानी से खोज सकें।', style: TextStyle(color: Colors.black54, height: 1.4)),
-      const SizedBox(height: 12), const Text('V29 demo note: dashboard metrics, requests और directory entries sample/local data पर आधारित हैं। वास्तविक multi-user sync और notifications के लिए Supabase backend connection आवश्यक होगा।', style: TextStyle(fontSize: 11, color: Colors.black45)),
-    ]));
-  }
-  static Widget _metric(String title, String value, IconData icon) => Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: Colors.black12)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Icon(icon, color: blue), const SizedBox(height: 8), Text(value, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: navy)), Text(title, style: const TextStyle(fontSize: 11, color: Colors.black54))]));
-  static Widget _action(BuildContext context, IconData icon, String title, String subtitle, VoidCallback onTap) => Card(color: Colors.white, margin: const EdgeInsets.only(bottom: 8), child: ListTile(leading: CircleAvatar(backgroundColor: gold.withOpacity(.22), child: Icon(icon, color: navy)), title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600, color: navy)), subtitle: Text(subtitle, style: const TextStyle(fontSize: 12)), trailing: const Icon(Icons.chevron_right), onTap: onTap));
 }
 
 // Legacy V7 feed widget retained for compatibility.
@@ -3292,14 +3589,14 @@ class FeedPost extends StatefulWidget {
 class _FeedPostState extends State<FeedPost> {
   bool liked = false;
   @override Widget build(BuildContext context) => Card(color: Colors.white, margin: const EdgeInsets.only(bottom: 13), child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    Row(children: [const CircleAvatar(backgroundColor: navy, child: Icon(Icons.person, color: gold)), const SizedBox(width: 9), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(widget.name, style: const TextStyle(fontWeight: FontWeight.bold, color: navy)), Text(widget.role, style: const TextStyle(fontSize: 12, color: Colors.black54))])), const Icon(Icons.more_horiz)]),
-    const SizedBox(height: 13), Text(widget.text, style: const TextStyle(height: 1.4)), const SizedBox(height: 9),
+    Row(children: [CircleAvatar(backgroundColor: navy, child: Icon(Icons.person, color: gold)), SizedBox(width: 9), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(widget.name, style: const TextStyle(fontWeight: FontWeight.bold, color: navy)), Text(widget.role, style: const TextStyle(fontSize: 12, color: Colors.black54))])), const Icon(Icons.more_horiz)]),
+    SizedBox(height: 13), Text(widget.text, style: const TextStyle(height: 1.4)), SizedBox(height: 9),
     Text(widget.tags, style: const TextStyle(color: blue, fontWeight: FontWeight.w600)),
-    const Divider(height: 22),
+    Divider(height: 22),
     Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
       TextButton.icon(onPressed: () => setState(() => liked = !liked), icon: Icon(liked ? Icons.thumb_up : Icons.thumb_up_outlined, color: liked ? blue : Colors.black54), label: Text(liked ? 'Liked' : 'Like')),
-      TextButton.icon(onPressed: () {}, icon: const Icon(Icons.mode_comment_outlined), label: const Text('Comment')),
-      TextButton.icon(onPressed: () {}, icon: const Icon(Icons.share_outlined), label: const Text('Share')),
+      TextButton.icon(onPressed: () {}, icon: const Icon(Icons.mode_comment_outlined), label: LocalizedText('Comment')),
+      TextButton.icon(onPressed: () {}, icon: const Icon(Icons.share_outlined), label: LocalizedText('Share')),
     ]),
   ])));
 }
@@ -3314,5 +3611,5 @@ class SimpleScreen extends StatelessWidget {
   final String title, subtitle;
   final IconData icon;
   const SimpleScreen({super.key, required this.title, required this.subtitle, required this.icon});
-  @override Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: Text(title)), body: Center(child: Padding(padding: const EdgeInsets.all(28), child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 68, color: blue), const SizedBox(height: 15), Text(title, style: const TextStyle(fontSize: 23, fontWeight: FontWeight.bold, color: navy)), const SizedBox(height: 8), Text(subtitle, textAlign: TextAlign.center), const SizedBox(height: 15), const Chip(label: Text('शीघ्रमेव • Coming soon'))]))));
+  @override Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: Text(title)), body: Center(child: Padding(padding: const EdgeInsets.all(28), child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 68, color: blue), SizedBox(height: 15), Text(title, style: const TextStyle(fontSize: 23, fontWeight: FontWeight.bold, color: navy)), SizedBox(height: 8), Text(subtitle, textAlign: TextAlign.center), SizedBox(height: 15), Chip(label: LocalizedText('शीघ्रमेव • Coming soon'))]))));
 }
