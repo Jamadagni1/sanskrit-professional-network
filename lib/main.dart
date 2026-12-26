@@ -542,7 +542,7 @@ class _MainNavigationState extends State<MainNavigation> {
         ListTile(leading: const Icon(Icons.settings_outlined, color: navy), title: Text(tr('Settings'), style: TextStyle(color: navy, fontWeight: FontWeight.w600)), onTap: _openSettings),
         ListTile(leading: const Icon(Icons.info_outline, color: navy), title: Text(tr('About the Platform'), style: TextStyle(color: navy, fontWeight: FontWeight.w600)), onTap: () {
           Navigator.pop(context);
-          showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V26 Privacy & Help Center', children: const [Text('संस्कृत जगत के विद्यार्थियों, शिक्षकों, शोधकर्ताओं और संस्थानों को जोड़ने का एक मंच।')]);
+          showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V27 Scholar Verification', children: const [Text('संस्कृत जगत के विद्यार्थियों, शिक्षकों, शोधकर्ताओं और संस्थानों को जोड़ने का एक मंच।')]);
         }),
         const Spacer(),
         const Padding(padding: EdgeInsets.all(14), child: Text('Version 24 • App Language Foundation', style: TextStyle(color: Colors.black45, fontSize: 11))),
@@ -2756,6 +2756,227 @@ class _AdminSupportDashboardScreenState extends State<AdminSupportDashboardScree
 }
 
 
+
+
+// -----------------------------------------------------------------------------
+// V27: Scholar & Teacher Verification (local demo workflow; backend required).
+// -----------------------------------------------------------------------------
+class VerificationApplication {
+  VerificationApplication({
+    required this.id, required this.name, required this.designation,
+    required this.institution, required this.department,
+    required this.qualification, required this.experience,
+    required this.email, required this.documentName,
+    required this.badgeType, required this.status,
+  });
+  final String id, name, designation, institution, department;
+  final String qualification, experience, email, documentName, badgeType;
+  String status;
+  String adminNote;
+}
+
+class VerificationDemoStore {
+  VerificationDemoStore._();
+  static final instance = VerificationDemoStore._();
+  final List<VerificationApplication> applications = [];
+  int _counter = 1;
+  String nextId() => 'SPN-VFY-${DateTime.now().year}-${(_counter++).toString().padLeft(4, '0')}';
+}
+
+class ScholarVerificationScreen extends StatefulWidget {
+  const ScholarVerificationScreen({super.key});
+  @override State<ScholarVerificationScreen> createState() => _ScholarVerificationScreenState();
+}
+
+class _ScholarVerificationScreenState extends State<ScholarVerificationScreen> {
+  static const roles = [
+    'Vice Chancellor', 'Pro Vice Chancellor', 'Director', 'Registrar', 'HOD',
+    'Professor', 'Assistant Professor', 'Sanskrit Teacher', 'PhD Scholar', 'Student Scholar',
+  ];
+  final name = TextEditingController();
+  final institution = TextEditingController();
+  final department = TextEditingController();
+  final qualification = TextEditingController();
+  final experience = TextEditingController();
+  final email = TextEditingController();
+  String role = roles.first;
+  String documentName = '';
+  bool subscriptionEligible = false;
+  bool get authorityRole => roles.take(5).contains(role);
+  String get badgeType {
+    if (roles.take(5).contains(role)) return VerifiedBadgeStyle.authority;
+    if (roles.skip(5).take(3).contains(role)) return VerifiedBadgeStyle.academic;
+    if (role == 'PhD Scholar') return VerifiedBadgeStyle.phd;
+    return VerifiedBadgeStyle.student;
+  }
+
+  @override
+  void dispose() {
+    name.dispose(); institution.dispose(); department.dispose();
+    qualification.dispose(); experience.dispose(); email.dispose();
+    super.dispose();
+  }
+
+  void submit() {
+    if ([name, institution, department, qualification, experience, email]
+        .any((c) => c.text.trim().isEmpty) || documentName.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('कृपया सभी जानकारी भरें और document का नाम जोड़ें।')));
+      return;
+    }
+    if (!authorityRole && !subscriptionEligible) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('इस category में आवेदन करने के लिए subscription eligibility आवश्यक है।')));
+      return;
+    }
+    final id = VerificationDemoStore.instance.nextId();
+    VerificationDemoStore.instance.applications.add(VerificationApplication(
+      id: id, name: name.text.trim(), designation: role,
+      institution: institution.text.trim(), department: department.text.trim(),
+      qualification: qualification.text.trim(), experience: experience.text.trim(),
+      email: email.text.trim(), documentName: documentName,
+      badgeType: badgeType, status: 'Application Submitted',
+    ));
+    setState(() {});
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Application submit ho gayi. Ticket ID: $id')));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final apps = VerificationDemoStore.instance.applications;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Scholar Verification')),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        Container(
+          padding: const EdgeInsets.all(15),
+          decoration: BoxDecoration(gradient: const LinearGradient(colors: [navy, blue]), borderRadius: BorderRadius.circular(15)),
+          child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Verified Scholar & Teacher', style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.bold)),
+            SizedBox(height: 6),
+            Text('अपनी academic identity verify कराने के लिए आवेदन करें। Badge केवल admin द्वारा documents review के बाद जारी होगा।', style: TextStyle(color: Colors.white70, height: 1.4)),
+          ]),
+        ),
+        const SizedBox(height: 14),
+        const Text('Verification Categories', style: TextStyle(color: navy, fontWeight: FontWeight.bold, fontSize: 16)),
+        const SizedBox(height: 8),
+        Wrap(spacing: 7, runSpacing: 7, children: const [
+          Chip(label: Text('Distinguished Authority')), Chip(label: Text('Verified Academic')),
+          Chip(label: Text('Verified PhD Scholar')), Chip(label: Text('Student Scholar')),
+        ]),
+        const SizedBox(height: 8),
+        const Text('Free application eligibility: Vice Chancellor, Pro Vice Chancellor, Director, Registrar और HOD. Professor/Teacher, PhD Scholar तथा Student Scholar के लिए subscription eligibility आवश्यक होगी. Subscription से badge automatic नहीं मिलेगा.', style: TextStyle(fontSize: 12, color: Colors.black87, height: 1.4)),
+        const Divider(height: 28),
+        const Text('Apply for Verification', style: TextStyle(color: navy, fontWeight: FontWeight.bold, fontSize: 17)),
+        const SizedBox(height: 10),
+        DropdownButtonFormField<String>(
+          value: role, isExpanded: true, decoration: const InputDecoration(labelText: 'Current Designation / Category'),
+          items: roles.map((r) => DropdownMenuItem(value: r, child: Text(r))).toList(),
+          onChanged: (v) => setState(() => role = v ?? roles.first),
+        ),
+        const SizedBox(height: 10),
+        _field(name, 'Full Name'), _field(institution, 'University / College / Institution'),
+        _field(department, 'Department'), _field(qualification, 'Highest Qualification'),
+        _field(experience, 'Teaching / Research Experience'),
+        _field(email, 'Official Email', keyboard: TextInputType.emailAddress),
+        if (!authorityRole)
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero, value: subscriptionEligible,
+            onChanged: (v) => setState(() => subscriptionEligible = v),
+            title: const Text('I have an active eligible subscription (Demo)'),
+            subtitle: const Text('यह केवल demo eligibility switch है; कोई payment नहीं लिया जा रहा।'),
+          ),
+        OutlinedButton.icon(
+          onPressed: () async {
+            final c = TextEditingController(text: documentName);
+            final v = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
+              title: const Text('Document Details'),
+              content: TextField(controller: c, decoration: const InputDecoration(labelText: 'Document filename / type', hintText: 'ID Card / Appointment Letter / Certificate')),
+              actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('Save'))],
+            ));
+            if (v != null && v.isNotEmpty) setState(() => documentName = v);
+          },
+          icon: const Icon(Icons.attach_file), label: Text(documentName.isEmpty ? 'Add ID Card / Appointment Letter / Certificate' : documentName),
+        ),
+        const SizedBox(height: 12),
+        SizedBox(width: double.infinity, child: FilledButton.icon(
+          style: FilledButton.styleFrom(backgroundColor: navy),
+          onPressed: submit, icon: const Icon(Icons.verified_user_outlined),
+          label: const Text('Submit Verification Application'),
+        )),
+        const SizedBox(height: 22),
+        const Text('My Applications', style: TextStyle(color: navy, fontSize: 16, fontWeight: FontWeight.bold)),
+        if (apps.isEmpty) const Padding(padding: EdgeInsets.only(top: 8), child: Text('अभी कोई आवेदन नहीं है।')),
+        ...apps.map((a) => Card(child: ListTile(
+          leading: Icon(Icons.verified_user, color: VerifiedBadgeStyle.color(a.badgeType)),
+          title: Text('${a.designation} • ${a.name}'),
+          subtitle: Text('${a.id}\n${a.status}${a.adminNote.isEmpty ? '' : '\n${a.adminNote}'}'),
+          isThreeLine: true,
+        ))),
+        const SizedBox(height: 10),
+        const Text('Status flow: Not Applied → Application Submitted → Under Review → More Information Required → Approved / Rejected.', style: TextStyle(fontSize: 11, color: Colors.black54)),
+        const Text('Document selection, subscription eligibility and application records are demo-only. Secure uploads, official verification and persistent records require backend integration.', style: TextStyle(fontSize: 11, color: Colors.black54)),
+      ]),
+    );
+  }
+
+  Widget _field(TextEditingController c, String label, {TextInputType keyboard = TextInputType.text}) =>
+      Padding(padding: const EdgeInsets.only(bottom: 10), child: TextField(
+        controller: c, keyboardType: keyboard,
+        decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
+      ));
+}
+
+class VerificationAdminScreen extends StatefulWidget {
+  const VerificationAdminScreen({super.key});
+  @override State<VerificationAdminScreen> createState() => _VerificationAdminScreenState();
+}
+
+class _VerificationAdminScreenState extends State<VerificationAdminScreen> {
+  void update(VerificationApplication a, String status) {
+    setState(() => a.status = status);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${a.id}: $status (Demo)')));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final apps = VerificationDemoStore.instance.applications;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Verification Admin Dashboard')),
+      body: apps.isEmpty
+          ? const Center(child: Text('अभी कोई verification application नहीं है।'))
+          : ListView.builder(
+              padding: const EdgeInsets.all(12), itemCount: apps.length,
+              itemBuilder: (context, index) {
+                final a = apps[index];
+                return Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(13),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Row(children: [Expanded(child: Text(a.name, style: const TextStyle(fontWeight: FontWeight.bold, color: navy, fontSize: 16))), Chip(label: Text(a.status))]),
+                      Text('${a.designation} • ${a.institution}'),
+                      Text('Department: ${a.department}'),
+                      Text('Qualification: ${a.qualification} • Experience: ${a.experience}'),
+                      Text('Official Email: ${a.email}'),
+                      Text('Document: ${a.documentName}'),
+                      Text('Application ID: ${a.id}', style: const TextStyle(fontSize: 11, color: Colors.black54)),
+                      const SizedBox(height: 8),
+                      Wrap(spacing: 7, runSpacing: 6, children: [
+                        OutlinedButton(onPressed: () => update(a, 'Under Review'), child: const Text('Under Review')),
+                        OutlinedButton(onPressed: () => update(a, 'More Information Required'), child: const Text('Request Info')),
+                        FilledButton(onPressed: () => update(a, 'Approved'), child: const Text('Approve & Issue Badge')),
+                        TextButton(onPressed: () => update(a, 'Rejected'), child: const Text('Reject')),
+                      ]),
+                      const Text('Approval is a demo state only. Real identity/document verification is not performed.', style: TextStyle(fontSize: 10, color: Colors.black54)),
+                    ]),
+                  ),
+                );
+              },
+            ),
+    );
+  }
+}
+
+
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
   @override State<SettingsScreen> createState() => _SettingsScreenState();
@@ -2804,7 +3025,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.lock_outline, color: navy), title: const Text('Password & Security'), subtitle: const Text('Password reset aur account options'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PasswordSecurityScreen()))),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.help_outline, color: navy), title: const Text('Help Center & Chat with Admin'), subtitle: const Text('Direct support chat, tickets aur FAQs'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpCenterScreen()))),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.admin_panel_settings_outlined, color: navy), title: const Text('Admin Support Dashboard (Demo)'), subtitle: const Text('Demo admin replies aur ticket status manage karein'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminSupportDashboardScreen()))),
-      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.info_outline, color: navy), title: const Text('About'), subtitle: const Text('Sanskrit Professional Network • V26 Privacy & Help Center'), trailing: const Icon(Icons.chevron_right), onTap: () => showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V26 Privacy & Help Center')),
+      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.verified_user_outlined, color: navy), title: const Text('Scholar & Teacher Verification'), subtitle: const Text('Verification application, eligibility aur badge status'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ScholarVerificationScreen()))),
+      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.admin_panel_settings_outlined, color: navy), title: const Text('Verification Admin Dashboard (Demo)'), subtitle: const Text('Applications review, approve ya reject karein'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const VerificationAdminScreen()))),
+      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.info_outline, color: navy), title: const Text('About'), subtitle: const Text('Sanskrit Professional Network • V27 Scholar Verification'), trailing: const Icon(Icons.chevron_right), onTap: () => showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V27 Scholar Verification')),
       const SizedBox(height: 14),
       SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: _logout, icon: const Icon(Icons.logout), label: const Text('Logout (Demo)'))),
       const SizedBox(height: 20),
