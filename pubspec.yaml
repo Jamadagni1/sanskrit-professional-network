@@ -1,5 +1,5 @@
 name: sanskrit_professional_network
-description: A professional networking platform for the global Sanskrit community.
+description: A Sanskrit-first professional networking platform.
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -17,3 +17,5 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/sanskrit_network_logo.png
