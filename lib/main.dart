@@ -322,8 +322,21 @@ class _DemoChatScreenState extends State<DemoChatScreen> {
             minLines: 1, maxLines: 4,
             textInputAction: TextInputAction.send,
             onSubmitted: (_) => sendMessage(),
-            decoration: InputDecoration(hintText: 'सन्देश लिखें...', contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12), suffixIcon: IconButton(icon: const Icon(Icons.emoji_emotions_outlined), onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Emoji विकल्प जल्द आएगा।')))),
-          )),
+            decoration: InputDecoration(
+  hintText: 'सन्देश लिखें...',
+  contentPadding: const EdgeInsets.symmetric(
+    horizontal: 15,
+    vertical: 12,
+  ),
+  suffixIcon: IconButton(
+    icon: const Icon(Icons.emoji_emotions_outlined),
+    onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Emoji विकल्प जल्द आएगा।'),
+      ),
+    ),
+  ),
+),
           const SizedBox(width: 7),
           CircleAvatar(radius: 23, backgroundColor: navy, child: IconButton(onPressed: sendMessage, icon: const Icon(Icons.send_rounded, color: gold, size: 20))),
         ]),
