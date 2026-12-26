@@ -2,7 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-// V22: V21 retained + demo online indicators and message sent/delivered/read ticks.
+// V23: V22 retained + demo message edit/delete/reply and emoji picker.
 // Launcher icon source: assets/sanskrit_network_logo.png (configured in pubspec.yaml).
 // Supabase credentials are intentionally blank. Demo data remains active until the final connection step.
 // Demo is active. Feature repositories are separated from UI for future migration. Existing sample interactions remain local/in-memory and reset
@@ -523,10 +523,10 @@ class _MainNavigationState extends State<MainNavigation> {
         ListTile(leading: const Icon(Icons.settings_outlined, color: navy), title: const Text('Settings', style: TextStyle(color: navy, fontWeight: FontWeight.w600)), onTap: _openSettings),
         ListTile(leading: const Icon(Icons.info_outline, color: navy), title: const Text('About the Platform', style: TextStyle(color: navy, fontWeight: FontWeight.w600)), onTap: () {
           Navigator.pop(context);
-          showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V20 Verified Badge Demo', children: const [Text('संस्कृत जगत के विद्यार्थियों, शिक्षकों, शोधकर्ताओं और संस्थानों को जोड़ने का एक मंच।')]);
+          showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V23 Chat Actions & Emoji Demo', children: const [Text('संस्कृत जगत के विद्यार्थियों, शिक्षकों, शोधकर्ताओं और संस्थानों को जोड़ने का एक मंच।')]);
         }),
         const Spacer(),
-        const Padding(padding: EdgeInsets.all(14), child: Text('Version 22 • Online Status & Message Receipts', style: TextStyle(color: Colors.black45, fontSize: 11))),
+        const Padding(padding: EdgeInsets.all(14), child: Text('Version 23 • Chat Actions & Emoji Demo', style: TextStyle(color: Colors.black45, fontSize: 11))),
       ])),
     ),
     body: IndexedStack(index: index, children: pages),
@@ -560,12 +560,17 @@ class DemoChat {
 }
 
 class ChatMessage {
-  final String text, time;
+  String text;
+  final String time;
   final bool mine;
   /// Demo receipt states: false/false = sent, true/false = delivered, true/true = read.
   bool delivered;
   bool read;
-  ChatMessage(this.text, this.time, this.mine, {this.delivered = false, this.read = false});
+  bool deletedForEveryone;
+  String? replyTo;
+  ChatMessage(this.text, this.time, this.mine,
+      {this.delivered = false, this.read = false,
+      this.deletedForEveryone = false, this.replyTo});
 }
 
 class MessagesScreen extends StatefulWidget {
@@ -664,6 +669,8 @@ class _DemoChatScreenState extends State<DemoChatScreen> {
   final controller = TextEditingController();
   final scrollController = ScrollController();
   late final List<ChatMessage> messages;
+  ChatMessage? replyingTo;
+  ChatMessage? editingMessage;
 
   @override void initState() {
     super.initState();
@@ -687,9 +694,15 @@ class _DemoChatScreenState extends State<DemoChatScreen> {
     final text = controller.text.trim();
     if (text.isEmpty) return;
     final sentAt = TimeOfDay.now().format(context);
-    final outgoing = ChatMessage(text, sentAt, true);
+    final outgoing = ChatMessage(text, sentAt, true, replyTo: replyingTo?.text);
     setState(() {
-      messages.add(outgoing);
+      if (editingMessage != null) {
+        editingMessage!.text = text;
+        editingMessage = null;
+      } else {
+        messages.add(outgoing);
+      }
+      replyingTo = null;
       widget.chat.lastMessage = text;
       widget.chat.time = sentAt;
       _recordDemoNotification('नया संदेश', '${widget.chat.name} के साथ बातचीत में संदेश भेजा।', 'message');
@@ -711,6 +724,77 @@ class _DemoChatScreenState extends State<DemoChatScreen> {
         curve: Curves.easeOut,
       );
     });
+  }
+
+  void _showMessageActions(ChatMessage message) {
+    showModalBottomSheet(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Wrap(children: [
+          if (message.mine && !message.deletedForEveryone)
+            ListTile(leading: const Icon(Icons.edit_outlined, color: navy), title: const Text('Edit message'), onTap: () {
+              Navigator.pop(sheetContext);
+              setState(() { editingMessage = message; replyingTo = null; controller.text = message.text; });
+            }),
+          if (!message.deletedForEveryone)
+            ListTile(leading: const Icon(Icons.reply, color: navy), title: const Text('Reply'), onTap: () {
+              Navigator.pop(sheetContext);
+              setState(() { replyingTo = message; editingMessage = null; });
+            }),
+          ListTile(leading: const Icon(Icons.delete_outline, color: Colors.deepOrange), title: const Text('Delete for me'), onTap: () {
+            Navigator.pop(sheetContext);
+            setState(() {
+              messages.remove(message);
+              if (messages.isEmpty) { widget.chat.lastMessage = ''; }
+              else { widget.chat.lastMessage = messages.last.text; }
+            });
+          }),
+          if (message.mine && !message.deletedForEveryone)
+            ListTile(leading: const Icon(Icons.delete_forever_outlined, color: Colors.red), title: const Text('Delete for everyone'), onTap: () {
+              Navigator.pop(sheetContext);
+              setState(() { message.text = 'यह संदेश हटा दिया गया'; message.deletedForEveryone = true; message.replyTo = null; });
+            }),
+          ListTile(leading: const Icon(Icons.close), title: const Text('Cancel'), onTap: () => Navigator.pop(sheetContext)),
+        ]),
+      ),
+    );
+  }
+
+  void _showEmojiPicker() {
+    const emojiGroups = <String, List<String>>{
+      'हास्य / Funny': ['😂','🤣','😄','😜','🤭','😎','🙃','🤓'],
+      'प्रेम / Love': ['❤️','😍','🥰','😘','💕','💐','🌹','💖'],
+      'प्रसन्नता / Happy': ['😊','😁','😇','🎉','✨','🌞','🙌','🥳'],
+      'दुःख / Sad': ['😢','😭','🥺','😔','💔','🫂'],
+      'भक्ति / Devotion': ['🙏','🕉️','🔱','🪔','📿','🌺','ॐ'],
+      'ज्ञान / Study': ['📚','📖','🧠','✍️','🎓','🔍','🪷'],
+      'आश्चर्य / Surprise': ['😮','🤔','😲','🤯','🙄','😱'],
+    };
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.of(context).size.height * .55,
+          child: ListView(
+            padding: const EdgeInsets.all(14),
+            children: emojiGroups.entries.map((group) => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(group.key, style: const TextStyle(color: navy, fontWeight: FontWeight.bold))),
+                Wrap(spacing: 8, runSpacing: 8, children: group.value.map((emoji) => InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () { controller.text += emoji; controller.selection = TextSelection.collapsed(offset: controller.text.length); Navigator.pop(sheetContext); },
+                  child: Padding(padding: const EdgeInsets.all(8), child: Text(emoji, style: const TextStyle(fontSize: 27))),
+                )).toList()),
+              ],
+            )).toList(),
+          ),
+        ),
+      ),
+    );
   }
 
   @override Widget build(BuildContext context) => Scaffold(
@@ -744,37 +828,47 @@ class _DemoChatScreenState extends State<DemoChatScreen> {
         itemCount: messages.length,
         itemBuilder: (context, index) {
           final m = messages[index];
-          return Align(
-            alignment: m.mine ? Alignment.centerRight : Alignment.centerLeft,
-            child: Container(
-              constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .78),
-              margin: const EdgeInsets.only(bottom: 10),
-              padding: const EdgeInsets.fromLTRB(13, 10, 13, 7),
-              decoration: BoxDecoration(
-                color: m.mine ? navy : Colors.white,
-                borderRadius: BorderRadius.only(
-                  topLeft: const Radius.circular(15), topRight: const Radius.circular(15),
-                  bottomLeft: Radius.circular(m.mine ? 15 : 3), bottomRight: Radius.circular(m.mine ? 3 : 15),
+          return GestureDetector(
+            onLongPress: () => _showMessageActions(m),
+            child: Align(
+              alignment: m.mine ? Alignment.centerRight : Alignment.centerLeft,
+              child: Container(
+                constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .78),
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.fromLTRB(13, 10, 13, 7),
+                decoration: BoxDecoration(
+                  color: m.mine ? navy : Colors.white,
+                  borderRadius: BorderRadius.only(
+                    topLeft: const Radius.circular(15), topRight: const Radius.circular(15),
+                    bottomLeft: Radius.circular(m.mine ? 15 : 3), bottomRight: Radius.circular(m.mine ? 3 : 15),
+                  ),
+                  border: m.mine ? null : Border.all(color: Colors.black12),
                 ),
-                border: m.mine ? null : Border.all(color: Colors.black12),
-              ),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                Align(alignment: Alignment.centerLeft, child: Text(m.text, style: TextStyle(color: m.mine ? Colors.white : navy, fontSize: 14))),
-                const SizedBox(height: 4),
-                Row(mainAxisSize: MainAxisSize.min, children: [
-                  Text(m.time, style: TextStyle(color: m.mine ? Colors.white60 : Colors.black38, fontSize: 9)),
-                  if (m.mine) ...[
-                    const SizedBox(width: 4),
-                    Icon(m.read || m.delivered ? Icons.done_all_rounded : Icons.done_rounded,
-                      size: 14,
-                      color: m.read ? const Color(0xFF69D5FF) : (m.delivered ? Colors.white70 : Colors.white54)),
-                  ],
+                child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  if (m.replyTo != null && !m.deletedForEveryone)
+                    Container(width: double.infinity, margin: const EdgeInsets.only(bottom: 6), padding: const EdgeInsets.all(7), decoration: BoxDecoration(color: m.mine ? Colors.white.withOpacity(.12) : gold.withOpacity(.18), borderRadius: BorderRadius.circular(7)), child: Text('↪ ${m.replyTo}', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: m.mine ? Colors.white70 : navy, fontSize: 11))),
+                  Align(alignment: Alignment.centerLeft, child: Text(m.text, style: TextStyle(color: m.mine ? (m.deletedForEveryone ? Colors.white60 : Colors.white) : (m.deletedForEveryone ? Colors.black38 : navy), fontSize: 14, fontStyle: m.deletedForEveryone ? FontStyle.italic : FontStyle.normal))),
+                  const SizedBox(height: 4),
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    if (m.mine && !m.deletedForEveryone) const Padding(padding: EdgeInsets.only(right: 4), child: Text('Long press for options', style: TextStyle(color: Colors.white38, fontSize: 8))),
+                    Text(m.time, style: TextStyle(color: m.mine ? Colors.white60 : Colors.black38, fontSize: 9)),
+                    if (m.mine && !m.deletedForEveryone) ...[
+                      const SizedBox(width: 4),
+                      Icon(m.read || m.delivered ? Icons.done_all_rounded : Icons.done_rounded, size: 14,
+                        color: m.read ? const Color(0xFF69D5FF) : (m.delivered ? Colors.white70 : Colors.white54)),
+                    ],
+                  ]),
                 ]),
-              ]),
+              ),
             ),
           );
         },
       )),
+      if (replyingTo != null || editingMessage != null)
+        Container(color: gold.withOpacity(.18), padding: const EdgeInsets.fromLTRB(14, 7, 6, 7), child: Row(children: [
+          Expanded(child: Text(editingMessage != null ? 'Editing: ${editingMessage!.text}' : 'Replying: ${replyingTo!.text}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: navy, fontSize: 12, fontWeight: FontWeight.w600))),
+          IconButton(visualDensity: VisualDensity.compact, onPressed: () => setState(() { replyingTo = null; editingMessage = null; controller.clear(); }), icon: const Icon(Icons.close, size: 18, color: navy)),
+        ])),
       SafeArea(top: false, child: Padding(
         padding: const EdgeInsets.fromLTRB(10, 7, 10, 9),
         child: Row(children: [
@@ -802,11 +896,7 @@ class _DemoChatScreenState extends State<DemoChatScreen> {
               contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
               suffixIcon: IconButton(
                 icon: const Icon(Icons.emoji_emotions_outlined),
-                onPressed: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Emoji विकल्प जल्द आएगा।')),
-                  );
-                },
+                onPressed: _showEmojiPicker,
               ),
             ),
           )),
@@ -2422,7 +2512,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       }),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.lock_outline, color: navy), title: const Text('Password & Security'), subtitle: const Text('Account security options'), trailing: const Icon(Icons.chevron_right), onTap: () => _message('Password & Security screen जल्द आएगी')),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.help_outline, color: navy), title: const Text('Help & Support'), subtitle: const Text('सहायता और सामान्य प्रश्न'), trailing: const Icon(Icons.chevron_right), onTap: () => _message('Help & Support')),
-      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.info_outline, color: navy), title: const Text('About'), subtitle: const Text('Sanskrit Professional Network • V20 Verified Badge Demo'), trailing: const Icon(Icons.chevron_right), onTap: () => showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V20 Verified Badge Demo')),
+      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.info_outline, color: navy), title: const Text('About'), subtitle: const Text('Sanskrit Professional Network • V23 Chat Actions & Emoji Demo'), trailing: const Icon(Icons.chevron_right), onTap: () => showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V23 Chat Actions & Emoji Demo')),
       const SizedBox(height: 14),
       SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: _logout, icon: const Icon(Icons.logout), label: const Text('Logout (Demo)'))),
       const SizedBox(height: 20),
