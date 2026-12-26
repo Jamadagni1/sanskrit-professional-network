@@ -1,14 +1,15 @@
 name: sanskrit_professional_network
 description: A Sanskrit-first professional networking platform.
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.0.0+16
 
 environment:
-  sdk: '>=3.3.0 <4.0.0'
+  sdk: '>=3.9.0 <4.0.0'
 
 dependencies:
   flutter:
     sdk: flutter
+  supabase_flutter: ^2.18.6
 
 dev_dependencies:
   flutter_test:
