@@ -2,7 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-// V29: Advanced Networking & Community Discovery — connection management, community directory and networking dashboard.
+// V30: Sanskrit Professional Network — final feature polish, unified navigation and community networking experience.
 // Built on V28; Sanskrit AI Assistant and Events & Competitions remain included.
 // Launcher icon source: assets/sanskrit_network_logo.png (configured in pubspec.yaml).
 // Supabase credentials are intentionally blank. Demo data remains active until the final connection step.
@@ -567,10 +567,10 @@ class _MainNavigationState extends State<MainNavigation> {
         ListTile(leading: const Icon(Icons.settings_outlined, color: navy), title: Text(tr('Settings'), style: TextStyle(color: navy, fontWeight: FontWeight.w600)), onTap: _openSettings),
         ListTile(leading: const Icon(Icons.info_outline, color: navy), title: Text(tr('About the Platform'), style: TextStyle(color: navy, fontWeight: FontWeight.w600)), onTap: () {
           Navigator.pop(context);
-          showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V29 Advanced Networking & Community Discovery', children: const [Text('संस्कृत जगत के विद्यार्थियों, शिक्षकों, शोधकर्ताओं और संस्थानों को जोड़ने का एक मंच।')]);
+          showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V30 Sanskrit Professional Network', children: const [Text('संस्कृत जगत के विद्यार्थियों, शिक्षकों, शोधकर्ताओं और संस्थानों को जोड़ने का एक मंच।')]);
         }),
         const Spacer(),
-        const Padding(padding: EdgeInsets.all(14), child: Text('Version 29 • Advanced Networking & Community Discovery', style: TextStyle(color: Colors.black45, fontSize: 11))),
+        const Padding(padding: EdgeInsets.all(14), child: Text('Version 30 • Sanskrit Professional Network', style: TextStyle(color: Colors.black45, fontSize: 11))),
       ])),
     ),
     body: IndexedStack(index: index, children: pages),
@@ -3146,7 +3146,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.admin_panel_settings_outlined, color: navy), title: const Text('Admin Support Dashboard (Demo)'), subtitle: const Text('Demo admin replies aur ticket status manage karein'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminSupportDashboardScreen()))),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.verified_user_outlined, color: navy), title: const Text('Scholar & Teacher Verification'), subtitle: const Text('Verification application, eligibility aur badge status'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ScholarVerificationScreen()))),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.admin_panel_settings_outlined, color: navy), title: const Text('Verification Admin Dashboard (Demo)'), subtitle: const Text('Applications review, approve ya reject karein'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const VerificationAdminScreen()))),
-      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.info_outline, color: navy), title: const Text('About'), subtitle: const Text('Sanskrit Professional Network • V29 Networking & Community Discovery'), trailing: const Icon(Icons.chevron_right), onTap: () => showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V29 Advanced Networking & Community Discovery')),
+      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.info_outline, color: navy), title: const Text('About'), subtitle: const Text('Sanskrit Professional Network • V30 Final Polish'), trailing: const Icon(Icons.chevron_right), onTap: () => showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V30 Sanskrit Professional Network')),
       const SizedBox(height: 14),
       SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: _logout, icon: const Icon(Icons.logout), label: const Text('Logout (Demo)'))),
       const SizedBox(height: 20),
@@ -3273,10 +3273,12 @@ class NetworkingDashboardScreen extends StatelessWidget {
       _action(context, Icons.search, 'Advanced People Search', 'नाम, विषय, संस्था और शहर से खोजें', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProfessionalSearchScreen()))),
       _action(context, Icons.person_add_alt_1, 'Manage Connection Requests', 'Received और sent requests देखें', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ConnectionRequestsScreen()))),
       _action(context, Icons.account_balance, 'Institution Directory', 'Sanskrit universities और institutions खोजें', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SanskritInstitutionDirectoryScreen()))),
+      _action(context, Icons.event_available_outlined, 'Events & Competitions', 'सम्मेलन, संगोष्ठी, कार्यशाला और प्रतियोगिताएँ देखें', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const EventsCompetitionsScreen()))),
+      _action(context, Icons.auto_awesome, 'Sanskrit AI Assistant', 'व्याकरण, श्लोक, अर्थ और अनुवाद के लिए सहायता', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SanskritAIAssistantScreen()))),
       _action(context, Icons.people_outline, 'Explore Connections', 'Sanskrit community के सदस्यों से परिचित हों', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ConnectionsScreen()))),
       _action(context, Icons.notifications_none, 'Notifications', 'अपनी networking activity देखें', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen()))),
       const SizedBox(height: 12), const Text('Profile tip: अपनी शिक्षा, विशेषज्ञता, संस्था, स्थान और रुचियाँ पूरी भरें ताकि दूसरे Sanskrit-premi आपको आसानी से खोज सकें।', style: TextStyle(color: Colors.black54, height: 1.4)),
-      const SizedBox(height: 12), const Text('V29 demo note: dashboard metrics, requests और directory entries sample/local data पर आधारित हैं। वास्तविक multi-user sync और notifications के लिए Supabase backend connection आवश्यक होगा।', style: TextStyle(fontSize: 11, color: Colors.black45)),
+      const SizedBox(height: 12), const Text('V30 final polish note: सभी प्रमुख sections को dashboard और navigation से जोड़ा गया है। Dashboard metrics, requests और directory entries sample/local data पर आधारित हैं। वास्तविक multi-user sync और notifications के लिए Supabase backend connection आवश्यक होगा।', style: TextStyle(fontSize: 11, color: Colors.black45)),
     ]));
   }
   static Widget _metric(String title, String value, IconData icon) => Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: Colors.black12)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Icon(icon, color: blue), const SizedBox(height: 8), Text(value, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: navy)), Text(title, style: const TextStyle(fontSize: 11, color: Colors.black54))]));
