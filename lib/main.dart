@@ -2,7 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-// V16: V15 features retained + Supabase authentication and backend foundation prepared.
+// V17: V16 features retained + saved posts, feed filters, and a dedicated notifications center.
 // Launcher icon source: assets/sanskrit_network_logo.png (configured in pubspec.yaml).
 // Supabase credentials are intentionally blank. Demo data remains active until the final connection step.
 // Demo is active. Feature repositories are separated from UI for future migration. Existing sample interactions remain local/in-memory and reset
@@ -511,14 +511,22 @@ class _MainNavigationState extends State<MainNavigation> {
         _drawerItem(Icons.person_outline, 'My Profile & Portfolio', 2),
         _drawerItem(Icons.chat_bubble_outline, 'Messages', 3),
         _drawerItem(Icons.work_outline, 'Jobs & Opportunities', 4),
+        ListTile(
+          leading: const Icon(Icons.bookmark_outline, color: navy),
+          title: const Text('Saved Posts', style: TextStyle(color: navy, fontWeight: FontWeight.w600)),
+          onTap: () {
+            Navigator.pop(context);
+            Navigator.push(context, MaterialPageRoute(builder: (_) => const SavedPostsScreen()));
+          },
+        ),
         const Divider(height: 22),
         ListTile(leading: const Icon(Icons.settings_outlined, color: navy), title: const Text('Settings', style: TextStyle(color: navy, fontWeight: FontWeight.w600)), onTap: _openSettings),
         ListTile(leading: const Icon(Icons.info_outline, color: navy), title: const Text('About the Platform', style: TextStyle(color: navy, fontWeight: FontWeight.w600)), onTap: () {
           Navigator.pop(context);
-          showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V16 Supabase Ready', children: const [Text('संस्कृत जगत के विद्यार्थियों, शिक्षकों, शोधकर्ताओं और संस्थानों को जोड़ने का एक मंच।')]);
+          showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V17 Supabase Ready', children: const [Text('संस्कृत जगत के विद्यार्थियों, शिक्षकों, शोधकर्ताओं और संस्थानों को जोड़ने का एक मंच।')]);
         }),
         const Spacer(),
-        const Padding(padding: EdgeInsets.all(14), child: Text('Version 16 • Supabase Ready', style: TextStyle(color: Colors.black45, fontSize: 11))),
+        const Padding(padding: EdgeInsets.all(14), child: Text('Version 17 • Supabase Ready', style: TextStyle(color: Colors.black45, fontSize: 11))),
       ])),
     ),
     body: IndexedStack(index: index, children: pages),
@@ -1104,9 +1112,10 @@ class DemoPostData {
   int likes;
   final List<String> comments;
   bool liked;
+  bool saved;
   DemoPostData({
     required this.name, required this.role, required this.text, required this.tags,
-    this.mediaType = '', this.mediaLabel = '', this.likes = 0, this.liked = false,
+    this.mediaType = '', this.mediaLabel = '', this.likes = 0, this.liked = false, this.saved = false,
     List<String>? comments,
   }) : comments = comments ?? [];
 }
@@ -1117,6 +1126,7 @@ class HomeFeedScreen extends StatefulWidget {
 }
 
 class _HomeFeedScreenState extends State<HomeFeedScreen> {
+  String feedFilter = 'सभी';
   final List<DemoPostData> posts = _repositoryList<DemoPostData>(AppRepositories.instance.posts, [
     DemoPostData(name: 'डॉ. आर्या शर्मा', role: 'संस्कृत विभाग • सहायक प्राध्यापक',
       text: 'संस्कृत भाषा केवल अतीत की धरोहर नहीं, अपितु भविष्य के ज्ञान-विज्ञान की भी सशक्त आधारशिला है। आइए, संस्कृत के अध्ययन और अनुसंधान को नई पीढ़ी तक पहुँचाएँ।',
@@ -1139,6 +1149,21 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       text: 'पाण्डुलिपि संरक्षण पर एक सहयोगी शोध समूह बनाया जा रहा है। इच्छुक शोधार्थी संदेश भेजें।',
       tags: '#पाण्डुलिपि  #शोध', likes: 19),
   ]);
+
+  List<DemoPostData> get visiblePosts {
+    switch (feedFilter) {
+      case 'लेख':
+        return posts.where((p) => p.mediaType == 'document' || p.tags.toLowerCase().contains('लेख')).toList();
+      case 'कार्यक्रम':
+        return posts.where((p) => p.mediaType == 'event').toList();
+      case 'वीडियो':
+        return posts.where((p) => p.mediaType == 'video').toList();
+      case 'फोटो':
+        return posts.where((p) => p.mediaType == 'photo').toList();
+      default:
+        return posts;
+    }
+  }
 
   void _openSearch() => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProfessionalSearchScreen()));
 
@@ -1258,7 +1283,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
           decoration: const InputDecoration(isDense: true, hintText: 'संस्कृत जगत में खोजें...', prefixIcon: Icon(Icons.search))))),
         const SizedBox(width: 8),
         Container(height: 44, width: 44, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(13)),
-          child: IconButton(tooltip: 'Notifications', onPressed: _showNotifications, icon: const Icon(Icons.notifications_none, color: navy))),
+          child: IconButton(tooltip: 'Notifications', onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen())), icon: const Icon(Icons.notifications_none, color: navy))),
       ]),
       const SizedBox(height: 13),
       Card(color: Colors.white, child: Padding(padding: const EdgeInsets.all(13), child: Column(children: [
@@ -1277,8 +1302,31 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       ]))),
       const SizedBox(height: 12),
       const Text('आपके लिए', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: navy)),
+      const SizedBox(height: 8),
+      SizedBox(
+        height: 42,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          children: ['सभी', 'लेख', 'कार्यक्रम', 'वीडियो', 'फोटो'].map((filter) => Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: ChoiceChip(
+              label: Text(filter),
+              selected: feedFilter == filter,
+              selectedColor: navy,
+              labelStyle: TextStyle(color: feedFilter == filter ? gold : navy, fontWeight: FontWeight.w600),
+              onSelected: (_) => setState(() => feedFilter = filter),
+            ),
+          )).toList(),
+        ),
+      ),
       const SizedBox(height: 10),
-      ...posts.map((post) => _postCard(post)),
+      if (visiblePosts.isEmpty)
+        const Padding(
+          padding: EdgeInsets.all(28),
+          child: Center(child: Text('इस श्रेणी में अभी कोई पोस्ट नहीं है।', style: TextStyle(color: Colors.black54))),
+        )
+      else
+        ...visiblePosts.map((post) => _postCard(post)),
       const SizedBox(height: 20),
     ])),
   );
@@ -1289,7 +1337,21 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(post.name, style: const TextStyle(fontWeight: FontWeight.bold, color: navy)),
           Text(post.role, style: const TextStyle(fontSize: 12, color: Colors.black54)),
-        ])), PopupMenuButton<String>(onSelected: (value) { if (value == 'edit') _editPost(post); if (value == 'delete') { setState(() => posts.remove(post)); _recordDemoNotification('Post deleted', 'आपकी feed से एक पोस्ट हटाई गई।', 'post'); } }, itemBuilder: (_) => const [PopupMenuItem(value: 'edit', child: Text('Edit post')), PopupMenuItem(value: 'delete', child: Text('Delete post'))])]),
+        ])), PopupMenuButton<String>(
+          onSelected: (value) {
+            if (value == 'edit') _editPost(post);
+            if (value == 'save') setState(() => post.saved = !post.saved);
+            if (value == 'delete') {
+              setState(() => posts.remove(post));
+              _recordDemoNotification('Post deleted', 'आपकी feed से एक पोस्ट हटाई गई।', 'post');
+            }
+          },
+          itemBuilder: (_) => [
+            const PopupMenuItem(value: 'edit', child: Text('Edit post')),
+            PopupMenuItem(value: 'save', child: Text(post.saved ? 'Remove from saved' : 'Save post')),
+            const PopupMenuItem(value: 'delete', child: Text('Delete post')),
+          ],
+        )]),
       const SizedBox(height: 12),
       if (post.text.isNotEmpty) Text(post.text, style: const TextStyle(height: 1.4)),
       if (post.mediaType.isNotEmpty) _mediaPreview(post),
@@ -1304,6 +1366,11 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
         TextButton.icon(onPressed: () => _comment(post), icon: const Icon(Icons.mode_comment_outlined), label: const Text('Comment')),
         TextButton.icon(onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Post link copied (Demo).'))),
           icon: const Icon(Icons.share_outlined), label: const Text('Share')),
+        IconButton(
+          tooltip: post.saved ? 'Saved' : 'Save post',
+          onPressed: () => setState(() => post.saved = !post.saved),
+          icon: Icon(post.saved ? Icons.bookmark : Icons.bookmark_border, color: post.saved ? blue : Colors.black54),
+        ),
       ]),
     ])));
 
@@ -1323,6 +1390,136 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
         if (isVideo) Positioned(right: 10, bottom: 8, child: Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
           decoration: BoxDecoration(color: navy, borderRadius: BorderRadius.circular(8)), child: const Text('00:30', style: TextStyle(color: Colors.white, fontSize: 10)))),
       ]),
+    );
+  }
+}
+
+
+class SavedPostsScreen extends StatefulWidget {
+  const SavedPostsScreen({super.key});
+  @override
+  State<SavedPostsScreen> createState() => _SavedPostsScreenState();
+}
+
+class _SavedPostsScreenState extends State<SavedPostsScreen> {
+  List<DemoPostData> get savedPosts =>
+      AppRepositories.instance.posts.getAll().where((p) => p.saved).toList();
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Saved Posts | सुरक्षित पोस्ट')),
+    body: savedPosts.isEmpty
+        ? const Center(
+            child: Padding(
+              padding: EdgeInsets.all(28),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Icon(Icons.bookmark_border, size: 58, color: Colors.black26),
+                SizedBox(height: 12),
+                Text('अभी कोई पोस्ट सुरक्षित नहीं है।',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: navy)),
+                SizedBox(height: 5),
+                Text('Feed में bookmark icon दबाकर पोस्ट यहाँ जोड़ें।',
+                    textAlign: TextAlign.center, style: TextStyle(color: Colors.black54)),
+              ]),
+            ),
+          )
+        : ListView.builder(
+            padding: const EdgeInsets.all(14),
+            itemCount: savedPosts.length,
+            itemBuilder: (context, index) {
+              final post = savedPosts[index];
+              return Card(
+                color: Colors.white,
+                margin: const EdgeInsets.only(bottom: 12),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(post.name, style: const TextStyle(fontWeight: FontWeight.bold, color: navy)),
+                    Text(post.role, style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                    const SizedBox(height: 10),
+                    Text(post.text),
+                    const SizedBox(height: 8),
+                    Text(post.tags, style: const TextStyle(color: blue)),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        onPressed: () => setState(() => post.saved = false),
+                        icon: const Icon(Icons.bookmark_remove_outlined),
+                        label: const Text('Remove saved post'),
+                      ),
+                    ),
+                  ]),
+                ),
+              );
+            },
+          ),
+  );
+}
+
+class NotificationsScreen extends StatefulWidget {
+  const NotificationsScreen({super.key});
+  @override
+  State<NotificationsScreen> createState() => _NotificationsScreenState();
+}
+
+class _NotificationsScreenState extends State<NotificationsScreen> {
+  List<DemoNotificationData> get items =>
+      _notificationItems().reversed.toList();
+
+  void _markAllRead() => setState(() {
+    for (final item in _notificationItems()) {
+      item.isRead = true;
+    }
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final unread = _notificationItems().where((n) => !n.isRead).length;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Notifications | सूचनाएँ'),
+        actions: [
+          TextButton(onPressed: unread == 0 ? null : _markAllRead, child: const Text('Mark all read')),
+        ],
+      ),
+      body: items.isEmpty
+          ? const Center(child: Text('अभी कोई notification नहीं है।'))
+          : ListView.separated(
+              padding: const EdgeInsets.all(12),
+              itemCount: items.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 7),
+              itemBuilder: (context, index) {
+                final n = items[index];
+                final icon = n.type == 'job'
+                    ? Icons.work_outline
+                    : n.type == 'connection'
+                        ? Icons.people_outline
+                        : n.type == 'message'
+                            ? Icons.chat_bubble_outline
+                            : Icons.notifications_none;
+                return Card(
+                  color: n.isRead ? Colors.white : gold.withOpacity(.12),
+                  child: ListTile(
+                    leading: CircleAvatar(
+                      backgroundColor: navy,
+                      child: Icon(icon, color: gold),
+                    ),
+                    title: Text(n.title, style: const TextStyle(fontWeight: FontWeight.w600, color: navy)),
+                    subtitle: Text(n.message),
+                    trailing: n.isRead ? const Icon(Icons.check, color: Colors.black26) : const Icon(Icons.circle, size: 9, color: blue),
+                    onTap: () => setState(() => n.isRead = true),
+                  ),
+                );
+              },
+            ),
+      bottomNavigationBar: Padding(
+        padding: const EdgeInsets.all(12),
+        child: OutlinedButton.icon(
+          onPressed: unread == 0 ? null : _markAllRead,
+          icon: const Icon(Icons.done_all),
+          label: Text('सभी पढ़े हुए करें ($unread unread)'),
+        ),
+      ),
     );
   }
 }
@@ -1619,7 +1816,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       }),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.lock_outline, color: navy), title: const Text('Password & Security'), subtitle: const Text('Account security options'), trailing: const Icon(Icons.chevron_right), onTap: () => _message('Password & Security screen जल्द आएगी')),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.help_outline, color: navy), title: const Text('Help & Support'), subtitle: const Text('सहायता और सामान्य प्रश्न'), trailing: const Icon(Icons.chevron_right), onTap: () => _message('Help & Support')),
-      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.info_outline, color: navy), title: const Text('About'), subtitle: const Text('Sanskrit Professional Network • V16 Supabase Ready'), trailing: const Icon(Icons.chevron_right), onTap: () => showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V16 Supabase Ready')),
+      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.info_outline, color: navy), title: const Text('About'), subtitle: const Text('Sanskrit Professional Network • V17 Supabase Ready'), trailing: const Icon(Icons.chevron_right), onTap: () => showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V17 Supabase Ready')),
       const SizedBox(height: 14),
       SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: _logout, icon: const Icon(Icons.logout), label: const Text('Logout (Demo)'))),
       const SizedBox(height: 20),
