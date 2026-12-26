@@ -2,7 +2,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-
 // V28: Sanskrit community networking polish + Sanskrit AI Assistant preview + Events & Competitions inside Jobs.
 // Launcher icon source: assets/sanskrit_network_logo.png (configured in pubspec.yaml).
 // Supabase credentials are intentionally blank. Demo data remains active until the final connection step.
@@ -18,7 +17,6 @@ Future<void> main() async {
   }
   runApp(const SanskritNetworkApp());
 }
-
 /// Add the Supabase Project URL and publishable key only at the final connection step.
 /// Never put a service_role/secret key in a Flutter app.
 class SupabaseConfig {
@@ -30,12 +28,10 @@ class SupabaseConfig {
       publishableKey.isNotEmpty &&
       !publishableKey.startsWith('YOUR_');
 }
-
 class SupabaseAuthService {
   SupabaseAuthService._();
   static final SupabaseAuthService instance = SupabaseAuthService._();
   SupabaseClient get _client => Supabase.instance.client;
-
   Future<void> signUp({required String name, required String email,
       required String password, required String role}) async {
     final response = await _client.auth.signUp(
@@ -47,90 +43,67 @@ class SupabaseAuthService {
       throw AuthException('Account create nahi ho saka. Dobara try karein.');
     }
   }
-
   Future<void> signIn({required String email, required String password}) async {
     await _client.auth.signInWithPassword(
       email: email.trim(), password: password,
     );
   }
-
   Future<void> sendPasswordReset(String email) async {
     await _client.auth.resetPasswordForEmail(email.trim());
   }
-
   Future<void> signOut() => _client.auth.signOut();
 }
-
-
 const navy = Color(0xFF071B3B);
 const blue = Color(0xFF0B2D60);
 const gold = Color(0xFFE6B84A);
 const cream = Color(0xFFFFF9EC);
-
-
 // -----------------------------------------------------------------------------
 // V11 DATA ARCHITECTURE
 // UI screens should depend on AppDataSource, not directly on Firebase/API code.
 // For this demo build, DemoDataSource is active. Supabase is the selected backend; switch only after connection and repository migration.
 // Existing V9/V10 screens are intentionally preserved in this version.
 // -----------------------------------------------------------------------------
-
 class AppConfig {
   AppConfig._();
-
   // Keep true until Supabase project, SQL schema, RLS, and feature repositories are verified.
   static const bool useDemoData = true;
-
   static String get dataMode => useDemoData ? 'Demo Mode' : 'Backend Mode';
 }
-
 abstract class AppDataSource {
   String get modeName;
   bool get isDemo;
   RepositoryHub get repositories;
 }
-
 /// Active local/demo data source. No network or database connection.
 class DemoDataSource implements AppDataSource {
   const DemoDataSource();
-
   @override
   String get modeName => 'Demo Mode';
-
   @override
   bool get isDemo => true;
-
   @override
   RepositoryHub get repositories => DemoRepositories.instance;
 }
-
 /// Supabase backend boundary. It is deliberately not selected until credentials,
 /// schema, and Row Level Security policies have been installed and verified.
 class BackendDataSource implements AppDataSource {
   const BackendDataSource();
-
   @override
   String get modeName => 'Backend Mode';
-
   @override
   bool get isDemo => false;
-
   @override
   RepositoryHub get repositories => throw UnimplementedError(
         'Supabase repositories are prepared for the next migration step; keep Demo Mode active.',
       );
 }
-
 /// One app-wide data-source selector. Demo remains active in V11.
 class AppData {
   AppData._();
-
   static final AppDataSource source = AppConfig.useDemoData
       ? const DemoDataSource()
       : const BackendDataSource();
 }
-
-
 // -----------------------------------------------------------------------------
 // V15 REPOSITORY LAYER (UI integration expanded from V14)
 // Repositories keep data operations separate from widgets/screens.
@@ -138,20 +111,17 @@ class AppData {
 // the clean integration point for moving each feature from demo to backend.
 // No extra package or pubspec.yaml change is required.
 // -----------------------------------------------------------------------------
-
 abstract class AppRepository<T> {
   List<T> getAll();
   void add(T item);
   void remove(T item);
   void clear();
 }
-
 /// In-memory repository for Demo Mode. Data resets when the app process ends.
 class InMemoryRepository<T> implements AppRepository<T> {
   final List<T> _items;
   InMemoryRepository([List<T>? initialItems])
       : _items = List<T>.from(initialItems ?? []);
-
   @override
   List<T> getAll() => _items;
   @override
@@ -161,7 +131,6 @@ class InMemoryRepository<T> implements AppRepository<T> {
   @override
   void clear() => _items.clear();
 }
-
 /// Notification record used by the repository layer.
 class DemoNotificationData {
   final String id;
@@ -170,7 +139,6 @@ class DemoNotificationData {
   final String type;
   final DateTime createdAt;
   bool isRead;
-
   DemoNotificationData({
     required this.id,
     required this.title,
@@ -180,7 +148,6 @@ class DemoNotificationData {
     this.isRead = false,
   }) : createdAt = createdAt ?? DateTime.now();
 }
-
 /// Professional profile data contract for Demo/Backend implementations.
 class ProfessionalProfileData {
   final String id;
@@ -193,7 +160,6 @@ class ProfessionalProfileData {
   List<String> education;
   List<String> experience;
   List<String> publications;
-
   ProfessionalProfileData({
     required this.id,
     this.name = '',
@@ -210,7 +176,6 @@ class ProfessionalProfileData {
         experience = List<String>.from(experience ?? []),
         publications = List<String>.from(publications ?? []);
 }
-
 /// Complete feature repository collection, now used by migrated V15 feature screens.
 class RepositoryHub {
   final AppRepository<DemoPostData> posts;
@@ -219,7 +184,6 @@ class RepositoryHub {
   final AppRepository<DemoChat> chats;
   final AppRepository<DemoNotificationData> notifications;
   final AppRepository<ProfessionalProfileData> profiles;
-
   RepositoryHub({
     required this.posts,
     required this.jobs,
@@ -229,7 +193,6 @@ class RepositoryHub {
     required this.profiles,
   });
 }
-
 class DemoRepositoryHub extends RepositoryHub {
   DemoRepositoryHub()
       : super(
@@ -241,12 +204,10 @@ class DemoRepositoryHub extends RepositoryHub {
           profiles: InMemoryRepository<ProfessionalProfileData>(),
         );
 }
-
 class DemoRepositories {
   DemoRepositories._();
   static final RepositoryHub instance = DemoRepositoryHub();
 }
-
 /// Backend repository collection must supply all six feature repositories
 /// before Backend Mode can be enabled.
 abstract class BackendRepositoryHub extends RepositoryHub {
@@ -259,13 +220,11 @@ abstract class BackendRepositoryHub extends RepositoryHub {
     required super.profiles,
   });
 }
-
 /// Single access point for feature repositories during the active app session.
 class AppRepositories {
   AppRepositories._();
   static RepositoryHub get instance => AppData.source.repositories;
 }
-
 /// Returns the shared mutable demo list, seeding it only on first use.
 List<T> _repositoryList<T>(AppRepository<T> repository, List<T> seed) {
   if (repository.getAll().isEmpty && seed.isNotEmpty) {
@@ -273,14 +232,12 @@ List<T> _repositoryList<T>(AppRepository<T> repository, List<T> seed) {
   }
   return repository.getAll();
 }
-
 void _recordDemoNotification(String title, String message, String type) {
   AppRepositories.instance.notifications.add(DemoNotificationData(
     id: DateTime.now().microsecondsSinceEpoch.toString(),
     title: title, message: message, type: type,
   ));
 }
-
 List<DemoNotificationData> _notificationItems() => _repositoryList<DemoNotificationData>(
   AppRepositories.instance.notifications, [
     DemoNotificationData(id: 'seed-connection', title: 'नई connection request', message: 'आदित्य मिश्रा ने connection request भेजी', type: 'connection'),
@@ -288,11 +245,8 @@ List<DemoNotificationData> _notificationItems() => _repositoryList<DemoNotificat
     DemoNotificationData(id: 'seed-job', title: 'नई नौकरी', message: 'संस्कृत शोध सहायक की नई नौकरी उपलब्ध है', type: 'job'),
   ],
 );
-
-
 // Shared key lets the existing tab screens open the main navigation drawer.
 final GlobalKey<ScaffoldState> mainNavigationScaffoldKey = GlobalKey<ScaffoldState>();
-
 // V24: one app-wide language preference (demo-session scope until local storage is added).
 final ValueNotifier<String> appLanguage = ValueNotifier<String>('हिन्दी');
 String tr(String key) {
@@ -310,8 +264,6 @@ const Map<String, String> _englishLabels = {
 const Map<String, String> _sanskritLabels = {
   'Home Feed':'मुख्यप्रवाहः','Connections':'सम्बन्धाः','My Profile & Portfolio':'मम परिचयः','Messages':'सन्देशाः','Jobs & Opportunities':'कार्यावसराः','Saved Posts':'सञ्चितलेखाः','Settings':'व्यवस्थाः','About the Platform':'मञ्चविषये','Notifications':'सूचनाः','App Language':'अनुप्रयोगभाषा','Choose Language':'भाषां चिनुत','Choose your preferred language':'स्वप्रियभाषां चिनुत','Continue':'अग्रे गच्छतु','Recent conversations':'अद्यतनसंवादाः','unread':'अपठितम्','chats':'संवादाः','Edit message':'सन्देशं सम्पादयतु','Reply':'प्रत्युत्तरं ददातु','Delete for me':'मम कृते निष्कासयतु','Delete for everyone':'सर्वेषां कृते निष्कासयतु','Cancel':'निरस्यतु','Long press for options':'विकल्पार्थं दीर्घं स्पृशतु','Edit Post':'लेखं सम्पादयतु','Save':'रक्षतु','Comments':'टिप्पण्यः','Comment':'टिप्पणी','Share Post':'लेखं वितरतु','Logout (Demo)':'निर्गमनम्','Privacy':'गोपनीयता','Preferences':'प्राथमिकताः','Like':'रोचते','Share':'वितरतु','Photo':'चित्रम्','Video':'चलच्चित्रम्','Article':'लेखः','Event':'कार्यक्रमः','Comment भेजें':'टिप्पणीं प्रेषयतु','नई पोस्ट बनाएँ':'नूतनं लेखं रचयतु','आज आप क्या साझा करना चाहेंगे?':'अद्य किं साझा कर्तुम् इच्छसि?'
 };
-
-
 // V28 complete UI label dictionaries. Names, dates, sample posts and user-entered
 // content intentionally remain unchanged; these maps translate interface copy.
 const Map<String, String> _hindiUi = {
@@ -461,7 +413,7 @@ const Map<String, String> _hindiUi = {
 'About': 'ऐप के बारे में',
 'Logout (Demo)': 'लॉगआउट (डेमो)',
 'शीघ्रमेव • Coming soon': 'जल्द आ रहा है',
-'Choose your language':'अपनी भाषा चुनें','Language updated for this session':'इस सत्र के लिए भाषा बदल दी गई','Interested ✓':'रुचि है ✓','I’m Interested':'मुझे रुचि है','Home':'होम','Profile':'प्रोफ़ाइल','Jobs':'नौकरियाँ','Online':'ऑनलाइन','Liked':'पसंद किया','All':'सभी','All roles':'सभी भूमिकाएँ','All locations':'सभी स्थान','All institutions':'सभी संस्थाएँ','Send':'भेजें','Search':'खोजें','Apply':'आवेदन करें','Apply Now':'अभी आवेदन करें','Save job':'नौकरी सहेजें','Remove saved job':'सहेजी गई नौकरी हटाएँ','Withdraw application':'आवेदन वापस लें','Post a Job':'नौकरी पोस्ट करें','Career tools':'करियर टूल्स','My Applications':'मेरे आवेदन','General Help':'सामान्य सहायता','Report / Safety':'रिपोर्ट / सुरक्षा','Account / Login':'खाता / लॉगिन'
+'Choose your language':'अपनी भाषा चुनें','Language updated for this session':'इस सत्र के लिए भाषा बदल दी गई','Interested ✓':'रुचि है ✓','I’m Interested':'मुझे रुचि है','Online':'ऑनलाइन','Liked':'पसंद किया','All':'सभी','All roles':'सभी भूमिकाएँ','All locations':'सभी स्थान','All institutions':'सभी संस्थाएँ','Send':'भेजें','Search':'खोजें','Apply':'आवेदन करें','Apply Now':'अभी आवेदन करें','Save job':'नौकरी सहेजें','Remove saved job':'सहेजी गई नौकरी हटाएँ','Withdraw application':'आवेदन वापस लें','Post a Job':'नौकरी पोस्ट करें','Career tools':'करियर टूल्स','General Help':'सामान्य सहायता','Report / Safety':'रिपोर्ट / सुरक्षा','Account / Login':'खाता / लॉगिन'
 };
 const Map<String, String> _englishUi = {
 'संस्कृत व्यावसायिक मंच': 'Sanskrit Professional Network',
@@ -696,7 +648,6 @@ class LocalizedText extends StatelessWidget {
   final TextWidthBasis? textWidthBasis;
   final TextHeightBehavior? textHeightBehavior;
   final Color? selectionColor;
-
   const LocalizedText(
     this.message, {
     super.key,
@@ -714,7 +665,6 @@ class LocalizedText extends StatelessWidget {
     this.textHeightBehavior,
     this.selectionColor,
   });
-
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<String>(
     valueListenable: appLanguage,
@@ -736,7 +686,6 @@ class LocalizedText extends StatelessWidget {
     ),
   );
 }
-
 class SanskritNetworkApp extends StatelessWidget {
   const SanskritNetworkApp({super.key});
   @override
@@ -758,7 +707,6 @@ class SanskritNetworkApp extends StatelessWidget {
     home: const SplashScreen(),
   );
 }
-
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
   @override State<SplashScreen> createState() => _SplashScreenState();
@@ -783,7 +731,6 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
     ),
   );
 }
-
 class LanguageScreen extends StatefulWidget {
   const LanguageScreen({super.key});
   @override State<LanguageScreen> createState() => _LanguageScreenState();
@@ -812,7 +759,6 @@ class _LanguageScreenState extends State<LanguageScreen> {
     ]))),
   );
 }
-
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
   @override State<LoginScreen> createState() => _LoginScreenState();
@@ -824,18 +770,15 @@ class _LoginScreenState extends State<LoginScreen> {
   bool register = false;
   bool busy = false;
   String role = 'विद्यार्थी';
-
   @override
   void dispose() {
     _name.dispose(); _email.dispose(); _password.dispose();
     super.dispose();
   }
-
   void _showMessage(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
-
   Future<void> _submit() async {
     if (!SupabaseConfig.isConfigured) {
       _showMessage('Supabase अभी connect नहीं है। फिलहाल Demo Login जारी रहेगा।');
@@ -869,7 +812,6 @@ class _LoginScreenState extends State<LoginScreen> {
       if (mounted) setState(() => busy = false);
     }
   }
-
   Future<void> _forgotPassword() async {
     if (!SupabaseConfig.isConfigured) {
       _showMessage('Password reset Supabase connect hone ke baad chalega.'); return;
@@ -883,7 +825,6 @@ class _LoginScreenState extends State<LoginScreen> {
     } on AuthException catch (e) { _showMessage(e.message); }
     catch (e) { _showMessage('Reset error: $e'); }
   }
-
   @override Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: LocalizedText('Sanskrit Network')),
     body: ListView(padding: const EdgeInsets.all(22), children: [
@@ -914,7 +855,6 @@ class _LoginScreenState extends State<LoginScreen> {
     ]),
   );
 }
-
 class MainNavigation extends StatefulWidget {
   const MainNavigation({super.key});
   @override State<MainNavigation> createState() => _MainNavigationState();
@@ -928,18 +868,15 @@ class _MainNavigationState extends State<MainNavigation> {
     const MessagesScreen(),
     const JobsScreen(),
   ];
-
   void _openSettings() {
     Navigator.pop(context);
     Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen()));
   }
-
   Widget _drawerItem(IconData icon, String title, int destination) => ListTile(
     leading: Icon(icon, color: navy), title: Text(title, style: const TextStyle(color: navy, fontWeight: FontWeight.w600)),
     selected: index == destination, selectedTileColor: gold.withOpacity(.18),
     onTap: () { setState(() => index = destination); Navigator.pop(context); },
   );
-
   @override Widget build(BuildContext context) => Scaffold(
     key: mainNavigationScaffoldKey,
     drawer: Drawer(
@@ -998,18 +935,14 @@ class _MainNavigationState extends State<MainNavigation> {
     ),
   );
 }
-
-
 class CommunityEvent {
   final String title, organizer, category, date, location, description;
   CommunityEvent(this.title, this.organizer, this.category, this.date, this.location, this.description);
 }
-
 class EventsCompetitionsScreen extends StatefulWidget {
   const EventsCompetitionsScreen({super.key});
   @override State<EventsCompetitionsScreen> createState() => _EventsCompetitionsScreenState();
 }
-
 class _EventsCompetitionsScreenState extends State<EventsCompetitionsScreen> {
   String filter = 'सभी';
   final List<CommunityEvent> events = [
@@ -1040,12 +973,10 @@ class _EventsCompetitionsScreenState extends State<EventsCompetitionsScreen> {
     );
   }
 }
-
 class SanskritAIAssistantScreen extends StatefulWidget {
   const SanskritAIAssistantScreen({super.key});
   @override State<SanskritAIAssistantScreen> createState() => _SanskritAIAssistantScreenState();
 }
-
 class _SanskritAIAssistantScreenState extends State<SanskritAIAssistantScreen> {
   final TextEditingController input = TextEditingController();
   final List<Map<String, String>> conversation = [];
@@ -1082,18 +1013,16 @@ class _SanskritAIAssistantScreenState extends State<SanskritAIAssistantScreen> {
     ]),
   );
 }
-
 class DemoChat {
   final String name, role;
   String lastMessage, time;
-  final int unread;
+  int unread;
   final Color avatarColor;
   /// Demo-only presence state; real presence requires the connected backend.
   final bool isOnline;
   final List<ChatMessage> messages = [];
   DemoChat(this.name, this.role, this.lastMessage, this.time, this.unread, this.avatarColor, {this.isOnline = false});
 }
-
 class ChatMessage {
   String text;
   final String time;
@@ -1107,12 +1036,10 @@ class ChatMessage {
       {this.delivered = false, this.read = false,
       this.deletedForEveryone = false, this.replyTo});
 }
-
 class MessagesScreen extends StatefulWidget {
   const MessagesScreen({super.key});
   @override State<MessagesScreen> createState() => _MessagesScreenState();
 }
-
 class _MessagesScreenState extends State<MessagesScreen> {
   String query = '';
   final chats = _repositoryList<DemoChat>(AppRepositories.instance.chats, [
@@ -1125,7 +1052,6 @@ class _MessagesScreenState extends State<MessagesScreen> {
     DemoChat('राघव त्रिपाठी', 'विद्यार्थी • वाराणसी', 'क्या आप व्याकरण की पुस्तक सुझा सकते हैं?', 'रवि', 0, const Color(0xFF8A7440), isOnline: false),
     DemoChat('भारतीय संस्कृत शोध परिषद्', 'शोध संस्था', 'आपका पेपर प्राप्त हुआ।', 'शुक्र', 0, const Color(0xFF596B85), isOnline: false),
   ]);
-
   @override Widget build(BuildContext context) {
     final visible = chats.where((c) => '${c.name} ${c.role}'.toLowerCase().contains(query.toLowerCase())).toList();
     final unreadTotal = chats.fold<int>(0, (sum, c) => sum + c.unread);
@@ -1192,20 +1118,17 @@ class _MessagesScreenState extends State<MessagesScreen> {
     );
   }
 }
-
 class DemoChatScreen extends StatefulWidget {
   final DemoChat chat;
   const DemoChatScreen({super.key, required this.chat});
   @override State<DemoChatScreen> createState() => _DemoChatScreenState();
 }
-
 class _DemoChatScreenState extends State<DemoChatScreen> {
   final controller = TextEditingController();
   final scrollController = ScrollController();
   late final List<ChatMessage> messages;
   ChatMessage? replyingTo;
   ChatMessage? editingMessage;
-
   @override void initState() {
     super.initState();
     if (widget.chat.messages.isEmpty) {
@@ -1217,13 +1140,11 @@ class _DemoChatScreenState extends State<DemoChatScreen> {
     }
     messages = widget.chat.messages;
   }
-
   @override void dispose() {
     controller.dispose();
     scrollController.dispose();
     super.dispose();
   }
-
   void sendMessage() {
     final text = controller.text.trim();
     if (text.isEmpty) return;
@@ -1259,7 +1180,6 @@ class _DemoChatScreenState extends State<DemoChatScreen> {
       );
     });
   }
-
   void _showMessageActions(ChatMessage message) {
     showModalBottomSheet(
       context: context,
@@ -1294,7 +1214,6 @@ class _DemoChatScreenState extends State<DemoChatScreen> {
       ),
     );
   }
-
   void _showEmojiPicker() {
     const emojiGroups = <String, List<String>>{
       'हास्य / Funny': ['😂','🤣','😄','😜','🤭','😎','🙃','🤓'],
@@ -1330,7 +1249,6 @@ class _DemoChatScreenState extends State<DemoChatScreen> {
       ),
     );
   }
-
   @override Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       titleSpacing: 0,
@@ -1441,7 +1359,6 @@ class _DemoChatScreenState extends State<DemoChatScreen> {
     ]),
   );
 }
-
 class NetworkPerson {
   final String name, role, institution, expertise, location;
   /// Demo-only category. Empty means no verified badge.
@@ -1452,7 +1369,6 @@ class NetworkPerson {
   NetworkPerson(this.name, this.role, this.institution, this.expertise, this.location,
       {this.badgeType = '', this.connected = false, this.following = false, this.followsMe = false});
 }
-
 /// Opens a public profile from any feature using the shared demo directory.
 /// If the person is not yet in the directory, a lightweight demo profile is created.
 void _openPublicProfileFromAnywhere(
@@ -1490,13 +1406,11 @@ void _openPublicProfileFromAnywhere(
     MaterialPageRoute(builder: (_) => PublicProfessionalProfileScreen(person: person)),
   );
 }
-
 class VerifiedBadgeStyle {
   static const authority = 'authority';
   static const academic = 'academic';
   static const phd = 'phd';
   static const student = 'student';
-
   static Color color(String type) {
     switch (type) {
       case authority: return const Color(0xFFC87918); // orange-gold
@@ -1506,7 +1420,6 @@ class VerifiedBadgeStyle {
       default: return Colors.grey;
     }
   }
-
   static IconData icon(String type) {
     switch (type) {
       case authority: return Icons.workspace_premium_rounded;
@@ -1516,7 +1429,6 @@ class VerifiedBadgeStyle {
       default: return Icons.verified_rounded;
     }
   }
-
   static String label(String type) {
     switch (type) {
       case authority: return 'Distinguished Authority';
@@ -1527,12 +1439,10 @@ class VerifiedBadgeStyle {
     }
   }
 }
-
 class VerifiedBadge extends StatelessWidget {
   final String type;
   final bool showLabel;
   const VerifiedBadge({super.key, required this.type, this.showLabel = false});
-
   @override
   Widget build(BuildContext context) {
     if (type.isEmpty) return const SizedBox.shrink();
@@ -1559,12 +1469,10 @@ class VerifiedBadge extends StatelessWidget {
     );
   }
 }
-
 class ConnectionsScreen extends StatefulWidget {
   const ConnectionsScreen({super.key});
   @override State<ConnectionsScreen> createState() => _ConnectionsScreenState();
 }
-
 class _ConnectionsScreenState extends State<ConnectionsScreen> {
   int tab = 0;
   String query = '';
@@ -1612,7 +1520,6 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
   void _openMemberProfile(NetworkPerson p) {
     Navigator.push(context, MaterialPageRoute(builder: (_) => PublicProfessionalProfileScreen(person: p)));
   }
-
   Widget _personCard(NetworkPerson p) => Card(color: Colors.white, margin: const EdgeInsets.only(bottom: 10), child: Padding(padding: const EdgeInsets.all(13), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
     Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
       GestureDetector(
@@ -1630,20 +1537,16 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
     Divider(height: 20), Row(children: [Expanded(child: OutlinedButton.icon(onPressed: () => setState(() { p.following = !p.following; _recordDemoNotification(p.following ? 'Following' : 'Unfollowed', '${p.name} के साथ आपकी following स्थिति बदली।', 'connection'); }), icon: Icon(p.following ? Icons.check : Icons.add, size: 17), label: Text(p.following ? 'Following' : 'Follow'), style: OutlinedButton.styleFrom(foregroundColor: navy))), SizedBox(width: 9), Expanded(child: FilledButton.icon(onPressed: () => setState(() { p.connected = !p.connected; _recordDemoNotification(p.connected ? 'Connection added' : 'Connection removed', '${p.name} के साथ connection स्थिति बदली।', 'connection'); }), icon: Icon(p.connected ? Icons.check : Icons.person_add_alt_1, size: 17), label: Text(p.connected ? 'Connected' : 'Connect'), style: FilledButton.styleFrom(backgroundColor: navy)))])
   ])));
 }
-
-
 class ProfessionalSearchScreen extends StatefulWidget {
   const ProfessionalSearchScreen({super.key});
   @override State<ProfessionalSearchScreen> createState() => _ProfessionalSearchScreenState();
 }
-
 class _ProfessionalSearchScreenState extends State<ProfessionalSearchScreen> {
   final TextEditingController searchController = TextEditingController();
   String category = 'सभी';
   String roleFilter = 'सभी भूमिकाएँ';
   String locationFilter = 'सभी स्थान';
   String institutionFilter = 'सभी संस्थाएँ';
-
   final List<NetworkPerson> directory = [
     NetworkPerson('डॉ. आर्या शर्मा', 'सहायक प्राध्यापक', 'काशी हिन्दू विश्वविद्यालय', 'संस्कृत साहित्य • काव्यशास्त्र', 'वाराणसी', badgeType: VerifiedBadgeStyle.academic, connected: true),
     NetworkPerson('आदित्य मिश्रा', 'शोधार्थी', 'दिल्ली विश्वविद्यालय', 'पाणिनीय व्याकरण • भाषा-विज्ञान', 'दिल्ली'),
@@ -1666,7 +1569,6 @@ class _ProfessionalSearchScreenState extends State<ProfessionalSearchScreen> {
     NetworkPerson('अभिषेक वर्मा', 'PhD Research Scholar', 'सम्पूर्णानन्द संस्कृत विश्वविद्यालय', 'पाणिनीय व्याकरण', 'वाराणसी', badgeType: VerifiedBadgeStyle.phd),
     NetworkPerson('सिया शर्मा', 'MA संस्कृत विद्यार्थी', 'केन्द्रीय संस्कृत विश्वविद्यालय', 'संस्कृत साहित्य', 'नई दिल्ली', badgeType: VerifiedBadgeStyle.student),
   ];
-
   List<NetworkPerson> get results {
     final q = searchController.text.trim().toLowerCase();
     return directory.where((p) {
@@ -1685,13 +1587,11 @@ class _ProfessionalSearchScreenState extends State<ProfessionalSearchScreen> {
       return textMatch && roleMatch && locationMatch && institutionMatch && categoryMatch;
     }).toList();
   }
-
   @override
   void dispose() {
     searchController.dispose();
     super.dispose();
   }
-
   @override
   Widget build(BuildContext context) {
     final found = results;
@@ -1798,7 +1698,6 @@ class _ProfessionalSearchScreenState extends State<ProfessionalSearchScreen> {
       ]),
     );
   }
-
   Widget _filterMenu<T extends String>({
     required String value,
     required List<String> items,
@@ -1816,7 +1715,6 @@ class _ProfessionalSearchScreenState extends State<ProfessionalSearchScreen> {
       ]),
     ),
   );
-
   Widget _searchPersonCard(NetworkPerson p) => Card(
     color: Colors.white,
     margin: const EdgeInsets.only(bottom: 10),
@@ -1870,22 +1768,17 @@ class _ProfessionalSearchScreenState extends State<ProfessionalSearchScreen> {
       ]),
     ),
   );
-
   void _openMemberProfile(NetworkPerson p) {
     Navigator.push(context, MaterialPageRoute(builder: (_) => PublicProfessionalProfileScreen(person: p)));
   }
-
   void _showDetails(NetworkPerson p) {
     _openMemberProfile(p);
   }
-
-
   Widget _detailLine(IconData icon, String value) => Padding(
     padding: const EdgeInsets.only(bottom: 11),
     child: Row(children: [Icon(icon, size: 19, color: blue), SizedBox(width: 10), Expanded(child: Text(value))]),
   );
 }
-
 class DemoPostData {
   final String name, role, tags, mediaType, mediaLabel;
   String text;
@@ -1899,12 +1792,10 @@ class DemoPostData {
     List<String>? comments,
   }) : comments = comments ?? [];
 }
-
 class HomeFeedScreen extends StatefulWidget {
   const HomeFeedScreen({super.key});
   @override State<HomeFeedScreen> createState() => _HomeFeedScreenState();
 }
-
 class _HomeFeedScreenState extends State<HomeFeedScreen> {
   String feedFilter = 'सभी';
   final Set<DemoPostData> _expandedPosts = <DemoPostData>{};
@@ -1930,7 +1821,6 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       text: 'पाण्डुलिपि संरक्षण पर एक सहयोगी शोध समूह बनाया जा रहा है। इच्छुक शोधार्थी संदेश भेजें।',
       tags: '#पाण्डुलिपि  #शोध', likes: 19),
   ]);
-
   List<DemoPostData> get visiblePosts {
     switch (feedFilter) {
       case 'लेख':
@@ -1945,9 +1835,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
         return posts;
     }
   }
-
   void _openSearch() => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProfessionalSearchScreen()));
-
   void _showNotifications() {
     showModalBottomSheet(context: context, builder: (ctx) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
       ListTile(title: LocalizedText('Notifications', style: TextStyle(fontWeight: FontWeight.bold, color: navy)), leading: Icon(Icons.notifications_active, color: blue)),
@@ -1963,7 +1851,6 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       TextButton(onPressed: () { for (final n in _notificationItems()) { n.isRead = true; } Navigator.pop(ctx); }, child: LocalizedText('सभी पढ़े हुए करें')),
     ])));
   }
-
   void _showCreatePost(String type) {
     final textController = TextEditingController();
     String media = type == 'Photo' ? 'photo' : type == 'Video' ? 'video' : type == 'Event' ? 'event' : '';
@@ -2013,12 +1900,10 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       )),
     ).whenComplete(textController.dispose);
   }
-
   Widget _mediaChoice(String label, IconData icon, String value, String selected, ValueChanged<String> onTap) =>
     OutlinedButton.icon(onPressed: () => onTap(value), icon: Icon(icon, size: 18), label: Text(label),
       style: OutlinedButton.styleFrom(foregroundColor: selected == value ? Colors.white : navy,
         backgroundColor: selected == value ? navy : Colors.white));
-
   void _editPost(DemoPostData post) {
     final controller = TextEditingController(text: post.text);
     showDialog(context: context, builder: (ctx) => AlertDialog(
@@ -2034,7 +1919,6 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       ],
     )).whenComplete(controller.dispose);
   }
-
   void _editComment(DemoPostData post, int index) {
     final current = post.comments[index];
     if (!current.startsWith('आप: ')) return;
@@ -2052,7 +1936,6 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       ],
     )).whenComplete(controller.dispose);
   }
-
   void _deleteComment(DemoPostData post, int index) {
     if (!post.comments[index].startsWith('आप: ')) return;
     showDialog(context: context, builder: (ctx) => AlertDialog(
@@ -2067,7 +1950,6 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       ],
     ));
   }
-
   void _showTranslationInfo() {
     final language = appLanguage.value;
     showDialog(context: context, builder: (ctx) => AlertDialog(
@@ -2076,7 +1958,6 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: LocalizedText('OK'))],
     ));
   }
-
   void _comment(DemoPostData post) {
     final c = TextEditingController();
     showModalBottomSheet(context: context, isScrollControlled: true, builder: (ctx) => Padding(
@@ -2113,7 +1994,6 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       ]),
     )).whenComplete(c.dispose);
   }
-
   @override Widget build(BuildContext context) => Scaffold(
     body: SafeArea(child: ListView(padding: const EdgeInsets.all(14), children: [
       Row(children: [
@@ -2171,7 +2051,6 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       SizedBox(height: 20),
     ])),
   );
-
   Widget _postCard(DemoPostData post) => Card(color: Colors.white, margin: const EdgeInsets.only(bottom: 13),
     child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
@@ -2271,7 +2150,6 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
         )),
       ]),
     ])));
-
   Widget _mediaPreview(DemoPostData post) {
     final isVideo = post.mediaType == 'video';
     final isPhoto = post.mediaType == 'photo';
@@ -2291,18 +2169,14 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
     );
   }
 }
-
-
 class SavedPostsScreen extends StatefulWidget {
   const SavedPostsScreen({super.key});
   @override
   State<SavedPostsScreen> createState() => _SavedPostsScreenState();
 }
-
 class _SavedPostsScreenState extends State<SavedPostsScreen> {
   List<DemoPostData> get savedPosts =>
       AppRepositories.instance.posts.getAll().where((p) => p.saved).toList();
-
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: LocalizedText('Saved Posts | सुरक्षित पोस्ट')),
@@ -2353,23 +2227,19 @@ class _SavedPostsScreenState extends State<SavedPostsScreen> {
           ),
   );
 }
-
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
   @override
   State<NotificationsScreen> createState() => _NotificationsScreenState();
 }
-
 class _NotificationsScreenState extends State<NotificationsScreen> {
   List<DemoNotificationData> get items =>
       _notificationItems().reversed.toList();
-
   void _markAllRead() => setState(() {
     for (final item in _notificationItems()) {
       item.isRead = true;
     }
   });
-
   @override
   Widget build(BuildContext context) {
     final unread = _notificationItems().where((n) => !n.isRead).length;
@@ -2421,7 +2291,6 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     );
   }
 }
-
 class DemoJob {
   final String title, organization, location, type, salary, description;
   int applicants;
@@ -2430,12 +2299,10 @@ class DemoJob {
   DemoJob(this.title, this.organization, this.location, this.type, this.salary, this.description,
       {this.applicants = 0, this.applied = false, this.saved = false});
 }
-
 class JobsScreen extends StatefulWidget {
   const JobsScreen({super.key});
   @override State<JobsScreen> createState() => _JobsScreenState();
 }
-
 class _JobsScreenState extends State<JobsScreen> {
   final TextEditingController _searchController = TextEditingController();
   String _typeFilter = 'सभी';
@@ -2446,7 +2313,6 @@ class _JobsScreenState extends State<JobsScreen> {
     DemoJob('संस्कृत कंटेंट राइटर', 'ज्ञानभारती प्रकाशन', 'जयपुर', 'Freelance', 'Project-based', 'शैक्षणिक लेख, अनुवाद, प्रश्नोत्तरी और डिजिटल सामग्री तैयार करना।', applicants: 5),
     DemoJob('वेद एवं दर्शन अतिथि व्याख्याता', 'राष्ट्रीय अध्ययन संस्थान', 'हरिद्वार', 'Contract', '₹2,000 / व्याख्यान', 'वेद, उपनिषद और भारतीय दर्शन पर व्याख्यान देना।', applicants: 3),
   ]);
-
   List<DemoJob> get _filteredJobs {
     final q = _searchController.text.trim().toLowerCase();
     return jobs.where((job) {
@@ -2457,13 +2323,11 @@ class _JobsScreenState extends State<JobsScreen> {
       return matchesText && matchesType;
     }).toList();
   }
-
   @override
   void dispose() {
     _searchController.dispose();
     super.dispose();
   }
-
   void _openCollection({required bool saved}) {
     Navigator.push(
       context,
@@ -2476,7 +2340,6 @@ class _JobsScreenState extends State<JobsScreen> {
       ),
     ).then((_) => setState(() {}));
   }
-
   void _postJob() {
     final title = TextEditingController(), org = TextEditingController(), desc = TextEditingController();
     showModalBottomSheet(context: context, isScrollControlled: true, builder: (ctx) => Padding(
@@ -2497,13 +2360,11 @@ class _JobsScreenState extends State<JobsScreen> {
       ]),
     )).whenComplete(() { title.dispose(); org.dispose(); desc.dispose(); });
   }
-
   void _apply(DemoJob job) {
     setState(() { job.applied = !job.applied; job.applicants += job.applied ? 1 : -1; });
     if (job.applied) _recordDemoNotification('Job application', 'आपने ${job.title} के लिए आवेदन किया।', 'job');
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(job.applied ? 'Application भेज दी गई। (Demo)' : 'Application वापस ले ली गई।')));
   }
-
   Widget _jobCard(DemoJob job) => Card(
     color: Colors.white,
     margin: const EdgeInsets.only(bottom: 11),
@@ -2549,7 +2410,6 @@ class _JobsScreenState extends State<JobsScreen> {
       ]),
     ),
   );
-
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
@@ -2632,10 +2492,8 @@ class _JobsScreenState extends State<JobsScreen> {
         ..._filteredJobs.map(_jobCard),
     ]),
   );
-
   Widget _jobInfo(IconData icon, String text) => Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 15, color: blue), SizedBox(width: 4), Text(text, style: const TextStyle(fontSize: 11, color: Colors.black54))]);
 }
-
 class JobCollectionScreen extends StatefulWidget {
   final String title;
   final List<DemoJob> jobs;
@@ -2646,11 +2504,9 @@ class JobCollectionScreen extends StatefulWidget {
     required this.jobs,
     required this.showSaved,
   });
-
   @override
   State<JobCollectionScreen> createState() => _JobCollectionScreenState();
 }
-
 class _JobCollectionScreenState extends State<JobCollectionScreen> {
   @override
   Widget build(BuildContext context) {
@@ -2717,16 +2573,12 @@ class _JobCollectionScreenState extends State<JobCollectionScreen> {
     );
   }
 }
-
-
 class PublicProfessionalProfileScreen extends StatefulWidget {
   final NetworkPerson person;
   const PublicProfessionalProfileScreen({super.key, required this.person});
-
   @override
   State<PublicProfessionalProfileScreen> createState() => _PublicProfessionalProfileScreenState();
 }
-
 class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProfileScreen> {
   void _showAvatarPreview() {
     showDialog(
@@ -2761,7 +2613,6 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
       ),
     );
   }
-
   @override
   Widget build(BuildContext context) {
     final p = widget.person;
@@ -2878,7 +2729,6 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
       ),
     );
   }
-
   Widget _publicSection(String title, String value) => Container(
     width: double.infinity,
     margin: const EdgeInsets.only(bottom: 11),
@@ -2895,12 +2745,10 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
     ]),
   );
 }
-
 class ProfessionalProfileScreen extends StatefulWidget {
   const ProfessionalProfileScreen({super.key});
   @override State<ProfessionalProfileScreen> createState() => _ProfessionalProfileScreenState();
 }
-
 class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
   late final ProfessionalProfileData profileData = _repositoryList<ProfessionalProfileData>(
     AppRepositories.instance.profiles, [ProfessionalProfileData(
@@ -2931,7 +2779,6 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
   final certificates = <String>['संस्कृत संभाषण कार्यशाला • Demo Certificate'];
   final videoPortfolio = <String>['संस्कृत व्याकरण परिचय • Demo Video 02:15'];
   final interests = <String>['पाणिनीय व्याकरण', 'वेदान्त', 'संस्कृत शिक्षण'];
-
   int get profileCompletion {
     final checks = [name != 'आपका नाम', headline.trim().isNotEmpty, institution.trim().isNotEmpty,
       about.trim().isNotEmpty && !about.startsWith('अपने बारे में'), specialization.trim().isNotEmpty,
@@ -2939,7 +2786,6 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
       publications.isNotEmpty, certificates.isNotEmpty, videoPortfolio.isNotEmpty];
     return ((checks.where((v) => v).length / checks.length) * 100).round();
   }
-
   void _showEdit() {
     final n = TextEditingController(text: name);
     final h = TextEditingController(text: headline);
@@ -2969,7 +2815,6 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
       ])),
     )).whenComplete(() { n.dispose(); h.dispose(); i.dispose(); a.dispose(); sp.dispose(); loc.dispose(); lang.dispose(); });
   }
-
   void _addItem(String title, List<String> items) {
     final c = TextEditingController();
     showDialog(context: context, builder: (ctx) => AlertDialog(
@@ -2981,7 +2826,6 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
       ],
     )).whenComplete(c.dispose);
   }
-
   void _showVideoPreview(String title) {
     showDialog(context: context, builder: (ctx) => AlertDialog(
       title: LocalizedText('Video Portfolio'),
@@ -2993,7 +2837,6 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
       actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: LocalizedText('बंद करें'))],
     ));
   }
-
   void _showAvatarPreview(String displayName) {
     showDialog(
       context: context,
@@ -3018,7 +2861,6 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
       ),
     );
   }
-
   @override Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(leading: IconButton(tooltip: tr('Menu'), onPressed: () => mainNavigationScaffoldKey.currentState?.openDrawer(), icon: const Icon(Icons.menu)),
       title: LocalizedText('मम परिचयः', style: TextStyle(fontWeight: FontWeight.bold)),
@@ -3085,7 +2927,6 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
       ])),
     ]),
   );
-
   Widget _stat(String value, String label) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
     Text(value, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: navy)),
     Text(label, style: const TextStyle(fontSize: 12, color: Colors.black54)),
@@ -3104,8 +2945,6 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
     ]),
   );
 }
-
-
 // -----------------------------------------------------------------------------
 // V26: Privacy & Security + Help Center (local demo foundation)
 // Support messages and preferences are in-memory until Supabase repositories,
@@ -3118,7 +2957,6 @@ class SupportMessage {
   final String? attachmentName;
   SupportMessage({required this.text, required this.fromUser, DateTime? time, this.attachmentName}) : time = time ?? DateTime.now();
 }
-
 class SupportDemoStore {
   SupportDemoStore._();
   static final SupportDemoStore instance = SupportDemoStore._();
@@ -3130,7 +2968,6 @@ class SupportDemoStore {
   String category = 'General Help';
   bool get hasUserMessage => messages.any((m) => m.fromUser);
 }
-
 class PrivacySecurityScreen extends StatefulWidget {
   const PrivacySecurityScreen({super.key});
   @override State<PrivacySecurityScreen> createState() => _PrivacySecurityScreenState();
@@ -3169,7 +3006,6 @@ class _PrivacySecurityScreenState extends State<PrivacySecurityScreen> {
     ]),
   );
 }
-
 class PasswordSecurityScreen extends StatefulWidget {
   const PasswordSecurityScreen({super.key});
   @override State<PasswordSecurityScreen> createState() => _PasswordSecurityScreenState();
@@ -3209,7 +3045,6 @@ class _PasswordSecurityScreenState extends State<PasswordSecurityScreen> {
     SizedBox(height: 12), LocalizedText('Real account security Supabase Auth aur verified backend policies connect hone ke baad hi active hogi.', style: TextStyle(fontSize: 12, color: Colors.black54)),
   ]));
 }
-
 class HelpCenterScreen extends StatelessWidget {
   final String? initialCategory;
   const HelpCenterScreen({super.key, this.initialCategory});
@@ -3234,7 +3069,6 @@ class HelpCenterScreen extends StatelessWidget {
     SizedBox(height: 12), LocalizedText('Support chat abhi local demo hai. Admin tak real-time messages pahunchane ke liye Supabase backend, admin login aur realtime policies connect karni hongi.', style: TextStyle(fontSize: 12, color: Colors.black54)),
   ]));
 }
-
 class SupportChatScreen extends StatefulWidget {
   final String? initialCategory;
   const SupportChatScreen({super.key, this.initialCategory});
@@ -3278,7 +3112,6 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
     SafeArea(top: false, child: Padding(padding: const EdgeInsets.fromLTRB(8, 6, 8, 8), child: Row(children: [IconButton(onPressed: () => showModalBottomSheet(context: context, builder: (ctx) => SafeArea(child: Wrap(children: [ListTile(leading: const Icon(Icons.image_outlined), title: LocalizedText('Share Image (Demo)'), onTap: () { Navigator.pop(ctx); _send(attachment: 'image_attachment_demo.jpg'); }), ListTile(leading: const Icon(Icons.attach_file), title: LocalizedText('Share Document (Demo)'), onTap: () { Navigator.pop(ctx); _send(attachment: 'support_document_demo.pdf'); })]))), icon: const Icon(Icons.attach_file, color: blue)), Expanded(child: TextField(controller: _controller, minLines: 1, maxLines: 4, decoration: InputDecoration(hintText: tr('Admin ko message likhein...'), filled: true, fillColor: Colors.grey.shade100, border: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide.none), contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10)), onSubmitted: (_) => _send())), SizedBox(width: 6), CircleAvatar(backgroundColor: navy, child: IconButton(onPressed: _send, icon: const Icon(Icons.send, color: gold, size: 19)))]))),
   ]));
 }
-
 class AdminSupportDashboardScreen extends StatefulWidget {
   const AdminSupportDashboardScreen({super.key});
   @override State<AdminSupportDashboardScreen> createState() => _AdminSupportDashboardScreenState();
@@ -3296,10 +3129,6 @@ class _AdminSupportDashboardScreenState extends State<AdminSupportDashboardScree
     LocalizedText('Ye demo admin panel isi device ke local messages dikhata hai. Real admin dashboard ke liye role-based admin authentication aur Supabase realtime setup required hai.', style: TextStyle(fontSize: 12, color: Colors.black54)),
   ]));
 }
-
-
-
-
 // -----------------------------------------------------------------------------
 // V27: Scholar & Teacher Verification (local demo workflow; backend required).
 // -----------------------------------------------------------------------------
@@ -3316,7 +3145,6 @@ class VerificationApplication {
   String status;
   String adminNote = '';
 }
-
 class VerificationDemoStore {
   VerificationDemoStore._();
   static final instance = VerificationDemoStore._();
@@ -3324,12 +3152,10 @@ class VerificationDemoStore {
   int _counter = 1;
   String nextId() => 'SPN-VFY-${DateTime.now().year}-${(_counter++).toString().padLeft(4, '0')}';
 }
-
 class ScholarVerificationScreen extends StatefulWidget {
   const ScholarVerificationScreen({super.key});
   @override State<ScholarVerificationScreen> createState() => _ScholarVerificationScreenState();
 }
-
 class _ScholarVerificationScreenState extends State<ScholarVerificationScreen> {
   static const roles = [
     'Vice Chancellor', 'Pro Vice Chancellor', 'Director', 'Registrar', 'HOD',
@@ -3351,14 +3177,12 @@ class _ScholarVerificationScreenState extends State<ScholarVerificationScreen> {
     if (role == 'PhD Scholar') return VerifiedBadgeStyle.phd;
     return VerifiedBadgeStyle.student;
   }
-
   @override
   void dispose() {
     name.dispose(); institution.dispose(); department.dispose();
     qualification.dispose(); experience.dispose(); email.dispose();
     super.dispose();
   }
-
   void submit() {
     if ([name, institution, department, qualification, experience, email]
         .any((c) => c.text.trim().isEmpty) || documentName.isEmpty) {
@@ -3382,7 +3206,6 @@ class _ScholarVerificationScreenState extends State<ScholarVerificationScreen> {
     setState(() {});
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: LocalizedText('Application submit ho gayi. Ticket ID: $id')));
   }
-
   @override
   Widget build(BuildContext context) {
     final apps = VerificationDemoStore.instance.applications;
@@ -3460,25 +3283,21 @@ class _ScholarVerificationScreenState extends State<ScholarVerificationScreen> {
       ]),
     );
   }
-
   Widget _field(TextEditingController c, String label, {TextInputType keyboard = TextInputType.text}) =>
       Padding(padding: const EdgeInsets.only(bottom: 10), child: TextField(
         controller: c, keyboardType: keyboard,
         decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
       ));
 }
-
 class VerificationAdminScreen extends StatefulWidget {
   const VerificationAdminScreen({super.key});
   @override State<VerificationAdminScreen> createState() => _VerificationAdminScreenState();
 }
-
 class _VerificationAdminScreenState extends State<VerificationAdminScreen> {
   void update(VerificationApplication a, String status) {
     setState(() => a.status = status);
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: LocalizedText('${a.id}: $status (Demo)')));
   }
-
   @override
   Widget build(BuildContext context) {
     final apps = VerificationDemoStore.instance.applications;
@@ -3517,8 +3336,6 @@ class _VerificationAdminScreenState extends State<VerificationAdminScreen> {
     );
   }
 }
-
-
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
   @override State<SettingsScreen> createState() => _SettingsScreenState();
@@ -3529,9 +3346,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool publicProfile = true;
   bool showActivity = true;
   String get language => appLanguage.value;
-
   void _message(String text) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: LocalizedText('$text (Demo)')));
-
   Future<void> _logout() async {
     if (SupabaseConfig.isConfigured) {
       try {
@@ -3542,7 +3357,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _message('Logout');
     }
   }
-
   @override Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: LocalizedText('Settings | सेटिंग्स', style: TextStyle(fontWeight: FontWeight.bold))),
     body: ListView(padding: const EdgeInsets.all(15), children: [
@@ -3576,10 +3390,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       Center(child: LocalizedText('Settings अभी demo session में लागू हैं; स्थायी save के लिए backend आवश्यक होगा।', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: Colors.black45))),
     ]),
   );
-
   Widget _heading(String title) => Padding(padding: const EdgeInsets.only(top: 7, bottom: 4), child: Text(title, style: const TextStyle(color: navy, fontSize: 15, fontWeight: FontWeight.bold)));
 }
-
 // Legacy V7 feed widget retained for compatibility.
 class FeedPost extends StatefulWidget {
   final String name, role, text, tags;
@@ -3600,8 +3412,6 @@ class _FeedPostState extends State<FeedPost> {
     ]),
   ])));
 }
-
-
 class _EmptyInfo extends StatelessWidget {
   final String text;
   const _EmptyInfo(this.text);
