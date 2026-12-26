@@ -3239,7 +3239,23 @@ class _SanskritInstitutionDirectoryScreenState extends State<SanskritInstitution
     appBar: AppBar(title: const Text('Sanskrit Community Directory')),
     body: Column(children: [
       Padding(padding: const EdgeInsets.all(14), child: TextField(controller: controller, onChanged: (_) => setState(() {}), decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'संस्था, शहर या विषय खोजें...'))),
-      SizedBox(height: 45, child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 10), children: ['सभी', 'विश्वविद्यालय', 'विश्वविद्यालय विभाग', 'महाविद्यालय'].map((v) => Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: ChoiceChip(label: Text(v), selected: type == v, onSelected: (_) => setState(() => type = v))).toList())),
+      SizedBox(
+        height: 45,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          children: ['सभी', 'विश्वविद्यालय', 'विश्वविद्यालय विभाग', 'महाविद्यालय']
+              .map((v) => Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: ChoiceChip(
+                      label: Text(v),
+                      selected: type == v,
+                      onSelected: (_) => setState(() => type = v),
+                    ),
+                  ))
+              .toList(),
+        ),
+      ),
       Expanded(child: ListView.builder(padding: const EdgeInsets.all(13), itemCount: filtered.length, itemBuilder: (context, i) {
         final x = filtered[i];
         return Card(color: Colors.white, margin: const EdgeInsets.only(bottom: 10), child: ListTile(
