@@ -122,7 +122,7 @@ class _MainNavigationState extends State<MainNavigation> {
     const HomeFeedScreen(),
     const ConnectionsScreen(),
     const ProfessionalSearchScreen(),
-    const SimpleScreen(title: 'सन्देशाः', subtitle: 'आपकी बातचीत यहाँ दिखाई देगी।', icon: Icons.chat_bubble_outline),
+    const MessagesScreen(),
     const ProfessionalProfileScreen(),
   ];
   @override Widget build(BuildContext context) => Scaffold(
@@ -141,6 +141,196 @@ class _MainNavigationState extends State<MainNavigation> {
   );
 }
 
+
+
+class DemoChat {
+  final String name, role, lastMessage, time;
+  final int unread;
+  final Color avatarColor;
+  DemoChat(this.name, this.role, this.lastMessage, this.time, this.unread, this.avatarColor);
+}
+
+class ChatMessage {
+  final String text, time;
+  final bool mine;
+  ChatMessage(this.text, this.time, this.mine);
+}
+
+class MessagesScreen extends StatefulWidget {
+  const MessagesScreen({super.key});
+  @override State<MessagesScreen> createState() => _MessagesScreenState();
+}
+
+class _MessagesScreenState extends State<MessagesScreen> {
+  String query = '';
+  final chats = <DemoChat>[
+    DemoChat('डॉ. आर्या शर्मा', 'सहायक प्राध्यापक • BHU', 'शोधपत्र का संदर्भ भेज रही हूँ।', '10:42', 2, const Color(0xFF315A86)),
+    DemoChat('आदित्य मिश्रा', 'शोधार्थी • दिल्ली विश्वविद्यालय', 'धन्यवाद! बहुत उपयोगी जानकारी है।', '09:18', 0, const Color(0xFF8A5A36)),
+    DemoChat('प्रो. मीरा नायर', 'प्राध्यापक • केन्द्रीय संस्कृत विश्वविद्यालय', 'कल की संगोष्ठी के विषय में...', 'कल', 1, const Color(0xFF6B568D)),
+    DemoChat('आचार्य विवेक शास्त्री', 'आचार्य • हरिद्वार', 'ॐ नमः। कक्षा का समय निश्चित है।', 'सोम', 0, const Color(0xFF47745B)),
+    DemoChat('काव्या जोशी', 'अनुवादक एवं लेखिका', 'आपका अनुवाद बहुत अच्छा लगा।', 'रवि', 0, const Color(0xFF9A5872)),
+  ];
+
+  @override Widget build(BuildContext context) {
+    final visible = chats.where((c) => '${c.name} ${c.role}'.toLowerCase().contains(query.toLowerCase())).toList();
+    final unreadTotal = chats.fold<int>(0, (sum, c) => sum + c.unread);
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('सन्देशाः', style: TextStyle(fontWeight: FontWeight.bold)),
+        actions: [
+          Padding(padding: const EdgeInsets.only(right: 16), child: Center(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(color: gold.withOpacity(.25), borderRadius: BorderRadius.circular(18)),
+              child: Text('$unreadTotal unread', style: const TextStyle(color: navy, fontSize: 11, fontWeight: FontWeight.bold)),
+            ),
+          )),
+        ],
+      ),
+      body: Column(children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(15, 6, 15, 12),
+          child: TextField(
+            onChanged: (v) => setState(() => query = v),
+            decoration: const InputDecoration(hintText: 'बातचीत या व्यक्ति खोजें...', prefixIcon: Icon(Icons.search)),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 9),
+          child: Row(children: [
+            const Expanded(child: Text('हाल की बातचीत', style: TextStyle(color: navy, fontSize: 17, fontWeight: FontWeight.bold))),
+            Text('${visible.length} chats', style: const TextStyle(color: Colors.black45, fontSize: 12)),
+          ]),
+        ),
+        Expanded(child: visible.isEmpty
+          ? const Center(child: Text('कोई बातचीत नहीं मिली।'))
+          : ListView.separated(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
+              itemCount: visible.length,
+              separatorBuilder: (_, __) => const Divider(height: 1, indent: 76),
+              itemBuilder: (context, index) {
+                final chat = visible[index];
+                return ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
+                  leading: CircleAvatar(radius: 26, backgroundColor: chat.avatarColor, child: Text(chat.name.substring(0, 1), style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.bold))),
+                  title: Text(chat.name, style: const TextStyle(fontWeight: FontWeight.bold, color: navy)),
+                  subtitle: Padding(padding: const EdgeInsets.only(top: 4), child: Text(chat.lastMessage, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: chat.unread > 0 ? navy : Colors.black54, fontWeight: chat.unread > 0 ? FontWeight.w600 : FontWeight.normal))),
+                  trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
+                    Text(chat.time, style: const TextStyle(fontSize: 11, color: Colors.black45)),
+                    const SizedBox(height: 6),
+                    if (chat.unread > 0) Container(width: 20, height: 20, alignment: Alignment.center, decoration: const BoxDecoration(color: navy, shape: BoxShape.circle), child: Text('${chat.unread}', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold))),
+                  ]),
+                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => DemoChatScreen(chat: chat))),
+                );
+              },
+            )),
+      ]),
+    );
+  }
+}
+
+class DemoChatScreen extends StatefulWidget {
+  final DemoChat chat;
+  const DemoChatScreen({super.key, required this.chat});
+  @override State<DemoChatScreen> createState() => _DemoChatScreenState();
+}
+
+class _DemoChatScreenState extends State<DemoChatScreen> {
+  final controller = TextEditingController();
+  final scrollController = ScrollController();
+  late final List<ChatMessage> messages;
+
+  @override void initState() {
+    super.initState();
+    messages = [
+      ChatMessage('नमस्ते! संस्कृत शोध मंच पर आपका स्वागत है।', '10:30', false),
+      ChatMessage('नमस्ते। मैं आपके शोधकार्य के बारे में जानना चाहता/चाहती हूँ।', '10:33', true),
+      ChatMessage(widget.chat.lastMessage, widget.chat.time, false),
+    ];
+  }
+
+  @override void dispose() {
+    controller.dispose();
+    scrollController.dispose();
+    super.dispose();
+  }
+
+  void sendMessage() {
+    final text = controller.text.trim();
+    if (text.isEmpty) return;
+    setState(() {
+      messages.add(ChatMessage(text, TimeOfDay.now().format(context), true));
+      controller.clear();
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (scrollController.hasClients) scrollController.animateTo(
+        scrollController.position.maxScrollExtent,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOut,
+      );
+    });
+  }
+
+  @override Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      titleSpacing: 0,
+      title: Row(children: [
+        CircleAvatar(backgroundColor: widget.chat.avatarColor, child: Text(widget.chat.name.substring(0, 1), style: const TextStyle(color: Colors.white))),
+        const SizedBox(width: 10),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(widget.chat.name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: navy)),
+          Text(widget.chat.role, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: Colors.black54)),
+        ])),
+      ]),
+    ),
+    body: Column(children: [
+      Container(width: double.infinity, padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12), color: gold.withOpacity(.15), child: const Text('यह demo बातचीत है • संदेश केवल इसी डिवाइस सत्र में दिखेंगे', textAlign: TextAlign.center, style: TextStyle(fontSize: 10, color: navy))),
+      Expanded(child: ListView.builder(
+        controller: scrollController,
+        padding: const EdgeInsets.all(14),
+        itemCount: messages.length,
+        itemBuilder: (context, index) {
+          final m = messages[index];
+          return Align(
+            alignment: m.mine ? Alignment.centerRight : Alignment.centerLeft,
+            child: Container(
+              constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .78),
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.fromLTRB(13, 10, 13, 7),
+              decoration: BoxDecoration(
+                color: m.mine ? navy : Colors.white,
+                borderRadius: BorderRadius.only(
+                  topLeft: const Radius.circular(15), topRight: const Radius.circular(15),
+                  bottomLeft: Radius.circular(m.mine ? 15 : 3), bottomRight: Radius.circular(m.mine ? 3 : 15),
+                ),
+                border: m.mine ? null : Border.all(color: Colors.black12),
+              ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Align(alignment: Alignment.centerLeft, child: Text(m.text, style: TextStyle(color: m.mine ? Colors.white : navy, fontSize: 14))),
+                const SizedBox(height: 4),
+                Text(m.time, style: TextStyle(color: m.mine ? Colors.white60 : Colors.black38, fontSize: 9)),
+              ]),
+            ),
+          );
+        },
+      )),
+      SafeArea(top: false, child: Padding(
+        padding: const EdgeInsets.fromLTRB(10, 7, 10, 9),
+        child: Row(children: [
+          Expanded(child: TextField(
+            controller: controller,
+            minLines: 1, maxLines: 4,
+            textInputAction: TextInputAction.send,
+            onSubmitted: (_) => sendMessage(),
+            decoration: InputDecoration(hintText: 'सन्देश लिखें...', contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12), suffixIcon: IconButton(icon: const Icon(Icons.emoji_emotions_outlined), onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Emoji विकल्प जल्द आएगा।')))),
+          )),
+          const SizedBox(width: 7),
+          CircleAvatar(radius: 23, backgroundColor: navy, child: IconButton(onPressed: sendMessage, icon: const Icon(Icons.send_rounded, color: gold, size: 20))),
+        ]),
+      )),
+    ]),
+  );
+}
 
 class NetworkPerson {
   final String name, role, institution, expertise, location;

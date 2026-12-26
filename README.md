@@ -28,3 +28,12 @@ The GitHub Actions workflow in `.github/workflows/build-apk.yml` builds the rele
 - Additional role, location, and institution filters.
 - Profile detail sheet and demo Connect / Follow interactions.
 - All directory data and interactions are demo-only; backend and persistence are not connected yet.
+
+
+## V7 – Messaging & Chat
+- Recent conversation list with demo unread counts and timestamps.
+- Search conversations by contact name or role.
+- Individual chat screen with message bubbles and time labels.
+- Send text messages in the current demo session.
+- Sanskrit/Hindi/English text entry is supported by the device keyboard.
+- This is a local demo only: messages are not stored permanently or sent to another user. Real-time backend is not connected.
