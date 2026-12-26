@@ -523,10 +523,10 @@ class _MainNavigationState extends State<MainNavigation> {
         ListTile(leading: const Icon(Icons.settings_outlined, color: navy), title: const Text('Settings', style: TextStyle(color: navy, fontWeight: FontWeight.w600)), onTap: _openSettings),
         ListTile(leading: const Icon(Icons.info_outline, color: navy), title: const Text('About the Platform', style: TextStyle(color: navy, fontWeight: FontWeight.w600)), onTap: () {
           Navigator.pop(context);
-          showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V18 Supabase Ready', children: const [Text('संस्कृत जगत के विद्यार्थियों, शिक्षकों, शोधकर्ताओं और संस्थानों को जोड़ने का एक मंच।')]);
+          showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V19 Supabase Ready', children: const [Text('संस्कृत जगत के विद्यार्थियों, शिक्षकों, शोधकर्ताओं और संस्थानों को जोड़ने का एक मंच।')]);
         }),
         const Spacer(),
-        const Padding(padding: EdgeInsets.all(14), child: Text('Version 18 • Supabase Ready', style: TextStyle(color: Colors.black45, fontSize: 11))),
+        const Padding(padding: EdgeInsets.all(14), child: Text('Version 19 • Supabase Ready', style: TextStyle(color: Colors.black45, fontSize: 11))),
       ])),
     ),
     body: IndexedStack(index: index, children: pages),
@@ -833,8 +833,23 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
       ]),
     );
   }
+  void _openMemberProfile(NetworkPerson p) {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => PublicProfessionalProfileScreen(person: p)));
+  }
+
   Widget _personCard(NetworkPerson p) => Card(color: Colors.white, margin: const EdgeInsets.only(bottom: 10), child: Padding(padding: const EdgeInsets.all(13), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    Row(crossAxisAlignment: CrossAxisAlignment.start, children: [CircleAvatar(radius: 25, backgroundColor: navy, child: Text(p.name.substring(0, 1), style: const TextStyle(color: gold, fontWeight: FontWeight.bold, fontSize: 20))), const SizedBox(width: 11), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(p.name, style: const TextStyle(fontWeight: FontWeight.bold, color: navy, fontSize: 15)), Text(p.role, style: const TextStyle(color: Colors.black87, fontSize: 13)), const SizedBox(height: 3), Text(p.institution, style: const TextStyle(color: Colors.black54, fontSize: 12)), Text(p.location, style: const TextStyle(color: Colors.black45, fontSize: 11))])), const Icon(Icons.more_horiz, color: Colors.black45)]),
+    Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      GestureDetector(
+        onTap: () => _openMemberProfile(p),
+        child: CircleAvatar(radius: 25, backgroundColor: navy, child: Text(p.name.substring(0, 1), style: const TextStyle(color: gold, fontWeight: FontWeight.bold, fontSize: 20))),
+      ),
+      const SizedBox(width: 11),
+      Expanded(child: InkWell(
+        onTap: () => _openMemberProfile(p),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(p.name, style: const TextStyle(fontWeight: FontWeight.bold, color: navy, fontSize: 15)), Text(p.role, style: const TextStyle(color: Colors.black87, fontSize: 13)), const SizedBox(height: 3), Text(p.institution, style: const TextStyle(color: Colors.black54, fontSize: 12)), Text(p.location, style: const TextStyle(color: Colors.black45, fontSize: 11))]),
+      )),
+      const Icon(Icons.more_horiz, color: Colors.black45)
+    ]),
     const SizedBox(height: 9), Row(children: [const Icon(Icons.auto_awesome_outlined, size: 15, color: blue), const SizedBox(width: 6), Expanded(child: Text(p.expertise, style: const TextStyle(fontSize: 12, color: blue))) ]),
     const Divider(height: 20), Row(children: [Expanded(child: OutlinedButton.icon(onPressed: () => setState(() { p.following = !p.following; _recordDemoNotification(p.following ? 'Following' : 'Unfollowed', '${p.name} के साथ आपकी following स्थिति बदली।', 'connection'); }), icon: Icon(p.following ? Icons.check : Icons.add, size: 17), label: Text(p.following ? 'Following' : 'Follow'), style: OutlinedButton.styleFrom(foregroundColor: navy))), const SizedBox(width: 9), Expanded(child: FilledButton.icon(onPressed: () => setState(() { p.connected = !p.connected; _recordDemoNotification(p.connected ? 'Connection added' : 'Connection removed', '${p.name} के साथ connection स्थिति बदली।', 'connection'); }), icon: Icon(p.connected ? Icons.check : Icons.person_add_alt_1, size: 17), label: Text(p.connected ? 'Connected' : 'Connect'), style: FilledButton.styleFrom(backgroundColor: navy)))])
   ])));
@@ -1025,18 +1040,24 @@ class _ProfessionalSearchScreenState extends State<ProfessionalSearchScreen> {
       padding: const EdgeInsets.all(13),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          CircleAvatar(radius: 25, backgroundColor: navy, child: Text(p.name.substring(0, 1), style: const TextStyle(color: gold, fontSize: 19, fontWeight: FontWeight.bold))),
+          GestureDetector(
+            onTap: () => _openMemberProfile(p),
+            child: CircleAvatar(radius: 25, backgroundColor: navy, child: Text(p.name.substring(0, 1), style: const TextStyle(color: gold, fontSize: 19, fontWeight: FontWeight.bold))),
+          ),
           const SizedBox(width: 11),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(p.name, style: const TextStyle(fontWeight: FontWeight.bold, color: navy, fontSize: 15)),
-            Text(p.role, style: const TextStyle(fontSize: 13)),
-            const SizedBox(height: 3),
-            Text(p.institution, style: const TextStyle(fontSize: 12, color: Colors.black54)),
-            Text(p.location, style: const TextStyle(fontSize: 11, color: Colors.black45)),
-          ])),
+          Expanded(child: InkWell(
+            onTap: () => _openMemberProfile(p),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(p.name, style: const TextStyle(fontWeight: FontWeight.bold, color: navy, fontSize: 15)),
+              Text(p.role, style: const TextStyle(fontSize: 13)),
+              const SizedBox(height: 3),
+              Text(p.institution, style: const TextStyle(fontSize: 12, color: Colors.black54)),
+              Text(p.location, style: const TextStyle(fontSize: 11, color: Colors.black45)),
+            ]),
+          )),
           IconButton(
-            tooltip: 'प्रोफ़ाइल विवरण',
-            onPressed: () => _showDetails(p),
+            tooltip: 'पूरी प्रोफ़ाइल खोलें',
+            onPressed: () => _openMemberProfile(p),
             icon: const Icon(Icons.open_in_new, color: blue),
           ),
         ]),
@@ -1066,7 +1087,15 @@ class _ProfessionalSearchScreenState extends State<ProfessionalSearchScreen> {
     ),
   );
 
+  void _openMemberProfile(NetworkPerson p) {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => PublicProfessionalProfileScreen(person: p)));
+  }
+
   void _showDetails(NetworkPerson p) {
+    _openMemberProfile(p);
+  }
+
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -1803,6 +1832,175 @@ class _JobCollectionScreenState extends State<JobCollectionScreen> {
   }
 }
 
+
+class PublicProfessionalProfileScreen extends StatefulWidget {
+  final NetworkPerson person;
+  const PublicProfessionalProfileScreen({super.key, required this.person});
+
+  @override
+  State<PublicProfessionalProfileScreen> createState() => _PublicProfessionalProfileScreenState();
+}
+
+class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProfileScreen> {
+  void _showAvatarPreview() {
+    showDialog(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        child: GestureDetector(
+          onTap: () => Navigator.pop(ctx),
+          child: Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22)),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              CircleAvatar(
+                radius: 82,
+                backgroundColor: gold,
+                child: CircleAvatar(
+                  radius: 76,
+                  backgroundColor: navy,
+                  child: Text(widget.person.name.substring(0, 1),
+                      style: const TextStyle(fontSize: 68, color: gold, fontWeight: FontWeight.bold)),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(widget.person.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: navy)),
+              const SizedBox(height: 4),
+              const Text('Demo profile image', style: TextStyle(color: Colors.black54, fontSize: 12)),
+              const SizedBox(height: 8),
+              const Text('बंद करने के लिए टैप करें', style: TextStyle(color: Colors.black45, fontSize: 11)),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.person;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Professional Profile'),
+        actions: [
+          IconButton(
+            tooltip: 'Share profile',
+            onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Profile link copied (Demo).')),
+            ),
+            icon: const Icon(Icons.share_outlined),
+          ),
+        ],
+      ),
+      body: ListView(
+        children: [
+          Stack(clipBehavior: Clip.none, children: [
+            Container(
+              height: 138,
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(colors: [navy, blue]),
+                borderRadius: BorderRadius.vertical(bottom: Radius.circular(22)),
+              ),
+            ),
+            Positioned(
+              left: 20,
+              bottom: -43,
+              child: GestureDetector(
+                onTap: _showAvatarPreview,
+                child: CircleAvatar(
+                  radius: 49,
+                  backgroundColor: gold,
+                  child: CircleAvatar(
+                    radius: 45,
+                    backgroundColor: navy,
+                    child: Text(p.name.substring(0, 1),
+                        style: const TextStyle(fontSize: 38, color: gold, fontWeight: FontWeight.bold)),
+                  ),
+                ),
+              ),
+            ),
+            const Positioned(right: 18, bottom: 12, child: Icon(Icons.public, color: gold, size: 25)),
+          ]),
+          const SizedBox(height: 54),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(p.name, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: navy)),
+              const SizedBox(height: 4),
+              Text(p.role, style: const TextStyle(fontSize: 15, color: Colors.black87)),
+              const SizedBox(height: 5),
+              Text(p.institution, style: const TextStyle(color: Colors.black54)),
+              const SizedBox(height: 5),
+              Row(children: [
+                const Icon(Icons.location_on_outlined, size: 16, color: Colors.black54),
+                const SizedBox(width: 4),
+                Text(p.location, style: const TextStyle(color: Colors.black54)),
+              ]),
+              const SizedBox(height: 12),
+              Text(p.expertise, style: const TextStyle(color: blue, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 16),
+              Row(children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => setState(() {
+                      p.following = !p.following;
+                      _recordDemoNotification(
+                        p.following ? 'Following' : 'Unfollowed',
+                        '${p.name} के साथ आपकी following स्थिति बदली।',
+                        'connection',
+                      );
+                    }),
+                    icon: Icon(p.following ? Icons.check : Icons.add),
+                    label: Text(p.following ? 'Following' : 'Follow'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(backgroundColor: navy),
+                    onPressed: () => setState(() {
+                      p.connected = !p.connected;
+                      _recordDemoNotification(
+                        p.connected ? 'Connection added' : 'Connection removed',
+                        '${p.name} के साथ connection स्थिति बदली।',
+                        'connection',
+                      );
+                    }),
+                    icon: Icon(p.connected ? Icons.check : Icons.person_add_alt_1),
+                    label: Text(p.connected ? 'Connected' : 'Connect'),
+                  ),
+                ),
+              ]),
+              const SizedBox(height: 18),
+              _publicSection('विशेषज्ञता', p.expertise),
+              _publicSection('संस्था', p.institution),
+              _publicSection('स्थान', p.location),
+              _publicSection('प्रोफ़ाइल परिचय', 'यह demo public profile है। सदस्य का विस्तृत परिचय, शिक्षा, अनुभव और प्रकाशन backend connect होने पर वास्तविक profile data से दिखेंगे।'),
+              const SizedBox(height: 24),
+            ]),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _publicSection(String title, String value) => Container(
+    width: double.infinity,
+    margin: const EdgeInsets.only(bottom: 11),
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: Colors.black12),
+    ),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(title, style: const TextStyle(fontWeight: FontWeight.bold, color: navy)),
+      const SizedBox(height: 6),
+      Text(value, style: const TextStyle(height: 1.4)),
+    ]),
+  );
+}
+
 class ProfessionalProfileScreen extends StatefulWidget {
   const ProfessionalProfileScreen({super.key});
   @override State<ProfessionalProfileScreen> createState() => _ProfessionalProfileScreenState();
@@ -1901,6 +2099,31 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
     ));
   }
 
+  void _showAvatarPreview(String displayName) {
+    showDialog(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        child: GestureDetector(
+          onTap: () => Navigator.pop(ctx),
+          child: Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22)),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const CircleAvatar(radius: 82, backgroundColor: gold, child: CircleAvatar(radius: 76, backgroundColor: cream, child: Icon(Icons.person, size: 92, color: navy))),
+              const SizedBox(height: 14),
+              Text(displayName, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: navy)),
+              const SizedBox(height: 4),
+              const Text('Demo profile image', style: TextStyle(color: Colors.black54, fontSize: 12)),
+              const SizedBox(height: 8),
+              const Text('बंद करने के लिए टैप करें', style: TextStyle(color: Colors.black45, fontSize: 11)),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(leading: IconButton(tooltip: 'Menu', onPressed: () => mainNavigationScaffoldKey.currentState?.openDrawer(), icon: const Icon(Icons.menu)),
       title: const Text('मम परिचयः', style: TextStyle(fontWeight: FontWeight.bold)),
@@ -1908,7 +2131,14 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
     body: ListView(children: [
       Stack(clipBehavior: Clip.none, children: [
         Container(height: 145, decoration: const BoxDecoration(gradient: LinearGradient(colors: [navy, blue]), borderRadius: BorderRadius.vertical(bottom: Radius.circular(22)))),
-        const Positioned(left: 20, bottom: -42, child: CircleAvatar(radius: 48, backgroundColor: gold, child: CircleAvatar(radius: 44, backgroundColor: Colors.white, child: Icon(Icons.person, size: 54, color: navy)))),
+        Positioned(
+          left: 20,
+          bottom: -42,
+          child: GestureDetector(
+            onTap: () => _showAvatarPreview(name),
+            child: const CircleAvatar(radius: 48, backgroundColor: gold, child: CircleAvatar(radius: 44, backgroundColor: Colors.white, child: Icon(Icons.person, size: 54, color: navy))),
+          ),
+        ),
         const Positioned(right: 18, bottom: 12, child: Icon(Icons.verified, color: gold, size: 25)),
       ]),
       const SizedBox(height: 52),
@@ -2014,7 +2244,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       }),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.lock_outline, color: navy), title: const Text('Password & Security'), subtitle: const Text('Account security options'), trailing: const Icon(Icons.chevron_right), onTap: () => _message('Password & Security screen जल्द आएगी')),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.help_outline, color: navy), title: const Text('Help & Support'), subtitle: const Text('सहायता और सामान्य प्रश्न'), trailing: const Icon(Icons.chevron_right), onTap: () => _message('Help & Support')),
-      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.info_outline, color: navy), title: const Text('About'), subtitle: const Text('Sanskrit Professional Network • V18 Supabase Ready'), trailing: const Icon(Icons.chevron_right), onTap: () => showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V18 Supabase Ready')),
+      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.info_outline, color: navy), title: const Text('About'), subtitle: const Text('Sanskrit Professional Network • V19 Supabase Ready'), trailing: const Icon(Icons.chevron_right), onTap: () => showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V19 Supabase Ready')),
       const SizedBox(height: 14),
       SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: _logout, icon: const Icon(Icons.logout), label: const Text('Logout (Demo)'))),
       const SizedBox(height: 20),
