@@ -1,14 +1,14 @@
 # Sanskrit Professional Network
+Sanskrit-first professional networking platform for students, teachers, researchers, acharyas, authors and institutions.
 
-Sanskrit-first professional networking app for students, teachers, researchers, acharyas, authors and institutions.
+## Current demo screens
+- Animated splash screen and logo
+- Sanskrit / Hindi / English selection
+- Login and registration demo UI with professional role selection
+- Home feed with sample Sanskrit community posts
+- Like interaction on sample posts
+- Bottom navigation: Home, Connections, Search, Messages, Profile
 
-## Current demo
-- Animated splash screen with working brand logo
-- Language selection (Sanskrit, Hindi, English)
-- Login / Registration UI
-- Professional role selection
+Authentication, real posting, comments, sharing, chat, profiles and backend are not connected yet; these are demo UI foundations.
 
-Note: Authentication and backend services are demo placeholders and are not connected yet.
-
-## Build
-GitHub Actions workflow: `.github/workflows/build-apk.yml`
+Build APK using GitHub Actions: `.github/workflows/build-apk.yml`.
