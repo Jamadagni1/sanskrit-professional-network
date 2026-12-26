@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 
-// V12: V9/V10 UI retained + separate Demo/Backend source and repository layer.
+// V13: V12 features retained + Android launcher icon configuration support.
+// Launcher icon source: assets/sanskrit_network_logo.png (configured in pubspec.yaml).
+// Demo remains active; backend remains separate and unconnected.
 // Demo is active. Feature repositories are separated from UI for future migration. Existing sample interactions remain local/in-memory and reset
 // when the app restarts. BackendDataSource is a future integration boundary.
 void main() => runApp(const SanskritNetworkApp());
