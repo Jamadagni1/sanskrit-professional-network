@@ -2772,7 +2772,7 @@ class VerificationApplication {
   final String id, name, designation, institution, department;
   final String qualification, experience, email, documentName, badgeType;
   String status;
-  String adminNote;
+  String adminNote = '';
 }
 
 class VerificationDemoStore {
