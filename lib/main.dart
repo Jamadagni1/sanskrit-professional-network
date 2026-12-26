@@ -2,7 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-// V17: V16 features retained + saved posts, feed filters, and a dedicated notifications center.
+// V18: V17 features retained + searchable jobs, job-type filters, saved jobs, and application tracking.
 // Launcher icon source: assets/sanskrit_network_logo.png (configured in pubspec.yaml).
 // Supabase credentials are intentionally blank. Demo data remains active until the final connection step.
 // Demo is active. Feature repositories are separated from UI for future migration. Existing sample interactions remain local/in-memory and reset
@@ -523,10 +523,10 @@ class _MainNavigationState extends State<MainNavigation> {
         ListTile(leading: const Icon(Icons.settings_outlined, color: navy), title: const Text('Settings', style: TextStyle(color: navy, fontWeight: FontWeight.w600)), onTap: _openSettings),
         ListTile(leading: const Icon(Icons.info_outline, color: navy), title: const Text('About the Platform', style: TextStyle(color: navy, fontWeight: FontWeight.w600)), onTap: () {
           Navigator.pop(context);
-          showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V17 Supabase Ready', children: const [Text('संस्कृत जगत के विद्यार्थियों, शिक्षकों, शोधकर्ताओं और संस्थानों को जोड़ने का एक मंच।')]);
+          showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V18 Supabase Ready', children: const [Text('संस्कृत जगत के विद्यार्थियों, शिक्षकों, शोधकर्ताओं और संस्थानों को जोड़ने का एक मंच।')]);
         }),
         const Spacer(),
-        const Padding(padding: EdgeInsets.all(14), child: Text('Version 17 • Supabase Ready', style: TextStyle(color: Colors.black45, fontSize: 11))),
+        const Padding(padding: EdgeInsets.all(14), child: Text('Version 18 • Supabase Ready', style: TextStyle(color: Colors.black45, fontSize: 11))),
       ])),
     ),
     body: IndexedStack(index: index, children: pages),
@@ -1528,8 +1528,9 @@ class DemoJob {
   final String title, organization, location, type, salary, description;
   int applicants;
   bool applied;
+  bool saved;
   DemoJob(this.title, this.organization, this.location, this.type, this.salary, this.description,
-      {this.applicants = 0, this.applied = false});
+      {this.applicants = 0, this.applied = false, this.saved = false});
 }
 
 class JobsScreen extends StatefulWidget {
@@ -1538,6 +1539,8 @@ class JobsScreen extends StatefulWidget {
 }
 
 class _JobsScreenState extends State<JobsScreen> {
+  final TextEditingController _searchController = TextEditingController();
+  String _typeFilter = 'सभी';
   final List<DemoJob> jobs = _repositoryList<DemoJob>(AppRepositories.instance.jobs, [
     DemoJob('सहायक संस्कृत शिक्षक', 'आर्य गुरुकुल अकादमी', 'वाराणसी, उत्तर प्रदेश', 'Full-time', '₹25,000–₹35,000 / माह', 'विद्यालय स्तर पर संस्कृत भाषा, व्याकरण और साहित्य पढ़ाना।', applicants: 12),
     DemoJob('संस्कृत शोध सहायक', 'भारतीय भाषा अनुसंधान केंद्र', 'नई दिल्ली', 'Research', '₹30,000 / माह', 'पाण्डुलिपि सूचीकरण, संदर्भ संकलन और शोध परियोजना में सहयोग।', applicants: 8),
@@ -1545,6 +1548,37 @@ class _JobsScreenState extends State<JobsScreen> {
     DemoJob('संस्कृत कंटेंट राइटर', 'ज्ञानभारती प्रकाशन', 'जयपुर', 'Freelance', 'Project-based', 'शैक्षणिक लेख, अनुवाद, प्रश्नोत्तरी और डिजिटल सामग्री तैयार करना।', applicants: 5),
     DemoJob('वेद एवं दर्शन अतिथि व्याख्याता', 'राष्ट्रीय अध्ययन संस्थान', 'हरिद्वार', 'Contract', '₹2,000 / व्याख्यान', 'वेद, उपनिषद और भारतीय दर्शन पर व्याख्यान देना।', applicants: 3),
   ]);
+
+  List<DemoJob> get _filteredJobs {
+    final q = _searchController.text.trim().toLowerCase();
+    return jobs.where((job) {
+      final matchesText = q.isEmpty ||
+          '${job.title} ${job.organization} ${job.location} ${job.description} ${job.type}'
+              .toLowerCase().contains(q);
+      final matchesType = _typeFilter == 'सभी' || job.type == _typeFilter;
+      return matchesText && matchesType;
+    }).toList();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _openCollection({required bool saved}) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => JobCollectionScreen(
+          title: saved ? 'Saved Jobs | सुरक्षित नौकरियाँ' : 'My Applications | मेरे आवेदन',
+          jobs: jobs,
+          showSaved: saved,
+        ),
+      ),
+    ).then((_) => setState(() {}));
+  }
+
   void _postJob() {
     final title = TextEditingController(), org = TextEditingController(), desc = TextEditingController();
     showModalBottomSheet(context: context, isScrollControlled: true, builder: (ctx) => Padding(
@@ -1565,28 +1599,34 @@ class _JobsScreenState extends State<JobsScreen> {
       ]),
     )).whenComplete(() { title.dispose(); org.dispose(); desc.dispose(); });
   }
+
   void _apply(DemoJob job) {
     setState(() { job.applied = !job.applied; job.applicants += job.applied ? 1 : -1; });
     if (job.applied) _recordDemoNotification('Job application', 'आपने ${job.title} के लिए आवेदन किया।', 'job');
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(job.applied ? 'Application भेज दी गई। (Demo)' : 'Application वापस ले ली गई।')));
   }
-  @override Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(leading: IconButton(tooltip: 'Menu', onPressed: () => mainNavigationScaffoldKey.currentState?.openDrawer(), icon: const Icon(Icons.menu)), title: const Text('Jobs & Opportunities', style: TextStyle(fontWeight: FontWeight.bold)),
-      actions: [IconButton(onPressed: _postJob, icon: const Icon(Icons.add_box_outlined), tooltip: 'Post a Job')]),
-    body: ListView(padding: const EdgeInsets.all(14), children: [
-      Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(gradient: const LinearGradient(colors: [navy, blue]), borderRadius: BorderRadius.circular(16)),
-        child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('संस्कृत जगत में अपना अगला अवसर खोजें', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-          SizedBox(height: 6), Text('Teaching • Research • Translation • Content • Online Classes', style: TextStyle(color: Colors.white70, fontSize: 12)),
-        ])),
-      const SizedBox(height: 14),
-      Row(children: [const Expanded(child: Text('उपलब्ध अवसर', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: navy))), Text('${jobs.length} Jobs', style: const TextStyle(color: Colors.black54))]),
-      const SizedBox(height: 8),
-      ...jobs.map((job) => Card(color: Colors.white, margin: const EdgeInsets.only(bottom: 11), child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [const CircleAvatar(backgroundColor: cream, child: Icon(Icons.work_outline, color: navy)), const SizedBox(width: 10), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(job.title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: navy)),
-          Text(job.organization, style: const TextStyle(color: Colors.black54)),
-        ])), Chip(label: Text(job.type, style: const TextStyle(fontSize: 10)), visualDensity: VisualDensity.compact)]),
+
+  Widget _jobCard(DemoJob job) => Card(
+    color: Colors.white,
+    margin: const EdgeInsets.only(bottom: 11),
+    child: Padding(
+      padding: const EdgeInsets.all(14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const CircleAvatar(backgroundColor: cream, child: Icon(Icons.work_outline, color: navy)),
+          const SizedBox(width: 10),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(job.title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: navy)),
+            Text(job.organization, style: const TextStyle(color: Colors.black54)),
+          ])),
+          IconButton(
+            tooltip: job.saved ? 'Remove saved job' : 'Save job',
+            onPressed: () => setState(() => job.saved = !job.saved),
+            icon: Icon(job.saved ? Icons.bookmark : Icons.bookmark_border,
+                color: job.saved ? blue : Colors.black54),
+          ),
+          Chip(label: Text(job.type, style: const TextStyle(fontSize: 10)), visualDensity: VisualDensity.compact),
+        ]),
         const SizedBox(height: 8),
         Text(job.description, style: const TextStyle(height: 1.35)),
         const SizedBox(height: 9),
@@ -1596,13 +1636,171 @@ class _JobsScreenState extends State<JobsScreen> {
           _jobInfo(Icons.people_outline, '${job.applicants} applicants'),
         ]),
         const SizedBox(height: 10),
-        SizedBox(width: double.infinity, child: FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: navy),
-          onPressed: () => _apply(job), icon: Icon(job.applied ? Icons.check : Icons.send),
-          label: Text(job.applied ? 'Applied • Withdraw' : 'Apply Now'))),
-      ])))),
+        SizedBox(width: double.infinity, child: FilledButton.icon(
+          style: FilledButton.styleFrom(backgroundColor: navy),
+          onPressed: () => _apply(job),
+          icon: Icon(job.applied ? Icons.check : Icons.send),
+          label: Text(job.applied ? 'Applied • Withdraw' : 'Apply Now'),
+        )),
+      ]),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      leading: IconButton(tooltip: 'Menu', onPressed: () => mainNavigationScaffoldKey.currentState?.openDrawer(), icon: const Icon(Icons.menu)),
+      title: const Text('Jobs & Opportunities', style: TextStyle(fontWeight: FontWeight.bold)),
+      actions: [
+        PopupMenuButton<String>(
+          tooltip: 'Career tools',
+          onSelected: (value) {
+            if (value == 'saved') _openCollection(saved: true);
+            if (value == 'applications') _openCollection(saved: false);
+          },
+          itemBuilder: (_) => const [
+            PopupMenuItem(value: 'saved', child: ListTile(leading: Icon(Icons.bookmark_outline), title: Text('Saved Jobs'), contentPadding: EdgeInsets.zero)),
+            PopupMenuItem(value: 'applications', child: ListTile(leading: Icon(Icons.assignment_outlined), title: Text('My Applications'), contentPadding: EdgeInsets.zero)),
+          ],
+        ),
+        IconButton(onPressed: _postJob, icon: const Icon(Icons.add_box_outlined), tooltip: 'Post a Job'),
+      ],
+    ),
+    body: ListView(padding: const EdgeInsets.all(14), children: [
+      Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(gradient: const LinearGradient(colors: [navy, blue]), borderRadius: BorderRadius.circular(16)),
+        child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('संस्कृत जगत में अपना अगला अवसर खोजें', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+          SizedBox(height: 6), Text('Teaching • Research • Translation • Content • Online Classes', style: TextStyle(color: Colors.white70, fontSize: 12)),
+        ])),
+      const SizedBox(height: 14),
+      TextField(
+        controller: _searchController,
+        onChanged: (_) => setState(() {}),
+        decoration: InputDecoration(
+          hintText: 'Job, संस्था, स्थान या skill खोजें...',
+          prefixIcon: const Icon(Icons.search),
+          suffixIcon: _searchController.text.isEmpty
+              ? null
+              : IconButton(onPressed: () => setState(() => _searchController.clear()), icon: const Icon(Icons.close)),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+        ),
+      ),
+      const SizedBox(height: 10),
+      SizedBox(
+        height: 42,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          children: ['सभी', 'Full-time', 'Part-time', 'Research', 'Freelance', 'Contract', 'Demo'].map((type) => Padding(
+            padding: const EdgeInsets.only(right: 7),
+            child: ChoiceChip(
+              label: Text(type),
+              selected: _typeFilter == type,
+              selectedColor: navy,
+              labelStyle: TextStyle(color: _typeFilter == type ? gold : navy, fontWeight: FontWeight.w600),
+              onSelected: (_) => setState(() => _typeFilter = type),
+            ),
+          )).toList(),
+        ),
+      ),
+      const SizedBox(height: 12),
+      Row(children: [
+        const Expanded(child: Text('उपलब्ध अवसर', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: navy))),
+        Text('${_filteredJobs.length} / ${jobs.length} Jobs', style: const TextStyle(color: Colors.black54)),
+      ]),
+      const SizedBox(height: 8),
+      if (_filteredJobs.isEmpty)
+        const Padding(
+          padding: EdgeInsets.all(28),
+          child: Center(child: Text('कोई Job नहीं मिली। Search या filter बदलकर देखें।', textAlign: TextAlign.center)),
+        )
+      else
+        ..._filteredJobs.map(_jobCard),
     ]),
   );
+
   Widget _jobInfo(IconData icon, String text) => Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 15, color: blue), const SizedBox(width: 4), Text(text, style: const TextStyle(fontSize: 11, color: Colors.black54))]);
+}
+
+class JobCollectionScreen extends StatefulWidget {
+  final String title;
+  final List<DemoJob> jobs;
+  final bool showSaved;
+  const JobCollectionScreen({
+    super.key,
+    required this.title,
+    required this.jobs,
+    required this.showSaved,
+  });
+
+  @override
+  State<JobCollectionScreen> createState() => _JobCollectionScreenState();
+}
+
+class _JobCollectionScreenState extends State<JobCollectionScreen> {
+  @override
+  Widget build(BuildContext context) {
+    final items = widget.jobs.where((job) => widget.showSaved ? job.saved : job.applied).toList();
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.title)),
+      body: items.isEmpty
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(28),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(widget.showSaved ? Icons.bookmark_border : Icons.assignment_outlined, size: 58, color: Colors.black26),
+                  const SizedBox(height: 12),
+                  Text(
+                    widget.showSaved ? 'अभी कोई Job सुरक्षित नहीं है।' : 'अभी आपने किसी Job के लिए आवेदन नहीं किया है।',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: navy),
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    widget.showSaved ? 'Jobs screen पर bookmark दबाकर Job यहाँ जोड़ें।' : 'Jobs screen से Apply Now दबाने पर आवेदन यहाँ दिखेगा।',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.black54),
+                  ),
+                ]),
+              ),
+            )
+          : ListView.builder(
+              padding: const EdgeInsets.all(14),
+              itemCount: items.length,
+              itemBuilder: (context, index) {
+                final job = items[index];
+                return Card(
+                  color: Colors.white,
+                  margin: const EdgeInsets.only(bottom: 11),
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(job.title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: navy)),
+                      Text(job.organization, style: const TextStyle(color: Colors.black54)),
+                      const SizedBox(height: 8),
+                      Text('${job.location} • ${job.type}'),
+                      Text(job.salary, style: const TextStyle(color: blue, fontWeight: FontWeight.w600)),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton.icon(
+                          onPressed: () => setState(() {
+                            if (widget.showSaved) {
+                              job.saved = false;
+                            } else {
+                              job.applied = false;
+                              if (job.applicants > 0) job.applicants--;
+                            }
+                          }),
+                          icon: Icon(widget.showSaved ? Icons.bookmark_remove_outlined : Icons.undo),
+                          label: Text(widget.showSaved ? 'Remove saved' : 'Withdraw application'),
+                        ),
+                      ),
+                    ]),
+                  ),
+                );
+              },
+            ),
+    );
+  }
 }
 
 class ProfessionalProfileScreen extends StatefulWidget {
@@ -1816,7 +2014,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       }),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.lock_outline, color: navy), title: const Text('Password & Security'), subtitle: const Text('Account security options'), trailing: const Icon(Icons.chevron_right), onTap: () => _message('Password & Security screen जल्द आएगी')),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.help_outline, color: navy), title: const Text('Help & Support'), subtitle: const Text('सहायता और सामान्य प्रश्न'), trailing: const Icon(Icons.chevron_right), onTap: () => _message('Help & Support')),
-      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.info_outline, color: navy), title: const Text('About'), subtitle: const Text('Sanskrit Professional Network • V17 Supabase Ready'), trailing: const Icon(Icons.chevron_right), onTap: () => showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V17 Supabase Ready')),
+      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.info_outline, color: navy), title: const Text('About'), subtitle: const Text('Sanskrit Professional Network • V18 Supabase Ready'), trailing: const Icon(Icons.chevron_right), onTap: () => showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V18 Supabase Ready')),
       const SizedBox(height: 14),
       SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: _logout, icon: const Icon(Icons.logout), label: const Text('Logout (Demo)'))),
       const SizedBox(height: 20),
