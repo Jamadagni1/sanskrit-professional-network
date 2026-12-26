@@ -19,3 +19,12 @@ This is a UI/demo build. Login, profile saving, network actions, posts and messa
 
 ## Build
 The GitHub Actions workflow in `.github/workflows/build-apk.yml` builds the release APK.
+
+
+## V6 – Professional Search
+- Sanskrit-first professional directory with sample profiles.
+- Search by name, role, expertise, institution, and location.
+- Category chips for students, teachers, researchers, acharyas, authors, and institutions.
+- Additional role, location, and institution filters.
+- Profile detail sheet and demo Connect / Follow interactions.
+- All directory data and interactions are demo-only; backend and persistence are not connected yet.

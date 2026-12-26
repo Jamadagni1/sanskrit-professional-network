@@ -121,7 +121,7 @@ class _MainNavigationState extends State<MainNavigation> {
   late final pages = [
     const HomeFeedScreen(),
     const ConnectionsScreen(),
-    const SimpleScreen(title: 'अन्वेषणम्', subtitle: 'विद्यार्थी, शिक्षक, शोधकर्ता और संस्थाएँ खोजें।', icon: Icons.search),
+    const ProfessionalSearchScreen(),
     const SimpleScreen(title: 'सन्देशाः', subtitle: 'आपकी बातचीत यहाँ दिखाई देगी।', icon: Icons.chat_bubble_outline),
     const ProfessionalProfileScreen(),
   ];
@@ -205,6 +205,272 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
     const SizedBox(height: 9), Row(children: [const Icon(Icons.auto_awesome_outlined, size: 15, color: blue), const SizedBox(width: 6), Expanded(child: Text(p.expertise, style: const TextStyle(fontSize: 12, color: blue))) ]),
     const Divider(height: 20), Row(children: [Expanded(child: OutlinedButton.icon(onPressed: () => setState(() => p.following = !p.following), icon: Icon(p.following ? Icons.check : Icons.add, size: 17), label: Text(p.following ? 'Following' : 'Follow'), style: OutlinedButton.styleFrom(foregroundColor: navy))), const SizedBox(width: 9), Expanded(child: FilledButton.icon(onPressed: () => setState(() => p.connected = !p.connected), icon: Icon(p.connected ? Icons.check : Icons.person_add_alt_1, size: 17), label: Text(p.connected ? 'Connected' : 'Connect'), style: FilledButton.styleFrom(backgroundColor: navy)))])
   ])));
+}
+
+
+class ProfessionalSearchScreen extends StatefulWidget {
+  const ProfessionalSearchScreen({super.key});
+  @override State<ProfessionalSearchScreen> createState() => _ProfessionalSearchScreenState();
+}
+
+class _ProfessionalSearchScreenState extends State<ProfessionalSearchScreen> {
+  final TextEditingController searchController = TextEditingController();
+  String category = 'सभी';
+  String roleFilter = 'सभी भूमिकाएँ';
+  String locationFilter = 'सभी स्थान';
+  String institutionFilter = 'सभी संस्थाएँ';
+
+  final List<NetworkPerson> directory = [
+    NetworkPerson('डॉ. आर्या शर्मा', 'सहायक प्राध्यापक', 'काशी हिन्दू विश्वविद्यालय', 'संस्कृत साहित्य • काव्यशास्त्र', 'वाराणसी', connected: true),
+    NetworkPerson('आदित्य मिश्रा', 'शोधार्थी', 'दिल्ली विश्वविद्यालय', 'पाणिनीय व्याकरण • भाषा-विज्ञान', 'दिल्ली'),
+    NetworkPerson('प्रो. मीरा नायर', 'प्राध्यापक', 'केन्द्रीय संस्कृत विश्वविद्यालय', 'वेद • दर्शन • अनुसन्धान', 'नई दिल्ली'),
+    NetworkPerson('आचार्य विवेक शास्त्री', 'आचार्य', 'गुरुकुल संस्कृत महाविद्यालय', 'वेदाध्ययन • संस्कृत संभाषण', 'हरिद्वार'),
+    NetworkPerson('काव्या जोशी', 'अनुवादक एवं लेखिका', 'स्वतंत्र शोधकर्ता', 'अनुवाद • संस्कृत कम्प्यूटेशन', 'पुणे'),
+    NetworkPerson('डॉ. नितिन कुलकर्णी', 'शोधकर्ता', 'राष्ट्रीय संस्कृत संस्थान', 'न्याय दर्शन • पाण्डुलिपि अध्ययन', 'जयपुर'),
+    NetworkPerson('संस्कृत अध्ययन केंद्र', 'शैक्षणिक संस्था', 'स्वतंत्र संस्था', 'शिक्षा • ऑनलाइन पाठ्यक्रम', 'भारत'),
+    NetworkPerson('राघव त्रिपाठी', 'विद्यार्थी', 'सम्पूर्णानन्द संस्कृत विश्वविद्यालय', 'ज्योतिष • धर्मशास्त्र', 'वाराणसी'),
+    NetworkPerson('प्रो. शालिनी वर्मा', 'विभागाध्यक्ष', 'राजस्थान संस्कृत विश्वविद्यालय', 'मीमांसा • वेद अध्ययन', 'जयपुर'),
+    NetworkPerson('माधव शुक्ल', 'कवि एवं लेखक', 'स्वतंत्र लेखक', 'संस्कृत काव्य • रचनात्मक लेखन', 'लखनऊ'),
+    NetworkPerson('डॉ. स्नेहा रेड्डी', 'सहायक प्राध्यापक', 'उस्मानिया विश्वविद्यालय', 'संस्कृत नाटक • साहित्य', 'हैदराबाद'),
+    NetworkPerson('भारतीय संस्कृत शोध परिषद्', 'शोध संस्था', 'राष्ट्रीय संस्था', 'शोध • पाण्डुलिपि • प्रकाशन', 'नई दिल्ली'),
+  ];
+
+  List<NetworkPerson> get results {
+    final q = searchController.text.trim().toLowerCase();
+    return directory.where((p) {
+      final haystack = '${p.name} ${p.role} ${p.institution} ${p.expertise} ${p.location}'.toLowerCase();
+      final textMatch = q.isEmpty || haystack.contains(q);
+      final roleMatch = roleFilter == 'सभी भूमिकाएँ' || p.role.contains(roleFilter);
+      final locationMatch = locationFilter == 'सभी स्थान' || p.location == locationFilter;
+      final institutionMatch = institutionFilter == 'सभी संस्थाएँ' || p.institution.contains(institutionFilter);
+      final categoryMatch = category == 'सभी' ||
+          (category == 'विद्यार्थी' && p.role.contains('विद्यार्थी')) ||
+          (category == 'शिक्षक' && (p.role.contains('प्राध्यापक') || p.role.contains('शिक्षक') || p.role.contains('विभागाध्यक्ष'))) ||
+          (category == 'शोधकर्ता' && (p.role.contains('शोध') || p.expertise.contains('शोध'))) ||
+          (category == 'आचार्य' && p.role.contains('आचार्य')) ||
+          (category == 'लेखक' && (p.role.contains('लेखक') || p.role.contains('कवि') || p.role.contains('अनुवादक'))) ||
+          (category == 'संस्थाएँ' && (p.role.contains('संस्था') || p.role.contains('परिषद्')));
+      return textMatch && roleMatch && locationMatch && institutionMatch && categoryMatch;
+    }).toList();
+  }
+
+  @override
+  void dispose() {
+    searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final found = results;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('व्यावसायिक अन्वेषणम्', style: TextStyle(fontWeight: FontWeight.bold)),
+        actions: [
+          IconButton(
+            tooltip: 'फ़िल्टर साफ़ करें',
+            onPressed: () => setState(() {
+              searchController.clear();
+              category = 'सभी';
+              roleFilter = 'सभी भूमिकाएँ';
+              locationFilter = 'सभी स्थान';
+              institutionFilter = 'सभी संस्थाएँ';
+            }),
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+      ),
+      body: Column(children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(15, 5, 15, 10),
+          child: TextField(
+            controller: searchController,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              hintText: 'नाम, विषय, संस्था या स्थान खोजें...',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: searchController.text.isEmpty ? null : IconButton(
+                onPressed: () { searchController.clear(); setState(() {}); },
+                icon: const Icon(Icons.close),
+              ),
+            ),
+          ),
+        ),
+        SizedBox(
+          height: 48,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            children: ['सभी', 'विद्यार्थी', 'शिक्षक', 'शोधकर्ता', 'आचार्य', 'लेखक', 'संस्थाएँ'].map((item) =>
+              Padding(
+                padding: const EdgeInsets.only(right: 7),
+                child: ChoiceChip(
+                  label: Text(item),
+                  selected: category == item,
+                  selectedColor: navy,
+                  labelStyle: TextStyle(color: category == item ? gold : navy, fontWeight: FontWeight.w600),
+                  onSelected: (_) => setState(() => category = item),
+                ),
+              ),
+            ).toList(),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(15, 7, 15, 8),
+          child: Row(children: [
+            const Icon(Icons.tune, color: blue, size: 19),
+            const SizedBox(width: 7),
+            const Expanded(child: Text('विस्तृत फ़िल्टर', style: TextStyle(fontWeight: FontWeight.bold, color: navy))),
+            Text('${found.length} परिणाम', style: const TextStyle(color: Colors.black54, fontSize: 12)),
+          ]),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: Wrap(spacing: 8, runSpacing: 1, children: [
+            _filterMenu<String>(
+              value: roleFilter,
+              items: ['सभी भूमिकाएँ', 'विद्यार्थी', 'प्राध्यापक', 'शोधकर्ता', 'आचार्य', 'लेखक', 'अनुवादक', 'संस्था'],
+              onChanged: (v) => setState(() => roleFilter = v),
+            ),
+            _filterMenu<String>(
+              value: locationFilter,
+              items: ['सभी स्थान', 'वाराणसी', 'दिल्ली', 'नई दिल्ली', 'हरिद्वार', 'पुणे', 'जयपुर', 'लखनऊ', 'हैदराबाद'],
+              onChanged: (v) => setState(() => locationFilter = v),
+            ),
+            _filterMenu<String>(
+              value: institutionFilter,
+              items: ['सभी संस्थाएँ', 'विश्वविद्यालय', 'गुरुकुल', 'संस्थान', 'शोधकर्ता', 'स्वतंत्र'],
+              onChanged: (v) => setState(() => institutionFilter = v),
+            ),
+          ]),
+        ),
+        const SizedBox(height: 7),
+        Expanded(
+          child: found.isEmpty
+            ? const Center(child: Padding(
+                padding: EdgeInsets.all(28),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.person_search_outlined, size: 58, color: Colors.black26),
+                  SizedBox(height: 12),
+                  Text('कोई प्रोफ़ाइल नहीं मिली', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: navy)),
+                  SizedBox(height: 5),
+                  Text('खोज शब्द या फ़िल्टर बदलकर पुनः प्रयास करें।', textAlign: TextAlign.center, style: TextStyle(color: Colors.black54)),
+                ]),
+              ))
+            : ListView.builder(
+                padding: const EdgeInsets.fromLTRB(13, 4, 13, 18),
+                itemCount: found.length,
+                itemBuilder: (context, index) => _searchPersonCard(found[index]),
+              ),
+        ),
+      ]),
+    );
+  }
+
+  Widget _filterMenu<T extends String>({
+    required String value,
+    required List<String> items,
+    required ValueChanged<String> onChanged,
+  }) => PopupMenuButton<String>(
+    onSelected: onChanged,
+    itemBuilder: (_) => items.map((item) => PopupMenuItem<String>(value: item, child: Text(item))).toList(),
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: Colors.black12)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Text(value, style: const TextStyle(fontSize: 12, color: navy)),
+        const SizedBox(width: 4),
+        const Icon(Icons.keyboard_arrow_down, size: 17, color: navy),
+      ]),
+    ),
+  );
+
+  Widget _searchPersonCard(NetworkPerson p) => Card(
+    color: Colors.white,
+    margin: const EdgeInsets.only(bottom: 10),
+    child: Padding(
+      padding: const EdgeInsets.all(13),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          CircleAvatar(radius: 25, backgroundColor: navy, child: Text(p.name.substring(0, 1), style: const TextStyle(color: gold, fontSize: 19, fontWeight: FontWeight.bold))),
+          const SizedBox(width: 11),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(p.name, style: const TextStyle(fontWeight: FontWeight.bold, color: navy, fontSize: 15)),
+            Text(p.role, style: const TextStyle(fontSize: 13)),
+            const SizedBox(height: 3),
+            Text(p.institution, style: const TextStyle(fontSize: 12, color: Colors.black54)),
+            Text(p.location, style: const TextStyle(fontSize: 11, color: Colors.black45)),
+          ])),
+          IconButton(
+            tooltip: 'प्रोफ़ाइल विवरण',
+            onPressed: () => _showDetails(p),
+            icon: const Icon(Icons.open_in_new, color: blue),
+          ),
+        ]),
+        const SizedBox(height: 8),
+        Row(children: [
+          const Icon(Icons.auto_awesome_outlined, size: 15, color: blue),
+          const SizedBox(width: 6),
+          Expanded(child: Text(p.expertise, style: const TextStyle(fontSize: 12, color: blue))),
+        ]),
+        const Divider(height: 19),
+        Row(children: [
+          Expanded(child: OutlinedButton.icon(
+            onPressed: () => setState(() => p.following = !p.following),
+            icon: Icon(p.following ? Icons.check : Icons.add, size: 17),
+            label: Text(p.following ? 'Following' : 'Follow'),
+            style: OutlinedButton.styleFrom(foregroundColor: navy),
+          )),
+          const SizedBox(width: 9),
+          Expanded(child: FilledButton.icon(
+            onPressed: () => setState(() => p.connected = !p.connected),
+            icon: Icon(p.connected ? Icons.check : Icons.person_add_alt_1, size: 17),
+            label: Text(p.connected ? 'Connected' : 'Connect'),
+            style: FilledButton.styleFrom(backgroundColor: navy),
+          )),
+        ]),
+      ]),
+    ),
+  );
+
+  void _showDetails(NetworkPerson p) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(22, 22, 22, 28),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              CircleAvatar(radius: 29, backgroundColor: navy, child: Text(p.name.substring(0, 1), style: const TextStyle(color: gold, fontSize: 22))),
+              const SizedBox(width: 12),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(p.name, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: navy)),
+                Text(p.role, style: const TextStyle(color: Colors.black54)),
+              ])),
+            ]),
+            const Divider(height: 25),
+            _detailLine(Icons.account_balance_outlined, p.institution),
+            _detailLine(Icons.location_on_outlined, p.location),
+            _detailLine(Icons.auto_awesome_outlined, p.expertise),
+            const SizedBox(height: 18),
+            SizedBox(width: double.infinity, child: FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: navy),
+              onPressed: () { setState(() => p.connected = !p.connected); Navigator.pop(context); },
+              child: Text(p.connected ? 'Connected' : 'Connect'),
+            )),
+            const SizedBox(height: 8),
+            const Text('यह demo directory है। वास्तविक प्रोफ़ाइल डेटा बाद में जोड़ा जाएगा।', style: TextStyle(fontSize: 11, color: Colors.black45)),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _detailLine(IconData icon, String value) => Padding(
+    padding: const EdgeInsets.only(bottom: 11),
+    child: Row(children: [Icon(icon, size: 19, color: blue), const SizedBox(width: 10), Expanded(child: Text(value))]),
+  );
 }
 
 class HomeFeedScreen extends StatelessWidget {
