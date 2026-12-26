@@ -2,7 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-// V26: V25 retained + Privacy & Security and Help Center/Admin Support demo.
+// V28: Sanskrit community networking polish + Sanskrit AI Assistant preview + Events & Competitions inside Jobs.
 // Launcher icon source: assets/sanskrit_network_logo.png (configured in pubspec.yaml).
 // Supabase credentials are intentionally blank. Demo data remains active until the final connection step.
 // Demo is active. Feature repositories are separated from UI for future migration. Existing sample interactions remain local/in-memory and reset
@@ -531,6 +531,12 @@ class _MainNavigationState extends State<MainNavigation> {
         _drawerItem(Icons.chat_bubble_outline, tr('Messages'), 3),
         _drawerItem(Icons.work_outline, tr('Jobs & Opportunities'), 4),
         ListTile(
+          leading: const Icon(Icons.auto_awesome, color: navy),
+          title: const Text('Sanskrit AI Assistant', style: TextStyle(color: navy, fontWeight: FontWeight.w600)),
+          subtitle: const Text('व्याकरण • अनुवाद • श्लोक • अध्ययन'),
+          onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const SanskritAIAssistantScreen())); },
+        ),
+        ListTile(
           leading: const Icon(Icons.bookmark_outline, color: navy),
           title: Text(tr('Saved Posts'), style: TextStyle(color: navy, fontWeight: FontWeight.w600)),
           onTap: () {
@@ -542,10 +548,10 @@ class _MainNavigationState extends State<MainNavigation> {
         ListTile(leading: const Icon(Icons.settings_outlined, color: navy), title: Text(tr('Settings'), style: TextStyle(color: navy, fontWeight: FontWeight.w600)), onTap: _openSettings),
         ListTile(leading: const Icon(Icons.info_outline, color: navy), title: Text(tr('About the Platform'), style: TextStyle(color: navy, fontWeight: FontWeight.w600)), onTap: () {
           Navigator.pop(context);
-          showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V27 Scholar Verification', children: const [Text('संस्कृत जगत के विद्यार्थियों, शिक्षकों, शोधकर्ताओं और संस्थानों को जोड़ने का एक मंच।')]);
+          showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V28 Sanskrit Community Network', children: const [Text('संस्कृत जगत के विद्यार्थियों, शिक्षकों, शोधकर्ताओं और संस्थानों को जोड़ने का एक मंच।')]);
         }),
         const Spacer(),
-        const Padding(padding: EdgeInsets.all(14), child: Text('Version 24 • App Language Foundation', style: TextStyle(color: Colors.black45, fontSize: 11))),
+        const Padding(padding: EdgeInsets.all(14), child: Text('Version 28 • Sanskrit Community Network', style: TextStyle(color: Colors.black45, fontSize: 11))),
       ])),
     ),
     body: IndexedStack(index: index, children: pages),
@@ -566,6 +572,89 @@ class _MainNavigationState extends State<MainNavigation> {
   );
 }
 
+
+class CommunityEvent {
+  final String title, organizer, category, date, location, description;
+  CommunityEvent(this.title, this.organizer, this.category, this.date, this.location, this.description);
+}
+
+class EventsCompetitionsScreen extends StatefulWidget {
+  const EventsCompetitionsScreen({super.key});
+  @override State<EventsCompetitionsScreen> createState() => _EventsCompetitionsScreenState();
+}
+
+class _EventsCompetitionsScreenState extends State<EventsCompetitionsScreen> {
+  String filter = 'सभी';
+  final List<CommunityEvent> events = [
+    CommunityEvent('राष्ट्रीय संस्कृत संगोष्ठी', 'भारतीय संस्कृत अध्ययन परिषद्', 'सम्मेलन', '15 जनवरी 2027', 'नई दिल्ली / Hybrid', 'संस्कृत भाषा, साहित्य और समकालीन शोध पर विद्वानों का संवाद।'),
+    CommunityEvent('संस्कृत सम्भाषण प्रतियोगिता', 'संस्कृत भारती – युवा प्रकोष्ठ', 'प्रतियोगिता', '22 जनवरी 2027', 'Online', 'विद्यालय, महाविद्यालय और सामान्य प्रतिभागियों के लिए खुली प्रतियोगिता।'),
+    CommunityEvent('पाण्डुलिपि अध्ययन कार्यशाला', 'शोध एवं पाण्डुलिपि केंद्र', 'कार्यशाला', '02 फरवरी 2027', 'वाराणसी', 'पाण्डुलिपि पढ़ने, लिप्यंतरण और संदर्भ-सूची बनाने का परिचय।'),
+    CommunityEvent('गीता पाठ एवं व्याख्यान', 'संस्कृत अध्ययन मंडल', 'व्याख्यान', '10 फरवरी 2027', 'Online', 'भगवद्गीता के चयनित श्लोकों पर सामूहिक पाठ और चर्चा।'),
+  ];
+  final Set<String> interested = {};
+  @override Widget build(BuildContext context) {
+    final visible = events.where((e) => filter == 'सभी' || e.category == filter).toList();
+    return Scaffold(
+      appBar: AppBar(title: const Text('Events & Competitions', style: TextStyle(fontWeight: FontWeight.bold))),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        Container(padding: const EdgeInsets.all(17), decoration: BoxDecoration(gradient: const LinearGradient(colors: [navy, blue]), borderRadius: BorderRadius.circular(16)), child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('संस्कृत जगत के कार्यक्रमों से जुड़ें', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)), SizedBox(height: 5), Text('सम्मेलन, संगोष्ठी, कार्यशालाएँ, व्याख्यान और प्रतियोगिताएँ एक ही जगह।', style: TextStyle(color: Colors.white70))])),
+        const SizedBox(height: 14),
+        Wrap(spacing: 8, children: ['सभी', 'सम्मेलन', 'प्रतियोगिता', 'कार्यशाला', 'व्याख्यान'].map((v) => ChoiceChip(label: Text(v), selected: filter == v, selectedColor: gold.withOpacity(.35), onSelected: (_) => setState(() => filter = v))).toList()),
+        const SizedBox(height: 12),
+        ...visible.map((e) => Card(color: Colors.white, margin: const EdgeInsets.only(bottom: 11), child: Padding(padding: const EdgeInsets.all(15), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [Chip(label: Text(e.category), backgroundColor: gold.withOpacity(.20)), const Spacer(), const Icon(Icons.event, color: navy, size: 18), const SizedBox(width: 5), Text(e.date, style: const TextStyle(fontSize: 11, color: navy, fontWeight: FontWeight.w600))]),
+          Text(e.title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: navy)),
+          const SizedBox(height: 4), Text(e.organizer, style: const TextStyle(color: Colors.black54)),
+          const SizedBox(height: 8), Text(e.description),
+          const SizedBox(height: 8), Row(children: [const Icon(Icons.location_on_outlined, size: 16, color: blue), const SizedBox(width: 4), Expanded(child: Text(e.location, style: const TextStyle(fontSize: 12, color: Colors.black54))), FilledButton.tonal(onPressed: () => setState(() { if (interested.contains(e.title)) { interested.remove(e.title); } else { interested.add(e.title); } }), child: Text(interested.contains(e.title) ? 'Interested ✓' : 'I’m Interested'))]),
+        ])))),
+        const Padding(padding: EdgeInsets.only(top: 6), child: Text('नोट: ये नमूना कार्यक्रम हैं। वास्तविक आयोजनों, पंजीकरण और अपडेट के लिए backend/event publisher integration आवश्यक होगा।', style: TextStyle(fontSize: 11, color: Colors.black54))),
+      ]),
+    );
+  }
+}
+
+class SanskritAIAssistantScreen extends StatefulWidget {
+  const SanskritAIAssistantScreen({super.key});
+  @override State<SanskritAIAssistantScreen> createState() => _SanskritAIAssistantScreenState();
+}
+
+class _SanskritAIAssistantScreenState extends State<SanskritAIAssistantScreen> {
+  final TextEditingController input = TextEditingController();
+  final List<Map<String, String>> conversation = [];
+  bool busy = false;
+  final List<String> prompts = ['“विद्या ददाति विनयम्” का अर्थ बताइए', 'राम शब्द का प्रथमा विभक्ति रूप बताइए', '“नमस्ते” का संस्कृत में प्रयोग समझाइए', 'इस वाक्य का हिन्दी में अनुवाद करें'];
+  String _answer(String q) {
+    final t = q.toLowerCase();
+    if (t.contains('विद्या ददाति विनयम्') || t.contains('vidya dadati')) return 'अर्थ: विद्या विनय प्रदान करती है।\nभावार्थ: सच्चा ज्ञान व्यक्ति में नम्रता और शिष्टता विकसित करता है।\nयह एक प्रसिद्ध संस्कृत सूक्ति है।';
+    if (t.contains('राम') && (t.contains('विभक्ति') || t.contains('रूप'))) return 'राम शब्द (अकारान्त पुल्लिङ्ग) के प्रथमा रूप:\nएकवचन — रामः\nद्विवचन — रामौ\nबहुवचन — रामाः';
+    if (t.contains('नमस्ते')) return '“नमस्ते” अभिवादन का शब्द है। इसका भाव है — आपको नमस्कार। संस्कृत में यह सम्मानपूर्वक अभिवादन के लिए प्रयुक्त होता है।';
+    if (t.contains('अनुवाद') || t.contains('translate')) return 'कृपया वह पूरा वाक्य साझा करें जिसका अनुवाद चाहिए। मैं इस preview में सीमित उदाहरणों के आधार पर सहायता कर सकता हूँ।';
+    if (t.contains('व्याकरण') || t.contains('grammar')) return 'संस्कृत व्याकरण में वर्ण, सन्धि, समास, शब्दरूप, धातुरूप, कारक और वाक्यरचना जैसे प्रमुख विषय आते हैं। अपना विशिष्ट प्रश्न लिखें।';
+    if (t.contains('श्लोक') || t.contains('shlok')) return 'श्लोक का पाठ या प्रारम्भिक शब्द भेजें। मैं उपलब्ध उदाहरणों के आधार पर अर्थ और भावार्थ समझाने का प्रयास करूँगा।';
+    return 'आपका प्रश्न प्राप्त हुआ। यह Sanskrit AI Assistant का प्रारम्भिक preview है; अभी वास्तविक AI model/API connect नहीं है, इसलिए हर प्रश्न का विश्वसनीय उत्तर देना संभव नहीं। कृपया संस्कृत व्याकरण, शब्दरूप, श्लोक-अर्थ या अनुवाद से जुड़ा कोई छोटा उदाहरण पूछें।';
+  }
+  void send([String? suggested]) {
+    final q = (suggested ?? input.text).trim();
+    if (q.isEmpty || busy) return;
+    setState(() { busy = true; conversation.add({'role':'user','text':q}); input.clear(); });
+    Future.delayed(const Duration(milliseconds: 450), () {
+      if (!mounted) return;
+      setState(() { conversation.add({'role':'assistant','text':_answer(q)}); busy = false; });
+    });
+  }
+  @override void dispose() { input.dispose(); super.dispose(); }
+  @override Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Sanskrit AI Assistant', style: TextStyle(fontWeight: FontWeight.bold)), actions: [IconButton(tooltip: 'Clear chat', onPressed: () => setState(() => conversation.clear()), icon: const Icon(Icons.delete_outline))]),
+    body: Column(children: [
+      Container(width: double.infinity, margin: const EdgeInsets.fromLTRB(14, 8, 14, 8), padding: const EdgeInsets.all(14), decoration: BoxDecoration(gradient: const LinearGradient(colors: [navy, blue]), borderRadius: BorderRadius.circular(15)), child: const Row(children: [Icon(Icons.auto_awesome, color: gold, size: 30), SizedBox(width: 11), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('संस्कृत ज्ञान सहायक', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)), Text('व्याकरण • शब्दार्थ • श्लोक • अनुवाद', style: TextStyle(color: Colors.white70, fontSize: 12))]))])),
+      if (conversation.isEmpty) Expanded(child: ListView(padding: const EdgeInsets.all(16), children: [const Text('नमस्कार! आज आप क्या जानना चाहते हैं?', style: TextStyle(color: navy, fontSize: 20, fontWeight: FontWeight.bold)), const SizedBox(height: 7), const Text('नीचे दिए उदाहरणों में से चुनें या अपना प्रश्न लिखें।'), const SizedBox(height: 16), ...prompts.map((p) => Card(color: Colors.white, child: ListTile(leading: const Icon(Icons.lightbulb_outline, color: navy), title: Text(p, style: const TextStyle(fontSize: 13)), trailing: const Icon(Icons.arrow_forward_ios, size: 14), onTap: () => send(p))))]))
+      else Expanded(child: ListView.builder(padding: const EdgeInsets.all(14), itemCount: conversation.length + (busy ? 1 : 0), itemBuilder: (context, i) { if (i == conversation.length) return const Padding(padding: EdgeInsets.all(12), child: Align(alignment: Alignment.centerLeft, child: CircularProgressIndicator())); final m = conversation[i]; final mine = m['role'] == 'user'; return Align(alignment: mine ? Alignment.centerRight : Alignment.centerLeft, child: Container(constraints: const BoxConstraints(maxWidth: 310), margin: const EdgeInsets.only(bottom: 10), padding: const EdgeInsets.all(13), decoration: BoxDecoration(color: mine ? navy : Colors.white, borderRadius: BorderRadius.circular(14), border: mine ? null : Border.all(color: Colors.black12)), child: Text(m['text']!, style: TextStyle(color: mine ? Colors.white : navy, height: 1.4)))); })),
+      Container(padding: EdgeInsets.fromLTRB(12, 9, 12, MediaQuery.of(context).padding.bottom + 10), color: Colors.white, child: Row(children: [Expanded(child: TextField(controller: input, minLines: 1, maxLines: 4, textInputAction: TextInputAction.send, onSubmitted: (_) => send(), decoration: const InputDecoration(hintText: 'अपना संस्कृत प्रश्न लिखें...', contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 12)))), const SizedBox(width: 8), IconButton.filled(onPressed: busy ? null : () => send(), style: IconButton.styleFrom(backgroundColor: navy, foregroundColor: gold), icon: const Icon(Icons.send))])),
+      const Padding(padding: EdgeInsets.fromLTRB(14, 0, 14, 8), child: Text('Preview mode: अभी वास्तविक AI सेवा connect नहीं है। उत्तर सीमित demo examples पर आधारित हैं; शास्त्रीय/शैक्षणिक उपयोग से पहले स्रोत से जाँचें।', textAlign: TextAlign.center, style: TextStyle(fontSize: 10, color: Colors.black54))),
+    ]),
+  );
+}
 
 class DemoChat {
   final String name, role;
@@ -2045,7 +2134,18 @@ class _JobsScreenState extends State<JobsScreen> {
           Text('संस्कृत जगत में अपना अगला अवसर खोजें', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
           SizedBox(height: 6), Text('Teaching • Research • Translation • Content • Online Classes', style: TextStyle(color: Colors.white70, fontSize: 12)),
         ])),
-      const SizedBox(height: 14),
+      const SizedBox(height: 12),
+      Card(
+        color: Colors.white,
+        child: ListTile(
+          leading: Container(width: 44, height: 44, decoration: BoxDecoration(color: gold.withOpacity(.20), borderRadius: BorderRadius.circular(12)), child: const Icon(Icons.event_available, color: navy)),
+          title: const Text('Events & Competitions', style: TextStyle(color: navy, fontWeight: FontWeight.bold)),
+          subtitle: const Text('सम्मेलन • संगोष्ठी • कार्यशाला • प्रतियोगिताएँ'),
+          trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: navy),
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const EventsCompetitionsScreen())),
+        ),
+      ),
+      const SizedBox(height: 8),
       TextField(
         controller: _searchController,
         onChanged: (_) => setState(() {}),
@@ -3027,7 +3127,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.admin_panel_settings_outlined, color: navy), title: const Text('Admin Support Dashboard (Demo)'), subtitle: const Text('Demo admin replies aur ticket status manage karein'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminSupportDashboardScreen()))),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.verified_user_outlined, color: navy), title: const Text('Scholar & Teacher Verification'), subtitle: const Text('Verification application, eligibility aur badge status'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ScholarVerificationScreen()))),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.admin_panel_settings_outlined, color: navy), title: const Text('Verification Admin Dashboard (Demo)'), subtitle: const Text('Applications review, approve ya reject karein'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const VerificationAdminScreen()))),
-      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.info_outline, color: navy), title: const Text('About'), subtitle: const Text('Sanskrit Professional Network • V27 Scholar Verification'), trailing: const Icon(Icons.chevron_right), onTap: () => showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V27 Scholar Verification')),
+      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.info_outline, color: navy), title: const Text('About'), subtitle: const Text('Sanskrit Professional Network • V27 Scholar Verification'), trailing: const Icon(Icons.chevron_right), onTap: () => showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V28 Sanskrit Community Network')),
       const SizedBox(height: 14),
       SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: _logout, icon: const Icon(Icons.logout), label: const Text('Logout (Demo)'))),
       const SizedBox(height: 20),
