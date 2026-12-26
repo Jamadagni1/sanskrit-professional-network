@@ -3,6 +3,11 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const SanskritNetworkApp());
+}
+
 const Color navy = Color(0xFF142B4A);
 const Color gold = Color(0xFFD4AF37);
 const Color lightBackground = Color(0xFFF7F8FA);
