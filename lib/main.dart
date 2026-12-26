@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 void main() => runApp(const SanskritNetworkApp());
 
 const navy = Color(0xFF071B3B);
-const deepBlue = Color(0xFF0B2D60);
+const blue = Color(0xFF0B2D60);
 const gold = Color(0xFFE6B84A);
 const cream = Color(0xFFFFF9EC);
 
@@ -17,13 +17,12 @@ class SanskritNetworkApp extends StatelessWidget {
     theme: ThemeData(
       useMaterial3: true,
       scaffoldBackgroundColor: cream,
-      colorScheme: ColorScheme.fromSeed(seedColor: deepBlue, primary: deepBlue),
+      colorScheme: ColorScheme.fromSeed(seedColor: blue, primary: blue),
       appBarTheme: const AppBarTheme(backgroundColor: cream, foregroundColor: navy, elevation: 0),
       inputDecorationTheme: InputDecorationTheme(
         filled: true, fillColor: Colors.white,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
-        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Colors.black12)),
-        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: gold, width: 1.5)),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: BorderSide.none),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: Colors.black12)),
       ),
     ),
     home: const SplashScreen(),
@@ -35,7 +34,7 @@ class SplashScreen extends StatefulWidget {
   @override State<SplashScreen> createState() => _SplashScreenState();
 }
 class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderStateMixin {
-  late final AnimationController controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 1300))..forward();
+  late final AnimationController controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 1200))..forward();
   late final Animation<double> scale = CurvedAnimation(parent: controller, curve: Curves.easeOutBack);
   @override void initState() {
     super.initState();
@@ -43,15 +42,13 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
   }
   @override void dispose() { controller.dispose(); super.dispose(); }
   @override Widget build(BuildContext context) => Scaffold(
-    body: Container(width: double.infinity, decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [navy, deepBlue, Color(0xFF061329)])),
+    body: Container(width: double.infinity, decoration: const BoxDecoration(gradient: LinearGradient(colors: [navy, blue, Color(0xFF061329)], begin: Alignment.topLeft, end: Alignment.bottomRight)),
       child: SafeArea(child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-        ScaleTransition(scale: scale, child: Container(margin: const EdgeInsets.symmetric(horizontal: 34), decoration: BoxDecoration(borderRadius: BorderRadius.circular(28), boxShadow: [BoxShadow(color: gold.withOpacity(.22), blurRadius: 35, spreadRadius: 4)]), clipBehavior: Clip.antiAlias, child: Image.asset('assets/sanskrit_network_logo.png', fit: BoxFit.contain))),
-        const SizedBox(height: 26),
+        ScaleTransition(scale: scale, child: Container(margin: const EdgeInsets.symmetric(horizontal: 32), clipBehavior: Clip.antiAlias, decoration: BoxDecoration(borderRadius: BorderRadius.circular(26), boxShadow: [BoxShadow(color: gold.withOpacity(.2), blurRadius: 28)]), child: Image.asset('assets/sanskrit_network_logo.png'))),
+        const SizedBox(height: 24),
         const Text('संस्कृत व्यावसायिक मंच', style: TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 8),
-        const Text('ज्ञानम् • संवादः • सहयोगः', style: TextStyle(color: gold, fontSize: 16, letterSpacing: 1)),
-        const SizedBox(height: 34),
-        const SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 2.5, color: gold)),
+        const SizedBox(height: 8), const Text('ज्ञानम् • संवादः • सहयोगः', style: TextStyle(color: gold, fontSize: 16)),
+        const SizedBox(height: 30), const CircularProgressIndicator(color: gold),
       ])),
     ),
   );
@@ -63,62 +60,56 @@ class LanguageScreen extends StatefulWidget {
 }
 class _LanguageScreenState extends State<LanguageScreen> {
   String selected = 'संस्कृतम्';
-  final options = const ['संस्कृतम्', 'हिन्दी', 'English'];
   @override Widget build(BuildContext context) => Scaffold(
     body: SafeArea(child: Padding(padding: const EdgeInsets.all(24), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const SizedBox(height: 24),
-      Center(child: Image.asset('assets/sanskrit_network_logo.png', height: 190)),
-      const SizedBox(height: 26),
-      const Text('भाषां चिनुत', style: TextStyle(fontSize: 27, fontWeight: FontWeight.bold, color: navy)),
-      const SizedBox(height: 6),
-      const Text('Choose your preferred language', style: TextStyle(color: Colors.black54, fontSize: 15)),
-      const SizedBox(height: 22),
-      ...options.map((lang) => Padding(padding: const EdgeInsets.only(bottom: 12), child: InkWell(
-        borderRadius: BorderRadius.circular(16), onTap: () => setState(() => selected = lang),
-        child: Container(padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 17), decoration: BoxDecoration(color: selected == lang ? navy : Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: selected == lang ? gold : Colors.black12, width: selected == lang ? 2 : 1)),
-          child: Row(children: [Icon(selected == lang ? Icons.radio_button_checked : Icons.radio_button_off, color: selected == lang ? gold : Colors.black38), const SizedBox(width: 14), Text(lang, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: selected == lang ? Colors.white : navy)), const Spacer(), if (selected == lang) const Icon(Icons.check_circle, color: gold)])),
+      const SizedBox(height: 22), Center(child: Image.asset('assets/sanskrit_network_logo.png', height: 185)),
+      const SizedBox(height: 24), const Text('भाषां चिनुत', style: TextStyle(fontSize: 27, fontWeight: FontWeight.bold, color: navy)),
+      const SizedBox(height: 5), const Text('Choose your preferred language', style: TextStyle(color: Colors.black54)),
+      const SizedBox(height: 20),
+      ...['संस्कृतम्', 'हिन्दी', 'English'].map((language) => Padding(padding: const EdgeInsets.only(bottom: 11), child: ListTile(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: selected == language ? gold : Colors.black12, width: selected == language ? 2 : 1)),
+        tileColor: selected == language ? navy : Colors.white,
+        leading: Icon(selected == language ? Icons.radio_button_checked : Icons.radio_button_off, color: selected == language ? gold : navy),
+        title: Text(language, style: TextStyle(color: selected == language ? Colors.white : navy, fontWeight: FontWeight.w600)),
+        onTap: () => setState(() => selected = language),
       ))),
       const Spacer(),
-      SizedBox(width: double.infinity, height: 54, child: FilledButton(style: FilledButton.styleFrom(backgroundColor: navy, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))),
-        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => LoginScreen(language: selected))),
-        child: const Text('आगे बढ़ें  →', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)))),
-      const SizedBox(height: 12),
+      SizedBox(width: double.infinity, height: 52, child: FilledButton(
+        style: FilledButton.styleFrom(backgroundColor: navy),
+        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LoginScreen())),
+        child: const Text('आगे बढ़ें  →', style: TextStyle(fontSize: 17)),
+      )),
     ]))),
   );
 }
 
 class LoginScreen extends StatefulWidget {
-  final String language;
-  const LoginScreen({super.key, required this.language});
+  const LoginScreen({super.key});
   @override State<LoginScreen> createState() => _LoginScreenState();
 }
 class _LoginScreenState extends State<LoginScreen> {
+  bool register = false;
   String role = 'विद्यार्थी';
-  bool isRegister = false;
-  final nameController = TextEditingController(), emailController = TextEditingController(), passwordController = TextEditingController();
-  @override void dispose() { nameController.dispose(); emailController.dispose(); passwordController.dispose(); super.dispose(); }
   @override Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Sanskrit Network', style: TextStyle(fontWeight: FontWeight.bold))),
-    body: SafeArea(child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(22, 14, 22, 28), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    appBar: AppBar(title: const Text('Sanskrit Network')),
+    body: ListView(padding: const EdgeInsets.all(22), children: [
       const Text('स्वागतम्!', style: TextStyle(fontSize: 30, fontWeight: FontWeight.bold, color: navy)),
-      const SizedBox(height: 5), const Text('संस्कृत-जगतः व्यावसायिकैः सह जुड्यताम्।', style: TextStyle(fontSize: 15, color: Colors.black54)),
-      const SizedBox(height: 24),
-      Container(padding: const EdgeInsets.all(4), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)), child: Row(children: [_tab('Login', !isRegister, () => setState(() => isRegister = false)), _tab('Register', isRegister, () => setState(() => isRegister = true))])),
-      const SizedBox(height: 22), const Text('आपकी भूमिका चुनें', style: TextStyle(fontWeight: FontWeight.bold, color: navy, fontSize: 16)),
-      const SizedBox(height: 12),
-      Wrap(spacing: 8, runSpacing: 8, children: ['विद्यार्थी', 'शिक्षक', 'शोधकर्ता', 'आचार्य', 'लेखक', 'अन्य'].map((r) => ChoiceChip(label: Text(r), selected: role == r, selectedColor: gold.withOpacity(.35), onSelected: (_) => setState(() => role = r)).toList()),
-      const SizedBox(height: 18),
-      if (isRegister) ...[TextField(controller: nameController, decoration: const InputDecoration(labelText: 'पूरा नाम', prefixIcon: Icon(Icons.person_outline))), const SizedBox(height: 13)],
-      TextField(controller: emailController, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email या मोबाइल नंबर', prefixIcon: Icon(Icons.alternate_email))),
-      const SizedBox(height: 13), TextField(controller: passwordController, obscureText: true, decoration: const InputDecoration(labelText: 'Password', prefixIcon: Icon(Icons.lock_outline))),
+      const SizedBox(height: 6), const Text('संस्कृत-जगत के professionals से जुड़ें।'),
       const SizedBox(height: 22),
-      SizedBox(width: double.infinity, height: 54, child: FilledButton(style: FilledButton.styleFrom(backgroundColor: navy, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))),
-        onPressed: () => Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const MainNavigation())),
-        child: Text(isRegister ? 'Create Account (Demo)' : 'Login (Demo)', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)))),
-      const SizedBox(height: 16), const Center(child: Text('Demo preview • Real account system will be connected later', textAlign: TextAlign.center, style: TextStyle(color: Colors.black45))),
-    ]))),
+      SegmentedButton<bool>(segments: const [ButtonSegment(value: false, label: Text('Login')), ButtonSegment(value: true, label: Text('Register'))], selected: {register}, onSelectionChanged: (s) => setState(() => register = s.first)),
+      const SizedBox(height: 20),
+      const Text('अपनी भूमिका चुनें', style: TextStyle(fontWeight: FontWeight.bold)),
+      const SizedBox(height: 9),
+      Wrap(spacing: 7, children: ['विद्यार्थी','शिक्षक','शोधकर्ता','आचार्य','लेखक','अन्य'].map((r) => ChoiceChip(label: Text(r), selected: role == r, onSelected: (_) => setState(() => role = r))).toList()),
+      const SizedBox(height: 16),
+      if (register) ...[const TextField(decoration: InputDecoration(labelText: 'पूरा नाम', prefixIcon: Icon(Icons.person_outline))), const SizedBox(height: 12)],
+      const TextField(decoration: InputDecoration(labelText: 'Email या मोबाइल नंबर', prefixIcon: Icon(Icons.alternate_email))),
+      const SizedBox(height: 12), const TextField(obscureText: true, decoration: InputDecoration(labelText: 'Password', prefixIcon: Icon(Icons.lock_outline))),
+      const SizedBox(height: 22),
+      SizedBox(height: 52, child: FilledButton(style: FilledButton.styleFrom(backgroundColor: navy), onPressed: () => Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const MainNavigation())), child: Text(register ? 'Create Account (Demo)' : 'Login (Demo)'))),
+      const SizedBox(height: 12), const Text('Demo UI: अभी वास्तविक login/account backend connected नहीं है।', textAlign: TextAlign.center, style: TextStyle(color: Colors.black54)),
+    ]),
   );
-  Widget _tab(String label, bool active, VoidCallback onTap) => Expanded(child: InkWell(onTap: onTap, borderRadius: BorderRadius.circular(11), child: Container(padding: const EdgeInsets.symmetric(vertical: 13), decoration: BoxDecoration(color: active ? navy : Colors.transparent, borderRadius: BorderRadius.circular(11)), child: Center(child: Text(label, style: TextStyle(color: active ? Colors.white : navy, fontWeight: FontWeight.bold))))));
 }
 
 class MainNavigation extends StatefulWidget {
@@ -127,74 +118,131 @@ class MainNavigation extends StatefulWidget {
 }
 class _MainNavigationState extends State<MainNavigation> {
   int index = 0;
-  final pages = const [HomeFeedScreen(), PlaceholderScreen(title: 'सम्बन्धाः', subtitle: 'आपके Sanskrit professional connections यहाँ दिखेंगे।', icon: Icons.people_alt_outlined), PlaceholderScreen(title: 'अन्वेषणम्', subtitle: 'विद्यार्थी, शिक्षक, शोधकर्ता और संस्थाएँ खोजें।', icon: Icons.search), PlaceholderScreen(title: 'सन्देशाः', subtitle: 'आपकी बातचीत यहाँ दिखाई देगी।', icon: Icons.chat_bubble_outline), PlaceholderScreen(title: 'मम परिचयः', subtitle: 'अपनी शिक्षा, अनुभव और शोध जानकारी जोड़ें।', icon: Icons.person_outline)];
+  late final pages = [
+    const HomeFeedScreen(),
+    const SimpleScreen(title: 'सम्बन्धाः', subtitle: 'आपके Sanskrit professional connections यहाँ दिखाई देंगे।', icon: Icons.people_alt_outlined),
+    const SimpleScreen(title: 'अन्वेषणम्', subtitle: 'विद्यार्थी, शिक्षक, शोधकर्ता और संस्थाएँ खोजें।', icon: Icons.search),
+    const SimpleScreen(title: 'सन्देशाः', subtitle: 'आपकी बातचीत यहाँ दिखाई देगी।', icon: Icons.chat_bubble_outline),
+    const ProfessionalProfileScreen(),
+  ];
   @override Widget build(BuildContext context) => Scaffold(
     body: IndexedStack(index: index, children: pages),
-    bottomNavigationBar: NavigationBar(backgroundColor: Colors.white, indicatorColor: gold.withOpacity(.28), selectedIndex: index, onDestinationSelected: (i) => setState(() => index = i), destinations: const [
-      NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
-      NavigationDestination(icon: Icon(Icons.people_outline), selectedIcon: Icon(Icons.people), label: 'Connections'),
-      NavigationDestination(icon: Icon(Icons.search), label: 'Search'),
-      NavigationDestination(icon: Icon(Icons.chat_bubble_outline), selectedIcon: Icon(Icons.chat), label: 'Messages'),
-      NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Profile'),
-    ]),
+    bottomNavigationBar: NavigationBar(
+      selectedIndex: index, onDestinationSelected: (i) => setState(() => index = i),
+      backgroundColor: Colors.white, indicatorColor: gold.withOpacity(.25),
+      destinations: const [
+        NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
+        NavigationDestination(icon: Icon(Icons.people_outline), selectedIcon: Icon(Icons.people), label: 'Connections'),
+        NavigationDestination(icon: Icon(Icons.search), label: 'Search'),
+        NavigationDestination(icon: Icon(Icons.chat_bubble_outline), selectedIcon: Icon(Icons.chat), label: 'Messages'),
+        NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Profile'),
+      ],
+    ),
   );
 }
 
 class HomeFeedScreen extends StatelessWidget {
   const HomeFeedScreen({super.key});
   @override Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(titleSpacing: 18, title: Row(children: [Container(width: 38, height: 38, decoration: BoxDecoration(color: navy, borderRadius: BorderRadius.circular(10)), child: const Icon(Icons.menu_book_rounded, color: gold)), const SizedBox(width: 10), const Expanded(child: Text('संस्कृत नेटवर्क', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 19)))]),
-      actions: [IconButton(onPressed: () {}, icon: const Icon(Icons.notifications_none_rounded)), const SizedBox(width: 6)]),
-    body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: [
-      TextField(readOnly: true, decoration: InputDecoration(hintText: 'संस्कृत जगत में खोजें...', prefixIcon: const Icon(Icons.search), suffixIcon: IconButton(onPressed: () {}, icon: const Icon(Icons.tune)), contentPadding: const EdgeInsets.symmetric(vertical: 12))),
-      const SizedBox(height: 14),
-      _createPostCard(context),
-      const SizedBox(height: 18),
-      const Row(children: [Text('आपके लिए', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: navy)), Spacer(), Text('नवीनतम पोस्ट', style: TextStyle(color: deepBlue, fontWeight: FontWeight.w600))]),
-      const SizedBox(height: 12),
-      const PostCard(name: 'डॉ. आर्या शर्मा', role: 'संस्कृत विभाग • सहायक प्राध्यापक', time: '2 घंटे पहले', initials: 'आ', text: 'संस्कृत भाषा केवल अतीत की धरोहर नहीं, अपितु भविष्य के ज्ञान-विज्ञान की भी सशक्त आधारशिला है। आइए, संस्कृत के अध्ययन और अनुसंधान को नई पीढ़ी तक पहुँचाएँ।', tags: '#संस्कृतम्  #अनुसन्धानम्  #शिक्षा'),
-      const SizedBox(height: 14),
-      const PostCard(name: 'आदित्य मिश्रा', role: 'शोधार्थी • व्याकरण', time: '5 घंटे पहले', initials: 'अ', text: 'पाणिनीय व्याकरण पर अपने नए शोध-कार्य की शुरुआत की है। इस विषय में रुचि रखने वाले विद्वानों से संवाद और सहयोग की अपेक्षा है।', tags: '#पाणिनिः  #व्याकरणम्  #Research'),
-      const SizedBox(height: 14),
-      const PostCard(name: 'संस्कृत अध्ययन केंद्र', role: 'शैक्षणिक संस्था', time: '1 दिन पहले', initials: 'स', text: 'आगामी सप्ताह ऑनलाइन संस्कृत संभाषण कार्यशाला आयोजित की जा रही है। इच्छुक विद्यार्थी एवं शिक्षक आमंत्रित हैं।', tags: '#कार्यशाला  #संभाषणम्'),
+    appBar: AppBar(title: const Text('संस्कृत नेटवर्क', style: TextStyle(fontWeight: FontWeight.bold)), actions: [IconButton(onPressed: () {}, icon: const Icon(Icons.notifications_none))]),
+    body: ListView(padding: const EdgeInsets.all(15), children: [
+      const TextField(decoration: InputDecoration(hintText: 'संस्कृत जगत में खोजें...', prefixIcon: Icon(Icons.search))),
+      const SizedBox(height: 13),
+      Card(color: Colors.white, child: Padding(padding: const EdgeInsets.all(14), child: Column(children: [
+        const Row(children: [CircleAvatar(backgroundColor: navy, child: Icon(Icons.person, color: gold)), SizedBox(width: 10), Expanded(child: Text('आज आप क्या साझा करना चाहेंगे?', style: TextStyle(color: Colors.black54)))]),
+        const Divider(height: 22),
+        Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [TextButton.icon(onPressed: () {}, icon: const Icon(Icons.image_outlined), label: const Text('Photo')), TextButton.icon(onPressed: () {}, icon: const Icon(Icons.article_outlined), label: const Text('Article')), TextButton.icon(onPressed: () {}, icon: const Icon(Icons.event_outlined), label: const Text('Event'))]),
+      ]))),
+      const SizedBox(height: 12), const Text('आपके लिए', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: navy)),
+      const SizedBox(height: 10),
+      const FeedPost(name: 'डॉ. आर्या शर्मा', role: 'संस्कृत विभाग • सहायक प्राध्यापक', text: 'संस्कृत भाषा केवल अतीत की धरोहर नहीं, अपितु भविष्य के ज्ञान-विज्ञान की भी सशक्त आधारशिला है। आइए, संस्कृत के अध्ययन और अनुसंधान को नई पीढ़ी तक पहुँचाएँ।', tags: '#संस्कृतम्  #अनुसन्धानम्  #शिक्षा'),
+      const FeedPost(name: 'आदित्य मिश्रा', role: 'शोधार्थी • व्याकरण', text: 'पाणिनीय व्याकरण पर अपने नए शोध-कार्य की शुरुआत की है। इस विषय में रुचि रखने वाले विद्वानों से संवाद और सहयोग की अपेक्षा है।', tags: '#पाणिनिः  #व्याकरणम्'),
+      const FeedPost(name: 'संस्कृत अध्ययन केंद्र', role: 'शैक्षणिक संस्था', text: 'आगामी सप्ताह ऑनलाइन संस्कृत संभाषण कार्यशाला आयोजित की जा रही है। इच्छुक विद्यार्थी एवं शिक्षक आमंत्रित हैं।', tags: '#कार्यशाला  #संभाषणम्'),
+    ]),
+  );
+}
+
+class FeedPost extends StatefulWidget {
+  final String name, role, text, tags;
+  const FeedPost({super.key, required this.name, required this.role, required this.text, required this.tags});
+  @override State<FeedPost> createState() => _FeedPostState();
+}
+class _FeedPostState extends State<FeedPost> {
+  bool liked = false;
+  @override Widget build(BuildContext context) => Card(color: Colors.white, margin: const EdgeInsets.only(bottom: 13), child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Row(children: [const CircleAvatar(backgroundColor: navy, child: Icon(Icons.person, color: gold)), const SizedBox(width: 9), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(widget.name, style: const TextStyle(fontWeight: FontWeight.bold, color: navy)), Text(widget.role, style: const TextStyle(fontSize: 12, color: Colors.black54))])), const Icon(Icons.more_horiz)]),
+    const SizedBox(height: 13), Text(widget.text, style: const TextStyle(height: 1.4)), const SizedBox(height: 9),
+    Text(widget.tags, style: const TextStyle(color: blue, fontWeight: FontWeight.w600)),
+    const Divider(height: 22),
+    Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
+      TextButton.icon(onPressed: () => setState(() => liked = !liked), icon: Icon(liked ? Icons.thumb_up : Icons.thumb_up_outlined, color: liked ? blue : Colors.black54), label: Text(liked ? 'Liked' : 'Like')),
+      TextButton.icon(onPressed: () {}, icon: const Icon(Icons.mode_comment_outlined), label: const Text('Comment')),
+      TextButton.icon(onPressed: () {}, icon: const Icon(Icons.share_outlined), label: const Text('Share')),
+    ]),
+  ])));
+}
+
+class ProfessionalProfileScreen extends StatelessWidget {
+  const ProfessionalProfileScreen({super.key});
+  @override Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('मम परिचयः', style: TextStyle(fontWeight: FontWeight.bold)), actions: [IconButton(onPressed: () => _showEdit(context), icon: const Icon(Icons.edit_outlined)), const SizedBox(width: 5)]),
+    body: ListView(children: [
+      Stack(clipBehavior: Clip.none, children: [
+        Container(height: 145, decoration: const BoxDecoration(gradient: LinearGradient(colors: [navy, blue]), borderRadius: BorderRadius.vertical(bottom: Radius.circular(22)))),
+        const Positioned(left: 20, bottom: -42, child: CircleAvatar(radius: 48, backgroundColor: gold, child: CircleAvatar(radius: 44, backgroundColor: Colors.white, child: Icon(Icons.person, size: 54, color: navy)))),
+        const Positioned(right: 18, bottom: 12, child: Icon(Icons.verified, color: gold, size: 25)),
+      ]),
+      const SizedBox(height: 52),
+      Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('आपका नाम', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: navy)),
+        const SizedBox(height: 4), const Text('संस्कृत विद्यार्थी | शोध एवं अध्ययन में रुचि', style: TextStyle(fontSize: 14, color: Colors.black87)),
+        const SizedBox(height: 5), const Text('आपकी University / Institution • भारत', style: TextStyle(color: Colors.black54, fontSize: 13)),
+        const SizedBox(height: 15),
+        Row(children: [
+          Expanded(child: FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: navy), onPressed: () => _showEdit(context), icon: const Icon(Icons.edit, size: 17), label: const Text('Edit Profile'))),
+          const SizedBox(width: 10), OutlinedButton(onPressed: () {}, child: const Text('Share')),
+        ]),
+        const SizedBox(height: 16),
+        Row(children: [ _stat('0', 'Connections'), const SizedBox(width: 28), _stat('0', 'Followers'), const SizedBox(width: 28), _stat('0', 'Posts') ]),
+        const SizedBox(height: 20),
+        _section('परिचय | About', Icons.info_outline, const Text('अपने बारे में, संस्कृत के क्षेत्र में रुचि, उद्देश्य और विशेषज्ञता यहाँ लिखें।', style: TextStyle(height: 1.45))),
+        _section('शिक्षा | Education', Icons.school_outlined, const _EmptyInfo('अपनी Degree, University, विषय और अध्ययन की अवधि जोड़ें।')),
+        _section('कार्य अनुभव | Experience', Icons.work_outline, const _EmptyInfo('अपना teaching, research या professional experience जोड़ें।')),
+        _section('कौशल एवं विशेषज्ञता | Skills', Icons.auto_awesome_outlined, Wrap(spacing: 7, runSpacing: 7, children: ['संस्कृत व्याकरणम्', 'साहित्य', 'अनुवाद', 'शोध'].map((e) => Chip(label: Text(e), backgroundColor: gold.withOpacity(.18))).toList())),
+        _section('शोध एवं प्रकाशन | Research', Icons.menu_book_outlined, const _EmptyInfo('अपने research papers, books और publications जोड़ें।')),
+        _section('उपलब्धियाँ | Achievements', Icons.emoji_events_outlined, const _EmptyInfo('Certificates, awards और achievements यहाँ जोड़ें।')),
+        const SizedBox(height: 24),
+      ])),
     ]),
   );
 
-  Widget _createPostCard(BuildContext context) => Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: Colors.black12)), child: Column(children: [
-    Row(children: [const CircleAvatar(backgroundColor: navy, child: Icon(Icons.person, color: gold)), const SizedBox(width: 10), const Expanded(child: Text('आज आप क्या साझा करना चाहेंगे?', style: TextStyle(color: Colors.black54, fontWeight: FontWeight.w500))), IconButton(onPressed: () {}, icon: const Icon(Icons.edit_outlined, color: deepBlue))]),
-    const Divider(height: 18),
-    Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
-      _postAction(Icons.image_outlined, 'Photo', Colors.green), _postAction(Icons.article_outlined, 'Article', deepBlue), _postAction(Icons.event_outlined, 'Event', Colors.deepOrange),
-    ]),
+  Widget _stat(String value, String label) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(value, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: navy)), Text(label, style: const TextStyle(fontSize: 12, color: Colors.black54))]);
+  Widget _section(String title, IconData icon, Widget content) => Container(width: double.infinity, margin: const EdgeInsets.only(top: 13), padding: const EdgeInsets.all(15), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.black12)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Row(children: [Icon(icon, color: blue), const SizedBox(width: 8), Expanded(child: Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: navy))), const Icon(Icons.add, color: Colors.black45)]),
+    const SizedBox(height: 12), content,
   ]));
-  Widget _postAction(IconData icon, String label, Color color) => InkWell(onTap: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Post creation feature अगली update में जोड़ा जाएगा।'))), child: Row(children: [Icon(icon, color: color, size: 19), const SizedBox(width: 5), Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600))]));
+  void _showEdit(BuildContext context) {
+    showModalBottomSheet(context: context, isScrollControlled: true, builder: (context) => Padding(
+      padding: EdgeInsets.only(left: 20, right: 20, top: 22, bottom: MediaQuery.of(context).viewInsets.bottom + 24),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Edit Profile', style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold, color: navy)),
+        const SizedBox(height: 15),
+        const TextField(decoration: InputDecoration(labelText: 'पूरा नाम')),
+        const SizedBox(height: 11), const TextField(decoration: InputDecoration(labelText: 'Professional Headline')),
+        const SizedBox(height: 11), const TextField(maxLines: 3, decoration: InputDecoration(labelText: 'About / परिचय')),
+        const SizedBox(height: 16), SizedBox(width: double.infinity, child: FilledButton(style: FilledButton.styleFrom(backgroundColor: navy), onPressed: () { Navigator.pop(context); ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Demo: Profile details अभी save नहीं होतीं।'))); }, child: const Text('Save (Demo)'))),
+      ]),
+    ));
+  }
 }
-
-class PostCard extends StatefulWidget {
-  final String name, role, time, initials, text, tags;
-  const PostCard({super.key, required this.name, required this.role, required this.time, required this.initials, required this.text, required this.tags});
-  @override State<PostCard> createState() => _PostCardState();
+class _EmptyInfo extends StatelessWidget {
+  final String text;
+  const _EmptyInfo(this.text);
+  @override Widget build(BuildContext context) => Text(text, style: const TextStyle(color: Colors.black54, height: 1.4));
 }
-class _PostCardState extends State<PostCard> {
-  bool liked = false;
-  int likes = 24;
-  @override Widget build(BuildContext context) => Container(padding: const EdgeInsets.all(15), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: Colors.black12)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    Row(children: [CircleAvatar(backgroundColor: navy, child: Text(widget.initials, style: const TextStyle(color: gold, fontWeight: FontWeight.bold))), const SizedBox(width: 10), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(widget.name, style: const TextStyle(fontWeight: FontWeight.bold, color: navy)), Text(widget.role, style: const TextStyle(fontSize: 12, color: Colors.black54))])), Text(widget.time, style: const TextStyle(fontSize: 11, color: Colors.black45)), const Icon(Icons.more_horiz, color: Colors.black45)]),
-    const SizedBox(height: 14), Text(widget.text, style: const TextStyle(fontSize: 14.5, height: 1.45, color: Color(0xFF263238))),
-    const SizedBox(height: 10), Text(widget.tags, style: const TextStyle(color: deepBlue, fontWeight: FontWeight.w600, fontSize: 13)),
-    const Divider(height: 24),
-    Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
-      _action(Icons.thumb_up_alt_outlined, liked ? 'Liked' : 'Like', liked ? deepBlue : Colors.black54, () => setState(() { liked = !liked; likes += liked ? 1 : -1; }), count: '$likes'),
-      _action(Icons.mode_comment_outlined, 'Comment', Colors.black54, () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Comments feature अगली update में आएगा।')))),
-      _action(Icons.share_outlined, 'Share', Colors.black54, () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Share feature अगली update में आएगा।')))),
-    ]),
-  ]));
-  Widget _action(IconData icon, String label, Color color, VoidCallback onTap, {String? count}) => InkWell(onTap: onTap, child: Row(children: [Icon(icon, size: 18, color: color), const SizedBox(width: 5), Text(label, style: TextStyle(fontSize: 12, color: color, fontWeight: FontWeight.w600)), if (count != null) ...[const SizedBox(width: 4), Text(count, style: TextStyle(fontSize: 11, color: color))]]));
-}
-
-class PlaceholderScreen extends StatelessWidget {
+class SimpleScreen extends StatelessWidget {
   final String title, subtitle;
   final IconData icon;
-  const PlaceholderScreen({super.key, required this.title, required this.subtitle, required this.icon});
-  @override Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold))), body: Center(child: Padding(padding: const EdgeInsets.all(30), child: Column(mainAxisSize: MainAxisSize.min, children: [Container(width: 86, height: 86, decoration: BoxDecoration(color: navy, borderRadius: BorderRadius.circular(24)), child: Icon(icon, size: 42, color: gold)), const SizedBox(height: 20), Text(title, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: navy)), const SizedBox(height: 8), Text(subtitle, textAlign: TextAlign.center, style: const TextStyle(color: Colors.black54, height: 1.4)), const SizedBox(height: 18), const Chip(label: Text('शीघ्रमेव • Coming soon'))]))));
+  const SimpleScreen({super.key, required this.title, required this.subtitle, required this.icon});
+  @override Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: Text(title)), body: Center(child: Padding(padding: const EdgeInsets.all(28), child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 68, color: blue), const SizedBox(height: 15), Text(title, style: const TextStyle(fontSize: 23, fontWeight: FontWeight.bold, color: navy)), const SizedBox(height: 8), Text(subtitle, textAlign: TextAlign.center), const SizedBox(height: 15), const Chip(label: Text('शीघ्रमेव • Coming soon'))]))));
 }
