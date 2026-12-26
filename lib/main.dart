@@ -2,7 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-// V23: V22 retained + demo message edit/delete/reply and emoji picker.
+// V26: V25 retained + Privacy & Security and Help Center/Admin Support demo.
 // Launcher icon source: assets/sanskrit_network_logo.png (configured in pubspec.yaml).
 // Supabase credentials are intentionally blank. Demo data remains active until the final connection step.
 // Demo is active. Feature repositories are separated from UI for future migration. Existing sample interactions remain local/in-memory and reset
@@ -542,7 +542,7 @@ class _MainNavigationState extends State<MainNavigation> {
         ListTile(leading: const Icon(Icons.settings_outlined, color: navy), title: Text(tr('Settings'), style: TextStyle(color: navy, fontWeight: FontWeight.w600)), onTap: _openSettings),
         ListTile(leading: const Icon(Icons.info_outline, color: navy), title: Text(tr('About the Platform'), style: TextStyle(color: navy, fontWeight: FontWeight.w600)), onTap: () {
           Navigator.pop(context);
-          showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V25 Post & Comment Tools', children: const [Text('संस्कृत जगत के विद्यार्थियों, शिक्षकों, शोधकर्ताओं और संस्थानों को जोड़ने का एक मंच।')]);
+          showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V26 Privacy & Help Center', children: const [Text('संस्कृत जगत के विद्यार्थियों, शिक्षकों, शोधकर्ताओं और संस्थानों को जोड़ने का एक मंच।')]);
         }),
         const Spacer(),
         const Padding(padding: EdgeInsets.all(14), child: Text('Version 24 • App Language Foundation', style: TextStyle(color: Colors.black45, fontSize: 11))),
@@ -2563,6 +2563,199 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
   );
 }
 
+
+// -----------------------------------------------------------------------------
+// V26: Privacy & Security + Help Center (local demo foundation)
+// Support messages and preferences are in-memory until Supabase repositories,
+// authentication, storage, realtime and RLS policies are connected.
+// -----------------------------------------------------------------------------
+class SupportMessage {
+  final String text;
+  final bool fromUser;
+  final DateTime time;
+  final String? attachmentName;
+  SupportMessage({required this.text, required this.fromUser, DateTime? time, this.attachmentName}) : time = time ?? DateTime.now();
+}
+
+class SupportDemoStore {
+  SupportDemoStore._();
+  static final SupportDemoStore instance = SupportDemoStore._();
+  final List<SupportMessage> messages = [
+    SupportMessage(text: 'Namaste! Sanskrit Professional Network Help Center mein aapka swagat hai. Aap apni query yahan bhej sakte hain.', fromUser: false),
+  ];
+  String ticketId = 'SPN-${DateTime.now().year}-0001';
+  String status = 'Open';
+  String category = 'General Help';
+  bool get hasUserMessage => messages.any((m) => m.fromUser);
+}
+
+class PrivacySecurityScreen extends StatefulWidget {
+  const PrivacySecurityScreen({super.key});
+  @override State<PrivacySecurityScreen> createState() => _PrivacySecurityScreenState();
+}
+class _PrivacySecurityScreenState extends State<PrivacySecurityScreen> {
+  bool publicProfile = true, showActivity = true, showOnline = true;
+  bool publicPosts = true, allowEveryoneMessages = true, showPhoto = true;
+  final Set<String> blockedUsers = {};
+  void _info(String value) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$value (Demo setting)')));
+  @override Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Privacy & Security')),
+    body: ListView(padding: const EdgeInsets.all(16), children: [
+      const Text('Profile Privacy', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: navy)),
+      SwitchListTile(contentPadding: EdgeInsets.zero, activeColor: blue, value: publicProfile, title: const Text('Public Profile'), subtitle: const Text('Allow other members to view your profile'), onChanged: (v) => setState(() => publicProfile = v)),
+      SwitchListTile(contentPadding: EdgeInsets.zero, activeColor: blue, value: showActivity, title: const Text('Show Activity'), subtitle: const Text('Show your posts and activity on your profile'), onChanged: (v) => setState(() => showActivity = v)),
+      SwitchListTile(contentPadding: EdgeInsets.zero, activeColor: blue, value: showPhoto, title: const Text('Show Profile Photo'), subtitle: const Text('Allow others to see your profile photo'), onChanged: (v) => setState(() => showPhoto = v)),
+      const Divider(height: 28),
+      const Text('Posts & Presence', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: navy)),
+      SwitchListTile(contentPadding: EdgeInsets.zero, activeColor: blue, value: publicPosts, title: const Text('Public Posts'), subtitle: const Text('When off, new posts are intended for connections only'), onChanged: (v) => setState(() => publicPosts = v)),
+      SwitchListTile(contentPadding: EdgeInsets.zero, activeColor: blue, value: showOnline, title: const Text('Show Online Status'), subtitle: const Text('Let connections see when you are online'), onChanged: (v) => setState(() => showOnline = v)),
+      const Divider(height: 28),
+      const Text('Messaging Privacy', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: navy)),
+      SwitchListTile(contentPadding: EdgeInsets.zero, activeColor: blue, value: allowEveryoneMessages, title: const Text('Messages from Everyone'), subtitle: const Text('Turn off to limit messages to your connections'), onChanged: (v) => setState(() => allowEveryoneMessages = v)),
+      const Divider(height: 28),
+      const Text('Blocked Users', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: navy)),
+      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.block, color: navy), title: const Text('Manage Blocked Users'), subtitle: Text('${blockedUsers.length} blocked'), trailing: const Icon(Icons.chevron_right), onTap: () async {
+        final name = await showDialog<String>(context: context, builder: (ctx) { final c = TextEditingController(); return AlertDialog(title: const Text('Block a user (Demo)'), content: TextField(controller: c, decoration: const InputDecoration(labelText: 'User name')), actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')), ElevatedButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('Block'))]); });
+        if (name != null && name.isNotEmpty) setState(() => blockedUsers.add(name));
+      }),
+      if (blockedUsers.isNotEmpty) ...blockedUsers.map((name) => ListTile(dense: true, title: Text(name), trailing: TextButton(onPressed: () => setState(() => blockedUsers.remove(name)), child: const Text('Unblock')))),
+      const Divider(height: 28),
+      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.flag_outlined, color: navy), title: const Text('Report a Profile or Post'), subtitle: const Text('Send a report to the support team'), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpCenterScreen(initialCategory: 'Report / Safety')))),
+      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.lock_reset, color: navy), title: const Text('Password & Account Security'), subtitle: const Text('Password reset and account options'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PasswordSecurityScreen()))),
+      const SizedBox(height: 12),
+      const Text('Note: Ye settings abhi demo UI mein hain. Actual privacy enforcement ke liye Supabase database policies (RLS) zaroori hongi.', style: TextStyle(fontSize: 12, color: Colors.black54)),
+    ]),
+  );
+}
+
+class PasswordSecurityScreen extends StatefulWidget {
+  const PasswordSecurityScreen({super.key});
+  @override State<PasswordSecurityScreen> createState() => _PasswordSecurityScreenState();
+}
+class _PasswordSecurityScreenState extends State<PasswordSecurityScreen> {
+  final _email = TextEditingController();
+  bool _busy = false;
+  @override void dispose() { _email.dispose(); super.dispose(); }
+  Future<void> _reset() async {
+    if (_email.text.trim().isEmpty || !_email.text.contains('@')) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Valid email address enter karein.'))); return; }
+    if (!SupabaseConfig.isConfigured) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Password reset tab available hoga jab Supabase connect hoga. Abhi demo mode hai.'))); return; }
+    setState(() => _busy = true);
+    try { await SupabaseAuthService.instance.sendPasswordReset(_email.text.trim()); if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Password reset email bhej diya gaya hai.'))); }
+    catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e'))); }
+    finally { if (mounted) setState(() => _busy = false); }
+  }
+  @override Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('Password & Security')), body: ListView(padding: const EdgeInsets.all(18), children: [
+    const Icon(Icons.shield_outlined, size: 58, color: blue), const SizedBox(height: 12),
+    const Text('Account Security', textAlign: TextAlign.center, style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold, color: navy)),
+    const SizedBox(height: 8), const Text('Password reset ke liye apne registered email ka use karein.', textAlign: TextAlign.center), const SizedBox(height: 22),
+    TextField(controller: _email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Registered Email', border: OutlineInputBorder(), prefixIcon: Icon(Icons.email_outlined))),
+    const SizedBox(height: 12), SizedBox(height: 48, child: ElevatedButton(onPressed: _busy ? null : _reset, child: Text(_busy ? 'Please wait...' : 'Send Password Reset Email'))),
+    const SizedBox(height: 24), ListTile(leading: const Icon(Icons.devices_outlined, color: navy), title: const Text('Active Sessions'), subtitle: const Text('Session management backend connection ke baad available hoga.')),
+    ListTile(
+      leading: const Icon(Icons.no_accounts_outlined, color: navy),
+      title: const Text('Deactivate Account'),
+      subtitle: const Text('Account deactivation admin review ke through hoga.'),
+      onTap: () => showDialog(context: context, builder: (ctx) => AlertDialog(
+        title: const Text('Account Deactivation'),
+        content: const Text('Demo version mein account deactivate nahi hoga. Help Center par request bhej sakte hain.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+          TextButton(onPressed: () { Navigator.pop(ctx); Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpCenterScreen(initialCategory: 'Account / Login'))); }, child: const Text('Contact Support')),
+        ],
+      )),
+    ),
+    const SizedBox(height: 12), const Text('Real account security Supabase Auth aur verified backend policies connect hone ke baad hi active hogi.', style: TextStyle(fontSize: 12, color: Colors.black54)),
+  ]));
+}
+
+class HelpCenterScreen extends StatelessWidget {
+  final String? initialCategory;
+  const HelpCenterScreen({super.key, this.initialCategory});
+  static const categories = ['General Help', 'Account / Login', 'Profile', 'Verification', 'Subscription / Payment', 'Jobs & Career', 'Messages / Chat', 'Report / Safety', 'Technical Issue'];
+  @override Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('Help Center | सहायता केंद्र')), body: ListView(padding: const EdgeInsets.all(16), children: [
+    Container(padding: const EdgeInsets.all(18), decoration: BoxDecoration(gradient: const LinearGradient(colors: [navy, blue]), borderRadius: BorderRadius.circular(18)), child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Icon(Icons.support_agent, color: gold, size: 38), SizedBox(height: 10), Text('How can we help you?', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.bold)), Text('Hamari Admin Support Team se seedha chat karein.', style: TextStyle(color: Colors.white70))])),
+    const SizedBox(height: 16),
+    Card(child: ListTile(leading: const CircleAvatar(backgroundColor: navy, child: Icon(Icons.admin_panel_settings, color: gold)), title: const Text('Chat with Admin', style: TextStyle(fontWeight: FontWeight.bold)), subtitle: const Text('Apni query ya complaint directly bhejein'), trailing: const Icon(Icons.arrow_forward_ios, size: 17), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => SupportChatScreen(initialCategory: initialCategory))))),
+    const SizedBox(height: 18), const Text('Choose a support category', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: navy)),
+    const SizedBox(height: 8),
+    ...categories.map((c) => Card(
+      margin: const EdgeInsets.only(bottom: 7),
+      child: ListTile(
+        dense: true, leading: const Icon(Icons.help_outline, color: blue), title: Text(c), trailing: const Icon(Icons.chevron_right),
+        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => SupportChatScreen(initialCategory: c))),
+      ),
+    )),
+    const SizedBox(height: 16), const Text('Frequently Asked Questions', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: navy)),
+    const ExpansionTile(title: Text('How can I update my profile?'), children: [Padding(padding: EdgeInsets.all(14), child: Text('Profile section mein jaakar Edit Profile option use karein.'))]),
+    const ExpansionTile(title: Text('How do I apply for a job?'), children: [Padding(padding: EdgeInsets.all(14), child: Text('Jobs section mein job details kholkar Apply option select karein.'))]),
+    const ExpansionTile(title: Text('How can I request scholar verification?'), children: [Padding(padding: EdgeInsets.all(14), child: Text('Verification feature launch hone par Help Center se guidance le sakenge.'))]),
+    const SizedBox(height: 12), const Text('Support chat abhi local demo hai. Admin tak real-time messages pahunchane ke liye Supabase backend, admin login aur realtime policies connect karni hongi.', style: TextStyle(fontSize: 12, color: Colors.black54)),
+  ]));
+}
+
+class SupportChatScreen extends StatefulWidget {
+  final String? initialCategory;
+  const SupportChatScreen({super.key, this.initialCategory});
+  @override State<SupportChatScreen> createState() => _SupportChatScreenState();
+}
+class _SupportChatScreenState extends State<SupportChatScreen> {
+  final _controller = TextEditingController();
+  final _scroll = ScrollController();
+  final _store = SupportDemoStore.instance;
+  @override void initState() { super.initState(); if (widget.initialCategory != null) _store.category = widget.initialCategory!; }
+  @override void dispose() { _controller.dispose(); _scroll.dispose(); super.dispose(); }
+  void _send({String? attachment}) {
+    final value = _controller.text.trim();
+    if (value.isEmpty && attachment == null) return;
+    setState(() { _store.messages.add(SupportMessage(text: value.isEmpty ? 'Attachment shared' : value, fromUser: true, attachmentName: attachment)); _store.status = 'Open'; });
+    _controller.clear();
+    WidgetsBinding.instance.addPostFrameCallback((_) { if (_scroll.hasClients) _scroll.animateTo(_scroll.position.maxScrollExtent, duration: const Duration(milliseconds: 250), curve: Curves.easeOut); });
+  }
+  @override Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('Admin Support Chat'), actions: [IconButton(tooltip: 'Ticket details', onPressed: () => showDialog(context: context, builder: (ctx) => AlertDialog(title: const Text('Support Ticket'), content: Text('Ticket ID: ${_store.ticketId}\nCategory: ${_store.category}\nStatus: ${_store.status}'), actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))])), icon: const Icon(Icons.info_outline))]), body: Column(children: [
+    Container(width: double.infinity, color: cream, padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9), child: Row(children: [const Icon(Icons.confirmation_number_outlined, color: navy), const SizedBox(width: 7), Expanded(child: Text('${_store.ticketId} • ${_store.category}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))), Chip(label: Text(_store.status), visualDensity: VisualDensity.compact)])),
+    Expanded(child: ListView.builder(
+      controller: _scroll, padding: const EdgeInsets.all(13), itemCount: _store.messages.length,
+      itemBuilder: (context, i) {
+        final m = _store.messages[i];
+        return Align(
+          alignment: m.fromUser ? Alignment.centerRight : Alignment.centerLeft,
+          child: Container(
+            constraints: const BoxConstraints(maxWidth: 300), margin: const EdgeInsets.only(bottom: 9), padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: m.fromUser ? navy : Colors.white, borderRadius: BorderRadius.circular(14), border: m.fromUser ? null : Border.all(color: Colors.black12)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (!m.fromUser) const Text('Admin Support', style: TextStyle(color: gold, fontWeight: FontWeight.bold, fontSize: 11)),
+              Text(m.text, style: TextStyle(color: m.fromUser ? Colors.white : navy)),
+              if (m.attachmentName != null) Text('📎 ${m.attachmentName}', style: TextStyle(color: m.fromUser ? Colors.white70 : blue, fontSize: 12)),
+              const SizedBox(height: 4),
+              Text('${m.time.hour.toString().padLeft(2, '0')}:${m.time.minute.toString().padLeft(2, '0')}', style: TextStyle(color: m.fromUser ? Colors.white60 : Colors.black45, fontSize: 10)),
+            ]),
+          ),
+        );
+      },
+    )),
+    SafeArea(top: false, child: Padding(padding: const EdgeInsets.fromLTRB(8, 6, 8, 8), child: Row(children: [IconButton(onPressed: () => showModalBottomSheet(context: context, builder: (ctx) => SafeArea(child: Wrap(children: [ListTile(leading: const Icon(Icons.image_outlined), title: const Text('Share Image (Demo)'), onTap: () { Navigator.pop(ctx); _send(attachment: 'image_attachment_demo.jpg'); }), ListTile(leading: const Icon(Icons.attach_file), title: const Text('Share Document (Demo)'), onTap: () { Navigator.pop(ctx); _send(attachment: 'support_document_demo.pdf'); })]))), icon: const Icon(Icons.attach_file, color: blue)), Expanded(child: TextField(controller: _controller, minLines: 1, maxLines: 4, decoration: InputDecoration(hintText: 'Admin ko message likhein...', filled: true, fillColor: Colors.grey.shade100, border: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide.none), contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10)), onSubmitted: (_) => _send())), const SizedBox(width: 6), CircleAvatar(backgroundColor: navy, child: IconButton(onPressed: _send, icon: const Icon(Icons.send, color: gold, size: 19)))]))),
+  ]));
+}
+
+class AdminSupportDashboardScreen extends StatefulWidget {
+  const AdminSupportDashboardScreen({super.key});
+  @override State<AdminSupportDashboardScreen> createState() => _AdminSupportDashboardScreenState();
+}
+class _AdminSupportDashboardScreenState extends State<AdminSupportDashboardScreen> {
+  final _store = SupportDemoStore.instance;
+  final _reply = TextEditingController();
+  @override void dispose() { _reply.dispose(); super.dispose(); }
+  @override Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('Admin Support Dashboard')), body: ListView(padding: const EdgeInsets.all(16), children: [
+    Card(child: ListTile(leading: const CircleAvatar(backgroundColor: navy, child: Icon(Icons.support_agent, color: gold)), title: Text(_store.ticketId), subtitle: Text('${_store.category} • ${_store.status} • ${_store.messages.length} messages'), trailing: const Chip(label: Text('Demo')))),
+    const SizedBox(height: 10), ..._store.messages.map((m) => ListTile(leading: Icon(m.fromUser ? Icons.person_outline : Icons.admin_panel_settings_outlined), title: Text(m.fromUser ? 'User' : 'Admin'), subtitle: Text(m.text))),
+    TextField(controller: _reply, minLines: 2, maxLines: 4, decoration: const InputDecoration(labelText: 'Admin reply (Demo)', border: OutlineInputBorder())), const SizedBox(height: 10),
+    ElevatedButton(onPressed: () { if (_reply.text.trim().isEmpty) return; setState(() { _store.messages.add(SupportMessage(text: _reply.text.trim(), fromUser: false)); _store.status = 'In Progress'; }); _reply.clear(); }, child: const Text('Send Admin Reply')),
+    OutlinedButton(onPressed: () => setState(() => _store.status = 'Resolved'), child: const Text('Mark Resolved')),
+    const Text('Ye demo admin panel isi device ke local messages dikhata hai. Real admin dashboard ke liye role-based admin authentication aur Supabase realtime setup required hai.', style: TextStyle(fontSize: 12, color: Colors.black54)),
+  ]));
+}
+
+
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
   @override State<SettingsScreen> createState() => _SettingsScreenState();
@@ -2599,8 +2792,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       SwitchListTile(contentPadding: EdgeInsets.zero, value: emailNotifications, activeColor: blue, title: const Text('Email Notifications'), subtitle: const Text('ईमेल द्वारा अपडेट प्राप्त करें'), onChanged: (v) => setState(() => emailNotifications = v)),
       const Divider(height: 24),
       _heading(tr('Privacy')),
-      SwitchListTile(contentPadding: EdgeInsets.zero, value: publicProfile, activeColor: blue, title: const Text('Public Profile'), subtitle: const Text('दूसरे सदस्य आपकी profile देख सकें'), onChanged: (v) => setState(() => publicProfile = v)),
-      SwitchListTile(contentPadding: EdgeInsets.zero, value: showActivity, activeColor: blue, title: const Text('Show Activity'), subtitle: const Text('आपकी posts और activity profile पर दिखे'), onChanged: (v) => setState(() => showActivity = v)),
+      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.privacy_tip_outlined, color: navy), title: const Text('Privacy Controls'), subtitle: const Text('Profile, posts, online status aur messages manage karein'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PrivacySecurityScreen()))),
       const Divider(height: 24),
       _heading(tr('Preferences')),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.storage_outlined, color: navy), title: const Text('Data Source'), subtitle: Text('Active: ${AppData.source.modeName} • Local in-memory data'), trailing: const Chip(label: Text('Demo')), onTap: () => _message('Backend Mode अभी उपलब्ध नहीं है; पहले वास्तविक backend repositories connect करनी होंगी।')),
@@ -2608,9 +2800,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
         final choice = await showDialog<String>(context: context, builder: (ctx) => SimpleDialog(title: Text(tr('Choose Language')), children: ['हिन्दी', 'English', 'संस्कृतम्'].map((v) => SimpleDialogOption(onPressed: () => Navigator.pop(ctx, v), child: Text(v))).toList()));
         if (choice != null) { appLanguage.value = choice; setState(() {}); _message('Language updated for this session'); }
       }),
-      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.lock_outline, color: navy), title: const Text('Password & Security'), subtitle: const Text('Account security options'), trailing: const Icon(Icons.chevron_right), onTap: () => _message('Password & Security screen जल्द आएगी')),
-      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.help_outline, color: navy), title: const Text('Help & Support'), subtitle: const Text('सहायता और सामान्य प्रश्न'), trailing: const Icon(Icons.chevron_right), onTap: () => _message('Help & Support')),
-      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.info_outline, color: navy), title: const Text('About'), subtitle: const Text('Sanskrit Professional Network • V25 Post & Comment Tools'), trailing: const Icon(Icons.chevron_right), onTap: () => showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V25 Post & Comment Tools')),
+      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.privacy_tip_outlined, color: navy), title: const Text('Privacy & Security'), subtitle: const Text('Profile, posts, online status aur messaging controls'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PrivacySecurityScreen()))),
+      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.lock_outline, color: navy), title: const Text('Password & Security'), subtitle: const Text('Password reset aur account options'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PasswordSecurityScreen()))),
+      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.help_outline, color: navy), title: const Text('Help Center & Chat with Admin'), subtitle: const Text('Direct support chat, tickets aur FAQs'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpCenterScreen()))),
+      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.admin_panel_settings_outlined, color: navy), title: const Text('Admin Support Dashboard (Demo)'), subtitle: const Text('Demo admin replies aur ticket status manage karein'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminSupportDashboardScreen()))),
+      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.info_outline, color: navy), title: const Text('About'), subtitle: const Text('Sanskrit Professional Network • V26 Privacy & Help Center'), trailing: const Icon(Icons.chevron_right), onTap: () => showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V26 Privacy & Help Center')),
       const SizedBox(height: 14),
       SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: _logout, icon: const Icon(Icons.logout), label: const Text('Logout (Demo)'))),
       const SizedBox(height: 20),
