@@ -866,99 +866,346 @@ class _LanguageScreenState extends State<LanguageScreen> {
 }
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
-  @override State<LoginScreen> createState() => _LoginScreenState();
+
+  @override
+  State<LoginScreen> createState() => _LoginScreenState();
 }
+
 class _LoginScreenState extends State<LoginScreen> {
   final _name = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
+
   bool register = false;
   bool busy = false;
+  bool _showPassword = false;
+
   String role = 'विद्यार्थी';
+
   @override
   void dispose() {
-    _name.dispose(); _email.dispose(); _password.dispose();
+    _name.dispose();
+    _email.dispose();
+    _password.dispose();
     super.dispose();
   }
+
   void _showMessage(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
   }
+
+  void _openHome() {
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const MainNavigation(),
+      ),
+    );
+  }
+
+  // GUEST / DEMO LOGIN
+  void _continueAsGuest() {
+    _showMessage('Guest Mode: Aap Demo Mode mein continue kar rahe hain.');
+    _openHome();
+  }
+
+  // EMAIL LOGIN / REGISTER
   Future<void> _submit() async {
     if (!SupabaseConfig.isConfigured) {
-      _showMessage('Supabase अभी connect नहीं है। फिलहाल Demo Login जारी रहेगा।');
-      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const MainNavigation()));
+      _showMessage(
+        'Supabase connect nahi hai. Demo Login jaari rahega.',
+      );
+      _openHome();
       return;
     }
-    if (_email.text.trim().isEmpty || _password.text.isEmpty ||
+
+    if (_email.text.trim().isEmpty ||
+        _password.text.isEmpty ||
         (register && _name.text.trim().isEmpty)) {
-      _showMessage('कृपया सभी जरूरी जानकारी भरें।'); return;
+      _showMessage('Kripya sabhi zaroori details bharein.');
+      return;
     }
+
     setState(() => busy = true);
+
     try {
       if (register) {
         await SupabaseAuthService.instance.signUp(
-          name: _name.text, email: _email.text,
-          password: _password.text, role: role,
+          name: _name.text,
+          email: _email.text,
+          password: _password.text,
+          role: role,
         );
-        _showMessage('Account बन गया। Email confirmation enabled हो तो inbox check करें।');
-        if (Supabase.instance.client.auth.currentSession != null && mounted) {
-          Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const MainNavigation()));
+
+        _showMessage(
+          'Account ban gaya. Email confirmation ke liye inbox check karein.',
+        );
+
+        if (Supabase.instance.client.auth.currentSession != null &&
+            mounted) {
+          _openHome();
         }
       } else {
-        await SupabaseAuthService.instance.signIn(email: _email.text, password: _password.text);
-        if (mounted) Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const MainNavigation()));
+        await SupabaseAuthService.instance.signIn(
+          email: _email.text,
+          password: _password.text,
+        );
+
+        if (mounted) _openHome();
       }
     } on AuthException catch (e) {
       _showMessage(e.message);
     } catch (e) {
       _showMessage('Login error: $e');
     } finally {
-      if (mounted) setState(() => busy = false);
+      if (mounted) {
+        setState(() => busy = false);
+      }
     }
   }
+
+  // FORGOT PASSWORD
   Future<void> _forgotPassword() async {
     if (!SupabaseConfig.isConfigured) {
-      _showMessage('Password reset Supabase connect hone ke baad chalega.'); return;
+      _showMessage('Password reset ke liye Supabase connection zaroori hai.');
+      return;
     }
+
     if (_email.text.trim().isEmpty) {
-      _showMessage('Pehle email address likhein.'); return;
+      _showMessage('Pehle email address likhein.');
+      return;
     }
+
     try {
-      await SupabaseAuthService.instance.sendPasswordReset(_email.text);
+      await SupabaseAuthService.instance.sendPasswordReset(
+        _email.text,
+      );
+
       _showMessage('Password reset email bhej diya gaya hai.');
-    } on AuthException catch (e) { _showMessage(e.message); }
-    catch (e) { _showMessage('Reset error: $e'); }
+    } on AuthException catch (e) {
+      _showMessage(e.message);
+    } catch (e) {
+      _showMessage('Reset error: $e');
+    }
   }
-  @override Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: LocalizedText('Sanskrit Network')),
-    body: ListView(padding: const EdgeInsets.all(22), children: [
-      LocalizedText('स्वागतम्!', style: TextStyle(fontSize: 30, fontWeight: FontWeight.bold, color: navy)),
-      SizedBox(height: 6), LocalizedText('संस्कृत-जगत के professionals से जुड़ें।'),
-      SizedBox(height: 22),
-      SegmentedButton<bool>(segments: [ButtonSegment(value: false, label: LocalizedText('Login')), ButtonSegment(value: true, label: LocalizedText('Register'))], selected: {register}, onSelectionChanged: (s) => setState(() => register = s.first)),
-      SizedBox(height: 20),
-      if (register) ...[
-        LocalizedText('अपनी भूमिका चुनें', style: TextStyle(fontWeight: FontWeight.bold)),
-        SizedBox(height: 9),
-        Wrap(spacing: 7, children: ['विद्यार्थी','शिक्षक','शोधकर्ता','आचार्य','लेखक','अन्य'].map((r) => ChoiceChip(label: Text(r), selected: role == r, onSelected: (_) => setState(() => role = r))).toList()),
-        SizedBox(height: 14),
-        TextField(controller: _name, textCapitalization: TextCapitalization.words, decoration: InputDecoration(labelText: tr('पूरा नाम'), prefixIcon: Icon(Icons.person_outline))),
-        SizedBox(height: 12),
-      ],
-      TextField(controller: _email, keyboardType: TextInputType.emailAddress, decoration: InputDecoration(labelText: tr('Email address'), prefixIcon: Icon(Icons.alternate_email))),
-      SizedBox(height: 12),
-      TextField(controller: _password, obscureText: true, decoration: InputDecoration(labelText: tr('Password'), prefixIcon: Icon(Icons.lock_outline))),
-      if (!register) Align(alignment: Alignment.centerRight, child: TextButton(onPressed: busy ? null : _forgotPassword, child: LocalizedText('Forgot password?'))),
-      SizedBox(height: 16),
-      SizedBox(height: 52, child: FilledButton(style: FilledButton.styleFrom(backgroundColor: navy), onPressed: busy ? null : _submit, child: busy ? SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : Text(register ? 'Create Account' : 'Login'))),
-      SizedBox(height: 12),
-      if (!SupabaseConfig.isConfigured)
-        LocalizedText('Supabase connection last step mein karenge. Abhi app Demo Mode mein chalega; real account create/login active nahi hai.', textAlign: TextAlign.center, style: TextStyle(color: Colors.black54)),
-      if (SupabaseConfig.isConfigured)
-        LocalizedText('Secure account powered by Supabase Auth.', textAlign: TextAlign.center, style: TextStyle(color: Colors.black54)),
-    ]),
-  );
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Sanskrit Network'),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(22),
+        children: [
+          const Text(
+            'स्वागतम्!',
+            style: TextStyle(
+              fontSize: 30,
+              fontWeight: FontWeight.bold,
+              color: navy,
+            ),
+          ),
+
+          const SizedBox(height: 6),
+
+          const Text(
+            'संस्कृत-जगत के professionals से जुड़ें।',
+          ),
+
+          const SizedBox(height: 22),
+
+          SegmentedButton<bool>(
+            segments: const [
+              ButtonSegment(
+                value: false,
+                label: Text('Login'),
+              ),
+              ButtonSegment(
+                value: true,
+                label: Text('Register'),
+              ),
+            ],
+            selected: {register},
+            onSelectionChanged: (s) {
+              setState(() => register = s.first);
+            },
+          ),
+
+          const SizedBox(height: 20),
+
+          if (register) ...[
+            const Text(
+              'अपनी भूमिका चुनें',
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+
+            const SizedBox(height: 9),
+
+            Wrap(
+              spacing: 7,
+              children: [
+                'विद्यार्थी',
+                'शिक्षक',
+                'शोधकर्ता',
+                'आचार्य',
+                'लेखक',
+                'अन्य',
+              ].map((r) {
+                return ChoiceChip(
+                  label: Text(r),
+                  selected: role == r,
+                  onSelected: (_) {
+                    setState(() => role = r);
+                  },
+                );
+              }).toList(),
+            ),
+
+            const SizedBox(height: 14),
+
+            TextField(
+              controller: _name,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(
+                labelText: 'पूरा नाम',
+                prefixIcon: Icon(Icons.person_outline),
+              ),
+            ),
+
+            const SizedBox(height: 12),
+          ],
+
+          TextField(
+            controller: _email,
+            keyboardType: TextInputType.emailAddress,
+            decoration: const InputDecoration(
+              labelText: 'Email address',
+              prefixIcon: Icon(Icons.alternate_email),
+            ),
+          ),
+
+          const SizedBox(height: 12),
+
+          // PASSWORD WITH SHOW / HIDE BUTTON
+          TextField(
+            controller: _password,
+            obscureText: !_showPassword,
+            decoration: InputDecoration(
+              labelText: 'Password',
+              prefixIcon: const Icon(Icons.lock_outline),
+              suffixIcon: IconButton(
+                icon: Icon(
+                  _showPassword
+                      ? Icons.visibility_off
+                      : Icons.visibility,
+                ),
+                tooltip: _showPassword
+                    ? 'Hide password'
+                    : 'Show password',
+                onPressed: () {
+                  setState(() {
+                    _showPassword = !_showPassword;
+                  });
+                },
+              ),
+            ),
+          ),
+
+          if (!register)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: busy ? null : _forgotPassword,
+                child: const Text('Forgot password?'),
+              ),
+            ),
+
+          const SizedBox(height: 16),
+
+          SizedBox(
+            height: 52,
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: navy,
+              ),
+              onPressed: busy ? null : _submit,
+              child: busy
+                  ? const SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : Text(
+                      register ? 'Create Account' : 'Login',
+                    ),
+            ),
+          ),
+
+          // GUEST LOGIN - LOGIN MODE ONLY
+          if (!register) ...[
+            const SizedBox(height: 18),
+
+            Row(
+              children: const [
+                Expanded(child: Divider()),
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 12),
+                  child: Text(
+                    'OR',
+                    style: TextStyle(color: Colors.grey),
+                  ),
+                ),
+                Expanded(child: Divider()),
+              ],
+            ),
+
+            const SizedBox(height: 18),
+
+            SizedBox(
+              height: 52,
+              child: OutlinedButton.icon(
+                onPressed: busy ? null : _continueAsGuest,
+                icon: const Icon(Icons.person_outline),
+                label: const Text(
+                  'Continue as Guest',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: navy,
+                  side: const BorderSide(color: navy),
+                ),
+              ),
+            ),
+          ],
+
+          const SizedBox(height: 18),
+
+          Text(
+            SupabaseConfig.isConfigured
+                ? 'Secure account powered by Supabase Auth.'
+                : 'App abhi Demo Mode mein chalega.',
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: Colors.black54,
+              fontSize: 12,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 class MainNavigation extends StatefulWidget {
   const MainNavigation({super.key});
