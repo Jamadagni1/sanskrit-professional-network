@@ -2765,19 +2765,10 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
   }
   void _openSearch() => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProfessionalSearchScreen()));
   void _showNotifications() {
-    showModalBottomSheet(context: context, builder: (ctx) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
-      ListTile(title: LocalizedText('Notifications', style: TextStyle(fontWeight: FontWeight.bold, color: navy)), leading: Icon(Icons.notifications_active, color: blue)),
-      Divider(height: 1),
-      ..._notificationItems().reversed.map((n) => ListTile(
-        leading: CircleAvatar(backgroundColor: gold.withOpacity(.25), child: Icon(
-          n.type == 'job' ? Icons.work : n.type == 'connection' ? Icons.person_add_alt_1 : n.type == 'message' ? Icons.message : Icons.notifications, color: navy)),
-        title: Text(n.title, style: const TextStyle(fontWeight: FontWeight.w600)),
-        subtitle: Text(n.message),
-        trailing: n.isRead ? null : const Icon(Icons.circle, size: 8, color: blue),
-        onTap: () { n.isRead = true; (ctx as Element).markNeedsBuild(); },
-      )),
-      TextButton(onPressed: () { for (final n in _notificationItems()) { n.isRead = true; } Navigator.pop(ctx); }, child: LocalizedText('सभी पढ़े हुए करें')),
-    ])));
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const NotificationsScreen()),
+    );
   }
   void _showCreatePost(String type) {
     final textController = TextEditingController();
@@ -3166,54 +3157,215 @@ class NotificationsScreen extends StatefulWidget {
   @override
   State<NotificationsScreen> createState() => _NotificationsScreenState();
 }
+
 class _NotificationsScreenState extends State<NotificationsScreen> {
-  List<DemoNotificationData> get items =>
-      _notificationItems().reversed.toList();
-  void _markAllRead() => setState(() {
-    for (final item in _notificationItems()) {
-      item.isRead = true;
+  List<DemoNotificationData> liveItems = [];
+  bool loading = false;
+  bool usingSupabase = false;
+  String? loadError;
+  RealtimeChannel? _channel;
+
+  List<DemoNotificationData> get items => usingSupabase
+      ? liveItems
+      : _notificationItems().reversed.toList();
+
+  @override
+  void initState() {
+    super.initState();
+    _loadNotifications();
+  }
+
+  Future<void> _loadNotifications() async {
+    if (!SupabaseConfig.isConfigured) return;
+    final client = Supabase.instance.client;
+    final user = client.auth.currentUser;
+    if (user == null) return; // Guest Login stays local Demo Mode.
+    setState(() => loading = true);
+    try {
+      final rows = await client.from('notifications')
+          .select('id,title,body,notification_type,is_read,created_at')
+          .eq('user_id', user.id)
+          .order('created_at', ascending: false)
+          .limit(100);
+      final loaded = rows.map<DemoNotificationData>((raw) {
+        final row = Map<String, dynamic>.from(raw);
+        return DemoNotificationData(
+          id: row['id'].toString(),
+          title: row['title']?.toString() ?? 'सूचना',
+          message: row['body']?.toString() ?? '',
+          type: row['notification_type']?.toString() ?? 'general',
+          createdAt: DateTime.tryParse(row['created_at']?.toString() ?? '')?.toLocal(),
+          isRead: row['is_read'] == true,
+        );
+      }).toList();
+      if (!mounted) return;
+      setState(() {
+        liveItems = loaded;
+        usingSupabase = true;
+        loading = false;
+        loadError = null;
+      });
+      _channel = client.channel('notifications-${user.id}')
+        ..onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'notifications',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'user_id',
+            value: user.id,
+          ),
+          callback: (payload) {
+            final row = Map<String, dynamic>.from(payload.newRecord);
+            final id = row['id']?.toString();
+            if (id == null || liveItems.any((n) => n.id == id) || !mounted) return;
+            setState(() {
+              liveItems.insert(0, DemoNotificationData(
+                id: id,
+                title: row['title']?.toString() ?? 'सूचना',
+                message: row['body']?.toString() ?? '',
+                type: row['notification_type']?.toString() ?? 'general',
+                createdAt: DateTime.tryParse(row['created_at']?.toString() ?? '')?.toLocal(),
+                isRead: row['is_read'] == true,
+              ));
+            });
+          },
+        )
+        ..subscribe();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        loading = false;
+        loadError = e.toString();
+      });
     }
-  });
+  }
+
+  Future<void> _markRead(DemoNotificationData item) async {
+    if (item.isRead) return;
+    if (!usingSupabase) {
+      setState(() => item.isRead = true);
+      return;
+    }
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) return;
+    try {
+      await Supabase.instance.client.from('notifications')
+          .update({'is_read': true})
+          .eq('id', item.id)
+          .eq('user_id', user.id);
+      if (mounted) setState(() => item.isRead = true);
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('सूचना अपडेट नहीं हुई: $e')));
+    }
+  }
+
+  Future<void> _markAllRead() async {
+    if (!usingSupabase) {
+      setState(() {
+        for (final item in _notificationItems()) {
+          item.isRead = true;
+        }
+      });
+      return;
+    }
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) return;
+    try {
+      await Supabase.instance.client.from('notifications')
+          .update({'is_read': true})
+          .eq('user_id', user.id)
+          .eq('is_read', false);
+      if (mounted) setState(() {
+        for (final item in liveItems) { item.isRead = true; }
+      });
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('सभी सूचनाएँ अपडेट नहीं हुईं: $e')));
+    }
+  }
+
+  @override
+  void dispose() {
+    if (_channel != null) {
+      Supabase.instance.client.removeChannel(_channel!);
+    }
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final unread = _notificationItems().where((n) => !n.isRead).length;
+    final currentItems = items;
+    final unread = currentItems.where((n) => !n.isRead).length;
     return Scaffold(
       appBar: AppBar(
         title: LocalizedText('Notifications | सूचनाएँ'),
         actions: [
-          TextButton(onPressed: unread == 0 ? null : _markAllRead, child: LocalizedText('Mark all read')),
+          TextButton(
+            onPressed: unread == 0 ? null : _markAllRead,
+            child: LocalizedText('Mark all read'),
+          ),
         ],
       ),
-      body: items.isEmpty
-          ? Center(child: LocalizedText('अभी कोई notification नहीं है।'))
-          : ListView.separated(
-              padding: const EdgeInsets.all(12),
-              itemCount: items.length,
-              separatorBuilder: (_, __) => SizedBox(height: 7),
-              itemBuilder: (context, index) {
-                final n = items[index];
-                final icon = n.type == 'job'
-                    ? Icons.work_outline
-                    : n.type == 'connection'
-                        ? Icons.people_outline
-                        : n.type == 'message'
-                            ? Icons.chat_bubble_outline
-                            : Icons.notifications_none;
-                return Card(
-                  color: n.isRead ? Colors.white : gold.withOpacity(.12),
-                  child: ListTile(
-                    leading: CircleAvatar(
-                      backgroundColor: navy,
-                      child: Icon(icon, color: gold),
+      body: loading
+          ? const Center(child: CircularProgressIndicator())
+          : loadError != null
+              ? Center(child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    const Icon(Icons.cloud_off, size: 38, color: Colors.black45),
+                    const SizedBox(height: 10),
+                    const Text('सूचनाएँ लोड नहीं हो सकीं।'),
+                    const SizedBox(height: 6),
+                    Text(loadError!, textAlign: TextAlign.center,
+                        style: const TextStyle(fontSize: 11, color: Colors.black54)),
+                    TextButton(onPressed: _loadNotifications, child: const Text('फिर प्रयास करें')),
+                  ]),
+                ))
+              : currentItems.isEmpty
+                  ? Center(child: LocalizedText('अभी कोई notification नहीं है।'))
+                  : ListView.separated(
+                      padding: const EdgeInsets.all(12),
+                      itemCount: currentItems.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 7),
+                      itemBuilder: (context, index) {
+                        final n = currentItems[index];
+                        final icon = n.type.contains('job')
+                            ? Icons.work_outline
+                            : n.type.contains('connection')
+                                ? Icons.people_outline
+                                : n.type.contains('message')
+                                    ? Icons.chat_bubble_outline
+                                    : Icons.notifications_none;
+                        return Card(
+                          color: n.isRead ? Colors.white : gold.withOpacity(.12),
+                          child: ListTile(
+                            leading: CircleAvatar(
+                              backgroundColor: navy,
+                              child: Icon(icon, color: gold),
+                            ),
+                            title: Text(n.title, style: const TextStyle(
+                                fontWeight: FontWeight.w600, color: navy)),
+                            subtitle: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(n.message),
+                                const SizedBox(height: 3),
+                                Text(
+                                  '${n.createdAt.day}/${n.createdAt.month}/${n.createdAt.year}  ${TimeOfDay.fromDateTime(n.createdAt).format(context)}',
+                                  style: const TextStyle(fontSize: 10, color: Colors.black45),
+                                ),
+                              ],
+                            ),
+                            trailing: n.isRead
+                                ? const Icon(Icons.check, color: Colors.black26)
+                                : const Icon(Icons.circle, size: 9, color: blue),
+                            onTap: () => _markRead(n),
+                          ),
+                        );
+                      },
                     ),
-                    title: Text(n.title, style: const TextStyle(fontWeight: FontWeight.w600, color: navy)),
-                    subtitle: Text(n.message),
-                    trailing: n.isRead ? const Icon(Icons.check, color: Colors.black26) : const Icon(Icons.circle, size: 9, color: blue),
-                    onTap: () => setState(() => n.isRead = true),
-                  ),
-                );
-              },
-            ),
       bottomNavigationBar: Padding(
         padding: const EdgeInsets.all(12),
         child: OutlinedButton.icon(
