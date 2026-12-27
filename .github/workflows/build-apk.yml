@@ -31,6 +31,30 @@ jobs:
       - name: Generate Android files
         run: flutter create --platforms=android .
 
+      # Set Android Compile SDK to 36
+      - name: Configure Android Compile SDK
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          path = Path("android/app/build.gradle.kts")
+          content = path.read_text()
+
+          updated, count = re.subn(
+              r'compileSdk\s*=\s*[^\n]+',
+              'compileSdk = 36',
+              content,
+              count=1
+          )
+
+          if count == 0:
+              raise SystemExit("compileSdk setting not found!")
+
+          path.write_text(updated)
+          print("Android compileSdk successfully set to 36.")
+          PY
+
       # Configure Google Login Deep Link
       - name: Configure Google Login Deep Link
         run: |
