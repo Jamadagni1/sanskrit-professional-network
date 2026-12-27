@@ -55,46 +55,6 @@ jobs:
           print("Android app compileSdk successfully set to 36.")
           PY
 
-      # Set Compile SDK for All Android Plugins
-      - name: Set Compile SDK for All Android Plugins
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-
-          path = Path("android/build.gradle.kts")
-          content = path.read_text()
-
-          marker = "// FORCE_ANDROID_COMPILE_SDK_36"
-
-          if marker not in content:
-              block = '''
-
-          // FORCE_ANDROID_COMPILE_SDK_36
-          subprojects {
-              afterEvaluate {
-                  val androidExtension = extensions.findByName("android")
-                  if (androidExtension != null) {
-                      val setter = androidExtension.javaClass.methods.firstOrNull {
-                          it.name == "setCompileSdkVersion" &&
-                          it.parameterTypes.size == 1
-                      }
-
-                      if (setter != null) {
-                          setter.invoke(androidExtension, 36)
-                          println("Android compileSdk set to 36 for: $name")
-                      } else {
-                          println("Compile SDK setter not found for: $name")
-                      }
-                  }
-              }
-          }
-          '''
-
-              path.write_text(content + block)
-
-          print("Android plugin compileSdk configuration added.")
-          PY
-
       # Configure Google Login Deep Link
       - name: Configure Google Login Deep Link
         run: |
@@ -166,6 +126,55 @@ jobs:
       # Install Dependencies
       - name: Install Dependencies
         run: flutter pub get
+
+      # Update Android Plugin Compile SDK
+      - name: Update Android Plugin Compile SDK
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          root = Path.home() / ".pub-cache" / "hosted" / "pub.dev"
+
+          if not root.exists():
+              raise SystemExit("Pub cache directory not found!")
+
+          changed = 0
+
+          patterns = [
+              (
+                  r'(?m)^(\s*compileSdkVersion\s*=?\s*)\d+',
+                  r'\g<1>36'
+              ),
+              (
+                  r'(?m)^(\s*compileSdk\s*=\s*)\d+',
+                  r'\g<1>36'
+              )
+          ]
+
+          for extension in ("build.gradle", "build.gradle.kts"):
+              for path in root.rglob(extension):
+                  content = path.read_text(errors="ignore")
+                  updated = content
+
+                  for pattern, replacement in patterns:
+                      updated = re.sub(pattern, replacement, updated)
+
+                  if updated != content:
+                      path.write_text(updated)
+                      print(f"Updated: {path}")
+                      changed += 1
+
+          print(f"Total plugin Gradle files updated: {changed}")
+
+          picker = root / "file_picker-8.3.7" / "android" / "build.gradle"
+
+          if picker.exists():
+              print("===== FILE PICKER COMPILE SDK =====")
+              for line in picker.read_text(errors="ignore").splitlines():
+                  if "compileSdk" in line:
+                      print(line)
+          PY
 
       # Generate App Icons
       - name: Generate App Icons
