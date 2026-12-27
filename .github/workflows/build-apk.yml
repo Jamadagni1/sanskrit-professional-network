@@ -31,7 +31,7 @@ jobs:
       - name: Generate Android files
         run: flutter create --platforms=android .
 
-      # Set Android Compile SDK to 36
+      # Set App Compile SDK to 36
       - name: Configure Android Compile SDK
         run: |
           python3 - <<'PY'
@@ -52,7 +52,47 @@ jobs:
               raise SystemExit("compileSdk setting not found!")
 
           path.write_text(updated)
-          print("Android compileSdk successfully set to 36.")
+          print("Android app compileSdk successfully set to 36.")
+          PY
+
+      # Set Compile SDK for All Android Plugins
+      - name: Set Compile SDK for All Android Plugins
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("android/build.gradle.kts")
+          content = path.read_text()
+
+          marker = "// FORCE_ANDROID_COMPILE_SDK_36"
+
+          if marker not in content:
+              block = '''
+
+          // FORCE_ANDROID_COMPILE_SDK_36
+          subprojects {
+              afterEvaluate {
+                  val androidExtension = extensions.findByName("android")
+                  if (androidExtension != null) {
+                      val setter = androidExtension.javaClass.methods.firstOrNull {
+                          it.name == "setCompileSdkVersion" &&
+                          it.parameterTypes.size == 1
+                      }
+
+                      if (setter != null) {
+                          setter.invoke(androidExtension, 36)
+                          println("Android compileSdk set to 36 for: $name")
+                      } else {
+                          println("Compile SDK setter not found for: $name")
+                      }
+                  }
+              }
+          }
+          '''
+
+              path.write_text(content + block)
+
+          print("Android plugin compileSdk configuration added.")
           PY
 
       # Configure Google Login Deep Link
@@ -124,7 +164,7 @@ jobs:
           grep 'android.permission.INTERNET' "$MANIFEST"
 
       # Install Dependencies
-      - name: Install dependencies
+      - name: Install Dependencies
         run: flutter pub get
 
       # Generate App Icons
