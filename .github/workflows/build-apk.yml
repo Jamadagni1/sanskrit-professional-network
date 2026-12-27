@@ -28,6 +28,36 @@ jobs:
           cache: true
 
       - name: Generate Android files
+              - name: Configure Google Login Deep Link
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("android/app/src/main/AndroidManifest.xml")
+          content = path.read_text()
+
+          start = content.find("<activity")
+          end = content.find("</activity>", start)
+
+          if start == -1 or end == -1:
+              raise SystemExit("MainActivity not found in AndroidManifest.xml")
+
+          activity = content[start:end]
+
+          if 'android:scheme="sanskritsewa"' not in activity:
+              intent_filter = '''
+                  <intent-filter android:label="flutter_deeplink">
+                      <action android:name="android.intent.action.VIEW"/>
+                      <category android:name="android.intent.category.DEFAULT"/>
+                      <category android:name="android.intent.category.BROWSABLE"/>
+                      <data android:scheme="sanskritsewa" android:host="login-callback"/>
+                  </intent-filter>
+              '''
+              content = content[:end] + intent_filter + content[end:]
+              path.write_text(content)
+
+          print("Google Login Deep Link configured.")
+          PY
         run: flutter create --platforms=android .
 
       - name: Generate Debug Keystore
