@@ -1,3 +1,4 @@
+```yaml
 name: Build Sanskrit Professional Network APK
 
 on:
@@ -28,6 +29,15 @@ jobs:
       - name: Generate Android files
         run: flutter create --platforms=android .
 
+      - name: Ensure Internet Permission
+        run: |
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          if ! grep -q 'android.permission.INTERNET' "$MANIFEST"; then
+            sed -i '/<manifest[^>]*>/a\    <uses-permission android:name="android.permission.INTERNET"/>' "$MANIFEST"
+          fi
+          echo "Internet permission:"
+          grep 'android.permission.INTERNET' "$MANIFEST"
+
       - name: Install dependencies
         run: flutter pub get
 
@@ -42,3 +52,4 @@ jobs:
         with:
           name: sanskrit-professional-network-apk
           path: build/app/outputs/flutter-apk/app-release.apk
+```
