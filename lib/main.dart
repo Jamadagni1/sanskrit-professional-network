@@ -251,9 +251,9 @@ final GlobalKey<ScaffoldState> mainNavigationScaffoldKey = GlobalKey<ScaffoldSta
 final ValueNotifier<String> appLanguage = ValueNotifier<String>('हिन्दी');
 String tr(String key) {
   final lang = appLanguage.value;
-  if (lang == 'हिन्दी') return _hindiUi[key] ?? _hindiLabels[key] ?? key;
-  if (lang == 'संस्कृतम्') return _sanskritUi[key] ?? _sanskritLabels[key] ?? key;
-  return _englishUi[key] ?? _englishLabels[key] ?? key;
+  if (lang == 'हिन्दी') return _hindiUi[key] ?? _hindiLabels[key] ?? _hindiExtraUi[key] ?? key;
+  if (lang == 'संस्कृतम्') return _sanskritUi[key] ?? _sanskritLabels[key] ?? _sanskritExtraUi[key] ?? key;
+  return _englishUi[key] ?? _englishLabels[key] ?? _englishExtraUi[key] ?? key;
 }
 const Map<String, String> _hindiLabels = {
   'Home Feed':'होम फ़ीड','Connections':'सम्बन्ध','My Profile & Portfolio':'मेरी प्रोफ़ाइल और पोर्टफोलियो','Messages':'संदेश','Jobs & Opportunities':'नौकरियाँ और अवसर','Saved Posts':'सहेजी गई पोस्ट','Settings':'सेटिंग्स','About the Platform':'मंच के बारे में','Notifications':'सूचनाएँ','App Language':'ऐप की भाषा','Choose Language':'भाषा चुनें','Choose your preferred language':'अपनी पसंदीदा भाषा चुनें','Continue':'आगे बढ़ें','Recent conversations':'हाल की बातचीत','unread':'अपठित','chats':'चैट','Edit message':'संदेश संपादित करें','Reply':'जवाब दें','Delete for me':'मेरे लिए हटाएँ','Delete for everyone':'सबके लिए हटाएँ','Cancel':'रद्द करें','Long press for options':'विकल्पों के लिए देर तक दबाएँ','Edit Post':'पोस्ट संपादित करें','Save':'सहेजें','Comments':'टिप्पणियाँ','Comment':'टिप्पणी','Share Post':'पोस्ट साझा करें','Logout (Demo)':'लॉगआउट (डेमो)','Privacy':'गोपनीयता','Preferences':'प्राथमिकताएँ','Like':'पसंद','Share':'साझा करें','Photo':'फ़ोटो','Video':'वीडियो','Article':'लेख','Event':'कार्यक्रम','Comment भेजें':'टिप्पणी भेजें','नई पोस्ट बनाएँ':'नई पोस्ट बनाएँ','आज आप क्या साझा करना चाहेंगे?':'आज आप क्या साझा करना चाहेंगे?'
@@ -633,6 +633,111 @@ const Map<String, String> _sanskritUi = {
 'Data Source': 'दत्तांश-स्रोतः',
 'Coming soon': 'शीघ्रम् आगमिष्यति'
 };
+
+// Additional V28.3 translations for screens and controls that were previously
+// rendered in a fixed language. Hindi remains the source text for these keys.
+const Map<String, String> _hindiExtraUi = {
+  'सभी':'सभी','लेख':'लेख','कार्यक्रम':'कार्यक्रम','वीडियो':'वीडियो','फोटो':'फ़ोटो',
+  'Read more':'और पढ़ें','Show less':'कम दिखाएँ','Apply Now':'अभी आवेदन करें','Applied • Withdraw':'आवेदन किया • वापस लें',
+  'संस्कृत जगत में खोजें...':'संस्कृत जगत में खोजें...','व्याकरण • अनुवाद • श्लोक • अध्ययन':'व्याकरण • अनुवाद • श्लोक • अध्ययन',
+  'संस्कृत ज्ञान सहायक':'संस्कृत ज्ञान सहायक','नमस्कार! आज आप क्या जानना चाहते हैं?':'नमस्कार! आज आप क्या जानना चाहते हैं?',
+  'नीचे दिए उदाहरणों में से चुनें या अपना प्रश्न लिखें।':'नीचे दिए उदाहरणों में से चुनें या अपना प्रश्न लिखें।',
+  '“विद्या ददाति विनयम्” का अर्थ बताइए':'“विद्या ददाति विनयम्” का अर्थ बताइए',
+  'राम शब्द का प्रथमा विभक्ति रूप बताइए':'राम शब्द का प्रथमा विभक्ति रूप बताइए',
+  '“नमस्ते” का संस्कृत में प्रयोग समझाइए':'“नमस्ते” का संस्कृत में प्रयोग समझाइए',
+  'इस वाक्य का हिन्दी में अनुवाद करें':'इस वाक्य का हिन्दी में अनुवाद करें',
+  'अपना संस्कृत प्रश्न लिखें...':'अपना संस्कृत प्रश्न लिखें...','Preview mode: अभी वास्तविक AI सेवा connect नहीं है। उत्तर सीमित demo examples पर आधारित हैं; शास्त्रीय/शैक्षणिक उपयोग से पहले स्रोत से जाँचें।':'Preview mode: अभी वास्तविक AI सेवा connect नहीं है। उत्तर सीमित demo examples पर आधारित हैं; शास्त्रीय/शैक्षणिक उपयोग से पहले स्रोत से जाँचें।',
+  'AI_VIDYA':'अर्थ: विद्या विनय प्रदान करती है।\nभावार्थ: सच्चा ज्ञान व्यक्ति में नम्रता और शिष्टता विकसित करता है।\nयह एक प्रसिद्ध संस्कृत सूक्ति है।',
+  'AI_RAM':'राम शब्द (अकारान्त पुल्लिङ्ग) के प्रथमा रूप:\nएकवचन — रामः\nद्विवचन — रामौ\nबहुवचन — रामाः',
+  'AI_NAMASTE':'“नमस्ते” अभिवादन का शब्द है। इसका भाव है — आपको नमस्कार। संस्कृत में यह सम्मानपूर्वक अभिवादन के लिए प्रयुक्त होता है।',
+  'AI_TRANSLATE':'कृपया वह पूरा वाक्य साझा करें जिसका अनुवाद चाहिए। मैं इस preview में सीमित उदाहरणों के आधार पर सहायता कर सकता हूँ।',
+  'AI_GRAMMAR':'संस्कृत व्याकरण में वर्ण, सन्धि, समास, शब्दरूप, धातुरूप, कारक और वाक्यरचना जैसे प्रमुख विषय आते हैं। अपना विशिष्ट प्रश्न लिखें।',
+  'AI_SHLOKA':'श्लोक का पाठ या प्रारम्भिक शब्द भेजें। मैं उपलब्ध उदाहरणों के आधार पर अर्थ और भावार्थ समझाने का प्रयास करूँगा।',
+  'AI_FALLBACK':'आपका प्रश्न प्राप्त हुआ। यह Sanskrit AI Assistant का प्रारम्भिक preview है; अभी वास्तविक AI model/API connect नहीं है, इसलिए हर प्रश्न का विश्वसनीय उत्तर देना संभव नहीं। कृपया संस्कृत व्याकरण, शब्दरूप, श्लोक-अर्थ या अनुवाद से जुड़ा कोई छोटा उदाहरण पूछें।',
+  'आवेदन वापस लें?':'आवेदन वापस लें?','क्या आप इस नौकरी से अपना आवेदन वापस लेना चाहते हैं?':'क्या आप इस नौकरी से अपना आवेदन वापस लेना चाहते हैं?',
+  'कृपया आवेदन की पुष्टि करें':'कृपया आवेदन की पुष्टि करें','आप इस पद के लिए आवेदन भेजने जा रहे हैं:':'आप इस पद के लिए आवेदन भेजने जा रहे हैं:',
+  'डेमो में आवेदन इसी सत्र में दिखेगा। वास्तविक आवेदन भेजने के लिए backend connect करना होगा।':'डेमो में आवेदन इसी सत्र में दिखेगा। वास्तविक आवेदन भेजने के लिए backend connect करना होगा।',
+  'आवेदन की पुष्टि करें':'आवेदन की पुष्टि करें','आवेदन सफलतापूर्वक दर्ज हुआ (Demo)।':'आवेदन सफलतापूर्वक दर्ज हुआ (Demo)।','आवेदन वापस ले लिया गया।':'आवेदन वापस ले लिया गया।',
+  'About Sanskrit Professional Network':'Sanskrit Professional Network के बारे में',
+  'हमारा परिचय':'हमारा परिचय','हमारा उद्देश्य':'हमारा उद्देश्य','हमारा दृष्टिकोण':'हमारा दृष्टिकोण','मुख्य सुविधाएँ':'मुख्य सुविधाएँ','हमारा समुदाय':'हमारा समुदाय','ओपन-सोर्स लाइसेंस देखें':'ओपन-सोर्स लाइसेंस देखें',
+  'यह मंच संस्कृत भाषा, साहित्य, व्याकरण, वेद-वेदान्त, दर्शन और भारतीय ज्ञान परंपरा से जुड़े विद्यार्थियों, शिक्षकों, शोधकर्ताओं, लेखकों, अनुवादकों और संस्थानों को एक साझा डिजिटल स्थान देता है।':'यह मंच संस्कृत भाषा, साहित्य, व्याकरण, वेद-वेदान्त, दर्शन और भारतीय ज्ञान परंपरा से जुड़े विद्यार्थियों, शिक्षकों, शोधकर्ताओं, लेखकों, अनुवादकों और संस्थानों को एक साझा डिजिटल स्थान देता है।',
+  'ज्ञान का आदान-प्रदान, शैक्षणिक सहयोग और सार्थक व्यावसायिक अवसरों को सरल बनाना।':'ज्ञान का आदान-प्रदान, शैक्षणिक सहयोग और सार्थक व्यावसायिक अवसरों को सरल बनाना।',
+  'एक ऐसा विश्वसनीय समुदाय जहाँ संस्कृत का अध्ययन, अध्यापन, अनुसंधान और आधुनिक उपयोग साथ-साथ आगे बढ़ें।':'एक ऐसा विश्वसनीय समुदाय जहाँ संस्कृत का अध्ययन, अध्यापन, अनुसंधान और आधुनिक उपयोग साथ-साथ आगे बढ़ें।',
+  'प्रोफ़ाइल और शैक्षणिक परिचय • पोस्ट और चर्चा • पेशेवर कनेक्शन • संदेश • नौकरी और अवसर • कार्यक्रम और प्रतियोगिताएँ • संस्कृत AI सहायक का प्रारम्भिक preview।':'प्रोफ़ाइल और शैक्षणिक परिचय • पोस्ट और चर्चा • पेशेवर कनेक्शन • संदेश • नौकरी और अवसर • कार्यक्रम और प्रतियोगिताएँ • संस्कृत AI सहायक का प्रारम्भिक preview।',
+  'यह मंच विद्यार्थियों, आचार्यों, शिक्षकों, शोधकर्ताओं, संस्कृत संस्थानों और संस्कृत-प्रेमियों के लिए बनाया जा रहा है।':'यह मंच विद्यार्थियों, आचार्यों, शिक्षकों, शोधकर्ताओं, संस्कृत संस्थानों और संस्कृत-प्रेमियों के लिए बनाया जा रहा है।',
+  'लाइसेंस क्या हैं?':'लाइसेंस क्या हैं?','लाइसेंस विवरण':'लाइसेंस विवरण','ऐप में उपयोग की गई libraries और उनके कानूनी notices':'ऐप में उपयोग की गई libraries और उनके कानूनी notices',
+  'इस ऐप में Flutter और अन्य open-source packages जैसे software components उपयोग होते हैं। उनके licenses बताते हैं कि उस software को उपयोग, बदलने और वितरित करने की क्या शर्तें हैं। उदाहरण: Flutter और Supabase Flutter package के license notices यहाँ दिख सकते हैं। यह user subscription या app membership नहीं है।':'इस ऐप में Flutter और अन्य open-source packages जैसे software components उपयोग होते हैं। उनके licenses बताते हैं कि उस software को उपयोग, बदलने और वितरित करने की क्या शर्तें हैं। उदाहरण: Flutter और Supabase Flutter package के license notices यहाँ दिख सकते हैं। यह user subscription या app membership नहीं है।'
+  'Clear chat':'चैट साफ़ करें','आवेदन वापस लें?':'आवेदन वापस लें?','क्या आप इस नौकरी से अपना आवेदन वापस लेना चाहते हैं?':'क्या आप इस नौकरी से अपना आवेदन वापस लेना चाहते हैं?',
+  'Withdraw application':'आवेदन वापस लें','Help Center':'सहायता केंद्र','Events & Competitions':'कार्यक्रम एवं प्रतियोगिताएँ',
+
+};
+const Map<String, String> _englishExtraUi = {
+  'सभी':'All','लेख':'Articles','कार्यक्रम':'Events','वीडियो':'Videos','फोटो':'Photos',
+  'Read more':'Read more','Show less':'Show less','Apply Now':'Apply now','Applied • Withdraw':'Applied • Withdraw',
+  'संस्कृत जगत में खोजें...':'Search the Sanskrit community...','व्याकरण • अनुवाद • श्लोक • अध्ययन':'Grammar • Translation • Verses • Learning',
+  'संस्कृत ज्ञान सहायक':'Sanskrit Knowledge Assistant','नमस्कार! आज आप क्या जानना चाहते हैं?':'Hello! What would you like to learn today?',
+  'नीचे दिए उदाहरणों में से चुनें या अपना प्रश्न लिखें।':'Choose an example below or type your question.',
+  '“विद्या ददाति विनयम्” का अर्थ बताइए':'Explain “Vidya Dadati Vinayam”',
+  'राम शब्द का प्रथमा विभक्ति रूप बताइए':'Give the nominative forms of the word Rama',
+  '“नमस्ते” का संस्कृत में प्रयोग समझाइए':'Explain how “Namaste” is used in Sanskrit',
+  'इस वाक्य का हिन्दी में अनुवाद करें':'Translate this sentence into Hindi',
+  'अपना संस्कृत प्रश्न लिखें...':'Type your Sanskrit question...','Preview mode: अभी वास्तविक AI सेवा connect नहीं है। उत्तर सीमित demo examples पर आधारित हैं; शास्त्रीय/शैक्षणिक उपयोग से पहले स्रोत से जाँचें।':'Preview mode: No live AI service is connected yet. Answers use limited demo examples; verify sources before academic use.',
+  'AI_VIDYA':'Meaning: Knowledge gives humility.\nSense: True learning develops modesty and good conduct.\nThis is a well-known Sanskrit saying.',
+  'AI_RAM':'Nominative forms of राम (masculine a-stem):\nSingular — रामः\nDual — रामौ\nPlural — रामाः',
+  'AI_NAMASTE':'“Namaste” is a greeting expressing respect, similar to “I bow to you.”',
+  'AI_TRANSLATE':'Please share the complete sentence you want translated. This preview can help only with a limited set of examples.',
+  'AI_GRAMMAR':'Major areas of Sanskrit grammar include sounds, sandhi, compounds, noun forms, verb forms, case relations and sentence structure. Please ask a specific question.',
+  'AI_SHLOKA':'Share the verse or its opening words. I will try to explain its meaning using the examples available in this preview.',
+  'AI_FALLBACK':'Your question was received. This is an early preview of the Sanskrit AI Assistant; no live AI model/API is connected, so reliable answers to every question are not yet available.',
+  'आवेदन वापस लें?':'Withdraw application?','क्या आप इस नौकरी से अपना आवेदन वापस लेना चाहते हैं?':'Do you want to withdraw your application for this job?',
+  'कृपया आवेदन की पुष्टि करें':'Confirm your application','आप इस पद के लिए आवेदन भेजने जा रहे हैं:':'You are about to apply for this position:',
+  'डेमो में आवेदन इसी सत्र में दिखेगा। वास्तविक आवेदन भेजने के लिए backend connect करना होगा।':'In demo mode, the application appears only in this session. A backend connection is required to submit a real application.',
+  'आवेदन की पुष्टि करें':'Confirm application','आवेदन सफलतापूर्वक दर्ज हुआ (Demo)।':'Application recorded successfully (Demo).','आवेदन वापस ले लिया गया।':'Application withdrawn.',
+  'About Sanskrit Professional Network':'About Sanskrit Professional Network','हमारा परिचय':'Who we are','हमारा उद्देश्य':'Our mission','हमारा दृष्टिकोण':'Our vision','मुख्य सुविधाएँ':'Key features','हमारा समुदाय':'Our community','ओपन-सोर्स लाइसेंस देखें':'View open-source licenses',
+  'यह मंच संस्कृत भाषा, साहित्य, व्याकरण, वेद-वेदान्त, दर्शन और भारतीय ज्ञान परंपरा से जुड़े विद्यार्थियों, शिक्षकों, शोधकर्ताओं, लेखकों, अनुवादकों और संस्थानों को एक साझा डिजिटल स्थान देता है।':'A shared digital space for students, teachers, researchers, writers, translators and institutions working with Sanskrit language, literature, grammar, Vedic studies, philosophy and Indian knowledge traditions.',
+  'ज्ञान का आदान-प्रदान, शैक्षणिक सहयोग और सार्थक व्यावसायिक अवसरों को सरल बनाना।':'Make knowledge exchange, academic collaboration and meaningful professional opportunities easier.',
+  'एक ऐसा विश्वसनीय समुदाय जहाँ संस्कृत का अध्ययन, अध्यापन, अनुसंधान और आधुनिक उपयोग साथ-साथ आगे बढ़ें।':'Build a trusted community where Sanskrit learning, teaching, research and modern applications can grow together.',
+  'प्रोफ़ाइल और शैक्षणिक परिचय • पोस्ट और चर्चा • पेशेवर कनेक्शन • संदेश • नौकरी और अवसर • कार्यक्रम और प्रतियोगिताएँ • संस्कृत AI सहायक का प्रारम्भिक preview।':'Profiles and academic portfolios • Posts and discussions • Professional connections • Messaging • Jobs and opportunities • Events and competitions • Early preview of the Sanskrit AI Assistant.',
+  'यह मंच विद्यार्थियों, आचार्यों, शिक्षकों, शोधकर्ताओं, संस्कृत संस्थानों और संस्कृत-प्रेमियों के लिए बनाया जा रहा है।':'The platform is being built for students, acharyas, teachers, researchers, Sanskrit institutions and Sanskrit enthusiasts.',
+  'लाइसेंस क्या हैं?':'What are licenses?','लाइसेंस विवरण':'License details','ऐप में उपयोग की गई libraries और उनके कानूनी notices':'Libraries used in the app and their legal notices',
+  'इस ऐप में Flutter और अन्य open-source packages जैसे software components उपयोग होते हैं। उनके licenses बताते हैं कि उस software को उपयोग, बदलने और वितरित करने की क्या शर्तें हैं। उदाहरण: Flutter और Supabase Flutter package के license notices यहाँ दिख सकते हैं। यह user subscription या app membership नहीं है।':'This app uses software components such as Flutter and other open-source packages. Their licenses explain the conditions for using, modifying and distributing that software. For example, license notices for Flutter and the Supabase Flutter package may appear here. These are not user subscriptions or memberships.'
+  'Clear chat':'Clear chat','Withdraw application':'Withdraw application','Help Center':'Help Center','Events & Competitions':'Events & Competitions',
+
+};
+const Map<String, String> _sanskritExtraUi = {
+  'सभी':'सर्वे','लेख':'लेखाः','कार्यक्रम':'कार्यक्रमाः','वीडियो':'चलच्चित्राणि','फोटो':'चित्राणि',
+  'Read more':'अधिकं पठतु','Show less':'न्यूनं दर्शयतु','Apply Now':'अधुना आवेदनं करोतु','Applied • Withdraw':'आवेदितम् • प्रत्याहरतु',
+  'संस्कृत जगत में खोजें...':'संस्कृत-जगति अन्वेषयतु...','व्याकरण • अनुवाद • श्लोक • अध्ययन':'व्याकरणम् • अनुवादः • श्लोकाः • अध्ययनम्',
+  'संस्कृत ज्ञान सहायक':'संस्कृतज्ञान-सहायकः','नमस्कार! आज आप क्या जानना चाहते हैं?':'नमस्कारः! अद्य किं ज्ञातुम् इच्छति?',
+  'नीचे दिए उदाहरणों में से चुनें या अपना प्रश्न लिखें।':'अधः प्रदत्तेषु उदाहरणेषु चिनुत अथवा प्रश्नं लिखतु।',
+  '“विद्या ददाति विनयम्” का अर्थ बताइए':'“विद्या ददाति विनयम्” इत्यस्य अर्थं वदतु',
+  'राम शब्द का प्रथमा विभक्ति रूप बताइए':'रामशब्दस्य प्रथमा-विभक्तिरूपाणि वदतु',
+  '“नमस्ते” का संस्कृत में प्रयोग समझाइए':'“नमस्ते” इत्यस्य संस्कृतप्रयोगं व्याख्यातु',
+  'इस वाक्य का हिन्दी में अनुवाद करें':'अस्य वाक्यस्य हिन्दीभाषायाम् अनुवादं करोतु',
+  'अपना संस्कृत प्रश्न लिखें...':'स्वसंस्कृतप्रश्नं लिखतु...','Preview mode: अभी वास्तविक AI सेवा connect नहीं है। उत्तर सीमित demo examples पर आधारित हैं; शास्त्रीय/शैक्षणिक उपयोग से पहले स्रोत से जाँचें।':'पूर्वावलोकनम्: वास्तविकः AI सेवासम्बन्धः अद्यापि नास्ति। उत्तराणि सीमित-उदाहरणाधारितानि सन्ति; शैक्षणिकोपयोगात् पूर्वं स्रोतः परीक्ष्यताम्।',
+  'AI_VIDYA':'अर्थः: विद्या विनयं ददाति। भावः: यथार्थं ज्ञानं नम्रतां सदाचारं च वर्धयति। एषा प्रसिद्धा संस्कृतसूक्तिः।',
+  'AI_RAM':'रामशब्दस्य प्रथमारूपाणि: एकवचनम् — रामः, द्विवचनम् — रामौ, बहुवचनम् — रामाः।',
+  'AI_NAMASTE':'“नमस्ते” अभिवादनसूचकः शब्दः अस्ति। अस्य भावः सम्मानपूर्वकं नमस्कारः।',
+  'AI_TRANSLATE':'अनुवादार्थं पूर्णं वाक्यं प्रेषयतु। अस्मिन् पूर्वावलोकने सीमितोदाहरणैः एव सहायता शक्या।',
+  'AI_GRAMMAR':'संस्कृतव्याकरणे वर्णाः, सन्धिः, समासः, शब्दरूपाणि, धातुरूपाणि, कारकाणि वाक्यरचना च प्रमुखविषयाः सन्ति। विशिष्टं प्रश्नं पृच्छतु।',
+  'AI_SHLOKA':'श्लोकं अथवा तस्य प्रारम्भिकपदानि प्रेषयतु। उपलब्धोदाहरणाधारेण अर्थं व्याख्यातुं प्रयतिष्ये।',
+  'AI_FALLBACK':'भवतः प्रश्नः प्राप्तः। एषः संस्कृत AI सहायकस्य प्रारम्भिकः पूर्वावलोकनः; वास्तविकः AI model/API न सम्बद्धः, अतः सर्वप्रश्नानां विश्वसनीयम् उत्तरं न शक्यते।',
+  'आवेदन वापस लें?':'आवेदनं प्रत्याहरतु?','क्या आप इस नौकरी से अपना आवेदन वापस लेना चाहते हैं?':'किं भवान् अस्मात् कार्यात् स्वीयम् आवेदनं प्रत्याहर्तुम् इच्छति?',
+  'कृपया आवेदन की पुष्टि करें':'आवेदनं पुष्टयतु','आप इस पद के लिए आवेदन भेजने जा रहे हैं:':'भवान् अस्मिन् पदे आवेदनं प्रेषयितुं गच्छति:',
+  'डेमो में आवेदन इसी सत्र में दिखेगा। वास्तविक आवेदन भेजने के लिए backend connect करना होगा।':'पूर्वावलोकने आवेदनं अस्मिन् सत्रे एव दृश्यते। वास्तविकावेदनाय backend सम्बन्धः आवश्यकः।',
+  'आवेदन की पुष्टि करें':'आवेदनं पुष्टयतु','आवेदन सफलतापूर्वक दर्ज हुआ (Demo)।':'आवेदनं सफलतया अङ्कितम् (Demo)।','आवेदन वापस ले लिया गया।':'आवेदनं प्रत्याहृतम्।',
+  'About Sanskrit Professional Network':'संस्कृत-व्यावसायिक-मञ्चस्य परिचयः','हमारा परिचय':'अस्माकं परिचयः','हमारा उद्देश्य':'अस्माकं ध्येयम्','हमारा दृष्टिकोण':'अस्माकं दृष्टिः','मुख्य सुविधाएँ':'मुख्यसुविधाः','हमारा समुदाय':'अस्माकं समुदायः','ओपन-सोर्स लाइसेंस देखें':'मुक्तस्रोत-अनुज्ञापत्राणि पश्यतु',
+  'यह मंच संस्कृत भाषा, साहित्य, व्याकरण, वेद-वेदान्त, दर्शन और भारतीय ज्ञान परंपरा से जुड़े विद्यार्थियों, शिक्षकों, शोधकर्ताओं, लेखकों, अनुवादकों और संस्थानों को एक साझा डिजिटल स्थान देता है।':'अयं मञ्चः संस्कृतभाषा-साहित्य-व्याकरण-वेदवेदान्त-दर्शन-भारतीयज्ञानपरम्पराभिः सम्बद्धेभ्यः विद्यार्थिभ्यः, अध्यापकेभ्यः, शोधकर्तृभ्यः, लेखकभ्यः, अनुवादकेभ्यः संस्थाभ्यश्च एकं डिजिटलस्थानं ददाति।',
+  'ज्ञान का आदान-प्रदान, शैक्षणिक सहयोग और सार्थक व्यावसायिक अवसरों को सरल बनाना।':'ज्ञानविनिमयं, शैक्षणिकसहयोगं सार्थकान् व्यावसायिकावसरांश्च सरलान् कर्तुम्।',
+  'एक ऐसा विश्वसनीय समुदाय जहाँ संस्कृत का अध्ययन, अध्यापन, अनुसंधान और आधुनिक उपयोग साथ-साथ आगे बढ़ें।':'विश्वसनीयः समुदायः यत्र संस्कृताध्ययनम्, अध्यापनम्, अनुसन्धानम् आधुनिकोपयोगश्च सह वर्धेरन्।',
+  'प्रोफ़ाइल और शैक्षणिक परिचय • पोस्ट और चर्चा • पेशेवर कनेक्शन • संदेश • नौकरी और अवसर • कार्यक्रम और प्रतियोगिताएँ • संस्कृत AI सहायक का प्रारम्भिक preview।':'परिचयः तथा शैक्षणिकविवरणम् • लेखाः चर्चाश्च • व्यावसायिकसम्बन्धाः • सन्देशाः • कार्यावसराः • कार्यक्रमाः स्पर्धाश्च • संस्कृत AI सहायकस्य प्रारम्भिकं पूर्वावलोकनम्।',
+  'यह मंच विद्यार्थियों, आचार्यों, शिक्षकों, शोधकर्ताओं, संस्कृत संस्थानों और संस्कृत-प्रेमियों के लिए बनाया जा रहा है।':'अयं मञ्चः विद्यार्थिभ्यः, आचार्येभ्यः, अध्यापकेभ्यः, शोधकर्तृभ्यः, संस्कृतसंस्थाभ्यः संस्कृतप्रेमिभ्यश्च निर्मीयते।',
+  'लाइसेंस क्या हैं?':'अनुज्ञापत्राणि कानि?','लाइसेंस विवरण':'अनुज्ञापत्रविवरणम्','ऐप में उपयोग की गई libraries और उनके कानूनी notices':'अनुप्रयोगे प्रयुक्तानां libraries इत्येतासां कानूनीसूचनाः',
+  'इस ऐप में Flutter और अन्य open-source packages जैसे software components उपयोग होते हैं। उनके licenses बताते हैं कि उस software को उपयोग, बदलने और वितरित करने की क्या शर्तें हैं। उदाहरण: Flutter और Supabase Flutter package के license notices यहाँ दिख सकते हैं। यह user subscription या app membership नहीं है।':'अस्मिन् अनुप्रयोगे Flutter तथा अन्ये मुक्तस्रोत-पैकेजाः प्रयुक्ताः। तेषां अनुज्ञापत्राणि तस्य सॉफ्टवेयरस्य उपयोग-परिवर्तन-वितरणस्य नियमाः सूचयन्ति। उदाहरणार्थं Flutter तथा Supabase Flutter package इत्येतयोः अनुज्ञासूचनाः अत्र दृश्यन्ते। एतत् उपयोक्तृ-सदस्यता नास्ति।'
+  'Clear chat':'संवादं शोधयतु','Withdraw application':'आवेदनं प्रत्याहरतु','Help Center':'सहायताकेन्द्रम्','Events & Competitions':'कार्यक्रमाः तथा स्पर्धाः',
+
+};
+
 class LocalizedText extends StatelessWidget {
   final String message;
   final TextStyle? style;
@@ -890,10 +995,7 @@ class _MainNavigationState extends State<MainNavigation> {
           ])),
         SizedBox(height: 8),
         _drawerItem(Icons.home_outlined, tr('Home Feed'), 0),
-        _drawerItem(Icons.people_outline, tr('Connections'), 1),
         _drawerItem(Icons.person_outline, tr('My Profile & Portfolio'), 2),
-        _drawerItem(Icons.chat_bubble_outline, tr('Messages'), 3),
-        _drawerItem(Icons.work_outline, tr('Jobs & Opportunities'), 4),
         ListTile(
           leading: const Icon(Icons.auto_awesome, color: navy),
           title: LocalizedText('Sanskrit AI Assistant', style: TextStyle(color: navy, fontWeight: FontWeight.w600)),
@@ -908,12 +1010,19 @@ class _MainNavigationState extends State<MainNavigation> {
             Navigator.push(context, MaterialPageRoute(builder: (_) => const SavedPostsScreen()));
           },
         ),
+        ListTile(
+          leading: const Icon(Icons.event_available_outlined, color: navy),
+          title: LocalizedText('Events & Competitions', style: TextStyle(color: navy, fontWeight: FontWeight.w600)),
+          onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const EventsCompetitionsScreen())); },
+        ),
+        ListTile(
+          leading: const Icon(Icons.help_outline, color: navy),
+          title: LocalizedText('Help Center', style: TextStyle(color: navy, fontWeight: FontWeight.w600)),
+          onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpCenterScreen())); },
+        ),
         Divider(height: 22),
         ListTile(leading: const Icon(Icons.settings_outlined, color: navy), title: LocalizedText('Settings', style: TextStyle(color: navy, fontWeight: FontWeight.w600)), onTap: _openSettings),
-        ListTile(leading: const Icon(Icons.info_outline, color: navy), title: LocalizedText('About the Platform', style: TextStyle(color: navy, fontWeight: FontWeight.w600)), onTap: () {
-          Navigator.pop(context);
-          showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V28 Sanskrit Community Network', children: [LocalizedText('संस्कृत जगत के विद्यार्थियों, शिक्षकों, शोधकर्ताओं और संस्थानों को जोड़ने का एक मंच।')]);
-        }),
+        ListTile(leading: const Icon(Icons.info_outline, color: navy), title: LocalizedText('About the Platform', style: TextStyle(color: navy, fontWeight: FontWeight.w600)), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const AboutPlatformScreen())); }),
         const Spacer(),
         Padding(padding: EdgeInsets.all(14), child: LocalizedText('Version 28 • Sanskrit Community Network', style: TextStyle(color: Colors.black45, fontSize: 11))),
       ])),
@@ -984,13 +1093,13 @@ class _SanskritAIAssistantScreenState extends State<SanskritAIAssistantScreen> {
   final List<String> prompts = ['“विद्या ददाति विनयम्” का अर्थ बताइए', 'राम शब्द का प्रथमा विभक्ति रूप बताइए', '“नमस्ते” का संस्कृत में प्रयोग समझाइए', 'इस वाक्य का हिन्दी में अनुवाद करें'];
   String _answer(String q) {
     final t = q.toLowerCase();
-    if (t.contains('विद्या ददाति विनयम्') || t.contains('vidya dadati')) return 'अर्थ: विद्या विनय प्रदान करती है।\nभावार्थ: सच्चा ज्ञान व्यक्ति में नम्रता और शिष्टता विकसित करता है।\nयह एक प्रसिद्ध संस्कृत सूक्ति है।';
-    if (t.contains('राम') && (t.contains('विभक्ति') || t.contains('रूप'))) return 'राम शब्द (अकारान्त पुल्लिङ्ग) के प्रथमा रूप:\nएकवचन — रामः\nद्विवचन — रामौ\nबहुवचन — रामाः';
-    if (t.contains('नमस्ते')) return '“नमस्ते” अभिवादन का शब्द है। इसका भाव है — आपको नमस्कार। संस्कृत में यह सम्मानपूर्वक अभिवादन के लिए प्रयुक्त होता है।';
-    if (t.contains('अनुवाद') || t.contains('translate')) return 'कृपया वह पूरा वाक्य साझा करें जिसका अनुवाद चाहिए। मैं इस preview में सीमित उदाहरणों के आधार पर सहायता कर सकता हूँ।';
-    if (t.contains('व्याकरण') || t.contains('grammar')) return 'संस्कृत व्याकरण में वर्ण, सन्धि, समास, शब्दरूप, धातुरूप, कारक और वाक्यरचना जैसे प्रमुख विषय आते हैं। अपना विशिष्ट प्रश्न लिखें।';
-    if (t.contains('श्लोक') || t.contains('shlok')) return 'श्लोक का पाठ या प्रारम्भिक शब्द भेजें। मैं उपलब्ध उदाहरणों के आधार पर अर्थ और भावार्थ समझाने का प्रयास करूँगा।';
-    return 'आपका प्रश्न प्राप्त हुआ। यह Sanskrit AI Assistant का प्रारम्भिक preview है; अभी वास्तविक AI model/API connect नहीं है, इसलिए हर प्रश्न का विश्वसनीय उत्तर देना संभव नहीं। कृपया संस्कृत व्याकरण, शब्दरूप, श्लोक-अर्थ या अनुवाद से जुड़ा कोई छोटा उदाहरण पूछें।';
+    if (t.contains('विद्या ददाति विनयम्') || t.contains('vidya dadati')) return tr('AI_VIDYA');
+    if (t.contains('राम') && (t.contains('विभक्ति') || t.contains('रूप'))) return tr('AI_RAM');
+    if (t.contains('नमस्ते')) return tr('AI_NAMASTE');
+    if (t.contains('अनुवाद') || t.contains('translate')) return tr('AI_TRANSLATE');
+    if (t.contains('व्याकरण') || t.contains('grammar')) return tr('AI_GRAMMAR');
+    if (t.contains('श्लोक') || t.contains('shlok')) return tr('AI_SHLOKA');
+    return tr('AI_FALLBACK');
   }
   void send([String? suggested]) {
     final q = (suggested ?? input.text).trim();
@@ -1005,14 +1114,58 @@ class _SanskritAIAssistantScreenState extends State<SanskritAIAssistantScreen> {
   @override Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: LocalizedText('Sanskrit AI Assistant', style: TextStyle(fontWeight: FontWeight.bold)), actions: [IconButton(tooltip: tr('Clear chat'), onPressed: () => setState(() => conversation.clear()), icon: const Icon(Icons.delete_outline))]),
     body: Column(children: [
-      Container(width: double.infinity, margin: const EdgeInsets.fromLTRB(14, 8, 14, 8), padding: const EdgeInsets.all(14), decoration: BoxDecoration(gradient: const LinearGradient(colors: [navy, blue]), borderRadius: BorderRadius.circular(15)), child: Row(children: [Icon(Icons.auto_awesome, color: gold, size: 30), SizedBox(width: 11), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [LocalizedText('संस्कृत ज्ञान सहायक', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)), LocalizedText('व्याकरण • शब्दार्थ • श्लोक • अनुवाद', style: TextStyle(color: Colors.white70, fontSize: 12))]))])),
-      if (conversation.isEmpty) Expanded(child: ListView(padding: const EdgeInsets.all(16), children: [LocalizedText('नमस्कार! आज आप क्या जानना चाहते हैं?', style: TextStyle(color: navy, fontSize: 20, fontWeight: FontWeight.bold)), SizedBox(height: 7), LocalizedText('नीचे दिए उदाहरणों में से चुनें या अपना प्रश्न लिखें।'), SizedBox(height: 16), ...prompts.map((p) => Card(color: Colors.white, child: ListTile(leading: const Icon(Icons.lightbulb_outline, color: navy), title: Text(p, style: const TextStyle(fontSize: 13)), trailing: const Icon(Icons.arrow_forward_ios, size: 14), onTap: () => send(p))))]))
+      Container(width: double.infinity, margin: const EdgeInsets.fromLTRB(14, 8, 14, 8), padding: const EdgeInsets.all(14), decoration: BoxDecoration(gradient: const LinearGradient(colors: [navy, blue]), borderRadius: BorderRadius.circular(15)), child: Row(children: [Icon(Icons.auto_awesome, color: gold, size: 30), SizedBox(width: 11), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [LocalizedText('संस्कृत ज्ञान सहायक', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)), LocalizedText('व्याकरण • अनुवाद • श्लोक • अध्ययन', style: TextStyle(color: Colors.white70, fontSize: 12))]))])),
+      if (conversation.isEmpty) Expanded(child: ListView(padding: const EdgeInsets.all(16), children: [LocalizedText('नमस्कार! आज आप क्या जानना चाहते हैं?', style: TextStyle(color: navy, fontSize: 20, fontWeight: FontWeight.bold)), SizedBox(height: 7), LocalizedText('नीचे दिए उदाहरणों में से चुनें या अपना प्रश्न लिखें।'), SizedBox(height: 16), ...prompts.map((p) => Card(color: Colors.white, child: ListTile(leading: const Icon(Icons.lightbulb_outline, color: navy), title: LocalizedText(p, style: const TextStyle(fontSize: 13)), trailing: const Icon(Icons.arrow_forward_ios, size: 14), onTap: () => send(p))))]))
       else Expanded(child: ListView.builder(padding: const EdgeInsets.all(14), itemCount: conversation.length + (busy ? 1 : 0), itemBuilder: (context, i) { if (i == conversation.length) return Padding(padding: EdgeInsets.all(12), child: Align(alignment: Alignment.centerLeft, child: CircularProgressIndicator())); final m = conversation[i]; final mine = m['role'] == 'user'; return Align(alignment: mine ? Alignment.centerRight : Alignment.centerLeft, child: Container(constraints: const BoxConstraints(maxWidth: 310), margin: const EdgeInsets.only(bottom: 10), padding: const EdgeInsets.all(13), decoration: BoxDecoration(color: mine ? navy : Colors.white, borderRadius: BorderRadius.circular(14), border: mine ? null : Border.all(color: Colors.black12)), child: Text(m['text']!, style: TextStyle(color: mine ? Colors.white : navy, height: 1.4)))); })),
-      Container(padding: EdgeInsets.fromLTRB(12, 9, 12, MediaQuery.of(context).padding.bottom + 10), color: Colors.white, child: Row(children: [Expanded(child: TextField(controller: input, minLines: 1, maxLines: 4, textInputAction: TextInputAction.send, onSubmitted: (_) => send(), decoration: InputDecoration(hintText: tr('अपना संस्कृत प्रश्न लिखें...'), contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 12)))), SizedBox(width: 8), IconButton.filled(onPressed: busy ? null : () => send(), style: IconButton.styleFrom(backgroundColor: navy, foregroundColor: gold), icon: const Icon(Icons.send))])),
+      Container(padding: EdgeInsets.fromLTRB(12, 9, 12, MediaQuery.of(context).padding.bottom + 10), color: Colors.white, child: Row(children: [Expanded(child: TextField(controller: input, minLines: 1, maxLines: 4, textInputAction: TextInputAction.send, onSubmitted: (_) => send(), decoration: InputDecoration(hint: LocalizedText('अपना संस्कृत प्रश्न लिखें...'), contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 12)))), SizedBox(width: 8), IconButton.filled(onPressed: busy ? null : () => send(), style: IconButton.styleFrom(backgroundColor: navy, foregroundColor: gold), icon: const Icon(Icons.send))])),
       Padding(padding: EdgeInsets.fromLTRB(14, 0, 14, 8), child: LocalizedText('Preview mode: अभी वास्तविक AI सेवा connect नहीं है। उत्तर सीमित demo examples पर आधारित हैं; शास्त्रीय/शैक्षणिक उपयोग से पहले स्रोत से जाँचें।', textAlign: TextAlign.center, style: TextStyle(fontSize: 10, color: Colors.black54))),
     ]),
   );
 }
+
+class AboutPlatformScreen extends StatelessWidget {
+  const AboutPlatformScreen({super.key});
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: LocalizedText('About Sanskrit Professional Network', style: const TextStyle(fontWeight: FontWeight.bold))),
+    body: ListView(padding: const EdgeInsets.all(16), children: [
+      Container(padding: const EdgeInsets.all(20), decoration: BoxDecoration(gradient: const LinearGradient(colors: [navy, blue]), borderRadius: BorderRadius.circular(18)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Icon(Icons.menu_book_rounded, color: gold, size: 42),
+          const SizedBox(height: 12),
+          const Text('Sanskrit Professional Network', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 5),
+          const Text('ज्ञानम् • संवादः • सहयोगः', style: TextStyle(color: gold, fontSize: 13)),
+          const SizedBox(height: 10),
+          LocalizedText('यह मंच संस्कृत भाषा, साहित्य, व्याकरण, वेद-वेदान्त, दर्शन और भारतीय ज्ञान परंपरा से जुड़े विद्यार्थियों, शिक्षकों, शोधकर्ताओं, लेखकों, अनुवादकों और संस्थानों को एक साझा डिजिटल स्थान देता है।', style: const TextStyle(color: Colors.white, height: 1.45)),
+        ])),
+      const SizedBox(height: 14),
+      _aboutSection(context, Icons.flag_outlined, 'हमारा उद्देश्य', 'ज्ञान का आदान-प्रदान, शैक्षणिक सहयोग और सार्थक व्यावसायिक अवसरों को सरल बनाना।'),
+      _aboutSection(context, Icons.visibility_outlined, 'हमारा दृष्टिकोण', 'एक ऐसा विश्वसनीय समुदाय जहाँ संस्कृत का अध्ययन, अध्यापन, अनुसंधान और आधुनिक उपयोग साथ-साथ आगे बढ़ें।'),
+      _aboutSection(context, Icons.grid_view_rounded, 'मुख्य सुविधाएँ', 'प्रोफ़ाइल और शैक्षणिक परिचय • पोस्ट और चर्चा • पेशेवर कनेक्शन • संदेश • नौकरी और अवसर • कार्यक्रम और प्रतियोगिताएँ • संस्कृत AI सहायक का प्रारम्भिक preview।'),
+      _aboutSection(context, Icons.groups_outlined, 'हमारा समुदाय', 'यह मंच विद्यार्थियों, आचार्यों, शिक्षकों, शोधकर्ताओं, संस्कृत संस्थानों और संस्कृत-प्रेमियों के लिए बनाया जा रहा है।'),
+      Card(color: Colors.white, child: ListTile(leading: const Icon(Icons.article_outlined, color: navy), title: LocalizedText('ओपन-सोर्स लाइसेंस देखें'), subtitle: LocalizedText('ऐप में उपयोग की गई libraries और उनके कानूनी notices'), trailing: const Icon(Icons.chevron_right), onTap: () => showLicensePage(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V28.3'))),
+      Card(color: Colors.white, child: ListTile(leading: const Icon(Icons.info_outline, color: navy), title: LocalizedText('लाइसेंस क्या हैं?'), subtitle: LocalizedText('लाइसेंस विवरण'), onTap: () => showDialog(context: context, builder: (ctx) => AlertDialog(
+        title: LocalizedText('लाइसेंस क्या हैं?'),
+        content: LocalizedText('इस ऐप में Flutter और अन्य open-source packages जैसे software components उपयोग होते हैं। उनके licenses बताते हैं कि उस software को उपयोग, बदलने और वितरित करने की क्या शर्तें हैं। उदाहरण: Flutter और Supabase Flutter package के license notices यहाँ दिख सकते हैं। यह user subscription या app membership नहीं है।'),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: LocalizedText('OK'))],
+      )))),
+      const SizedBox(height: 12),
+      Center(child: LocalizedText('Version 28.3 • Sanskrit Community Network', style: const TextStyle(color: Colors.black45, fontSize: 11))),
+    ]),
+  );
+  static Widget _aboutSection(BuildContext context, IconData icon, String title, String body) => Card(
+    color: Colors.white, margin: const EdgeInsets.only(bottom: 10),
+    child: Padding(padding: const EdgeInsets.all(15), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Icon(icon, color: navy, size: 23), const SizedBox(width: 12),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        LocalizedText(title, style: const TextStyle(color: navy, fontWeight: FontWeight.bold, fontSize: 15)),
+        const SizedBox(height: 6), LocalizedText(body, style: const TextStyle(height: 1.45, color: Colors.black87)),
+      ])),
+    ])),
+  );
+}
+
 class DemoChat {
   final String name, role;
   String lastMessage, time;
@@ -1266,7 +1419,7 @@ class _DemoChatScreenState extends State<DemoChatScreen> {
             Row(children: [
               if (widget.chat.isOnline) Container(width: 7, height: 7, decoration: const BoxDecoration(color: Color(0xFF22C55E), shape: BoxShape.circle)),
               if (widget.chat.isOnline) SizedBox(width: 4),
-              Flexible(child: Text(widget.chat.isOnline ? 'Online' : widget.chat.role, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10, color: widget.chat.isOnline ? const Color(0xFF16A34A) : Colors.black54, fontWeight: widget.chat.isOnline ? FontWeight.w600 : FontWeight.normal))),
+              Flexible(child: Text(widget.chat.role, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: Colors.black54))),
             ]),
           ])),
         ]),
@@ -1835,6 +1988,10 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
         return posts;
     }
   }
+  Future<void> _refreshFeed() async {
+    await Future.delayed(const Duration(milliseconds: 250));
+    if (mounted) setState(() {});
+  }
   void _openSearch() => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProfessionalSearchScreen()));
   void _showNotifications() {
     showModalBottomSheet(context: context, builder: (ctx) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -1995,13 +2152,13 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
     )).whenComplete(c.dispose);
   }
   @override Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(child: ListView(padding: const EdgeInsets.all(14), children: [
+    body: SafeArea(child: RefreshIndicator(onRefresh: _refreshFeed, child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.all(14), children: [
       Row(children: [
         Container(height: 44, width: 44, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(13)),
           child: IconButton(tooltip: tr('Menu'), onPressed: () => mainNavigationScaffoldKey.currentState?.openDrawer(), icon: const Icon(Icons.menu, color: navy))),
         SizedBox(width: 8),
         Expanded(child: SizedBox(height: 44, child: TextField(readOnly: true, onTap: _openSearch,
-          decoration: InputDecoration(isDense: true, hintText: tr('संस्कृत जगत में खोजें...'), prefixIcon: Icon(Icons.search))))),
+          decoration: InputDecoration(isDense: true, hint: LocalizedText('संस्कृत जगत में खोजें...'), prefixIcon: Icon(Icons.search))))),
         SizedBox(width: 8),
         Container(height: 44, width: 44, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(13)),
           child: IconButton(tooltip: tr('Notifications'), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen())), icon: const Icon(Icons.notifications_none, color: navy))),
@@ -2031,7 +2188,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
           children: ['सभी', 'लेख', 'कार्यक्रम', 'वीडियो', 'फोटो'].map((filter) => Padding(
             padding: const EdgeInsets.only(right: 8),
             child: ChoiceChip(
-              label: Text(filter),
+              label: LocalizedText(filter),
               selected: feedFilter == filter,
               selectedColor: navy,
               labelStyle: TextStyle(color: feedFilter == filter ? gold : navy, fontWeight: FontWeight.w600),
@@ -2049,7 +2206,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       else
         ...visiblePosts.map((post) => _postCard(post)),
       SizedBox(height: 20),
-    ])),
+    ]))),
   );
   Widget _postCard(DemoPostData post) => Card(color: Colors.white, margin: const EdgeInsets.only(bottom: 13),
     child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -2083,21 +2240,27 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       SizedBox(height: 12),
       if (post.text.isNotEmpty) ...[
         // SelectionArea enables normal long-press selection and copy on mobile/web.
-        SelectionArea(
-          child: Text(post.text, maxLines: _expandedPosts.contains(post) ? null : 4,
-            overflow: _expandedPosts.contains(post) ? TextOverflow.visible : TextOverflow.ellipsis,
-            style: const TextStyle(height: 1.4)),
-        ),
-        // Use a lower threshold so medium-length posts that exceed four lines
-        // still expose the expand control instead of silently truncating.
-        if (post.text.length > 120)
-          Align(alignment: Alignment.centerLeft, child: TextButton(
-            onPressed: () => setState(() {
-              if (_expandedPosts.contains(post)) { _expandedPosts.remove(post); }
-              else { _expandedPosts.add(post); }
-            }),
-            child: Text(_expandedPosts.contains(post) ? 'Show less' : 'Read more'),
-          )),
+        LayoutBuilder(builder: (context, constraints) {
+          final painter = TextPainter(
+            text: TextSpan(text: post.text, style: const TextStyle(height: 1.4)),
+            textDirection: Directionality.of(context),
+            maxLines: 4,
+          )..layout(maxWidth: constraints.maxWidth);
+          final hasOverflow = painter.didExceedMaxLines;
+          return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SelectionArea(child: Text(post.text,
+              maxLines: _expandedPosts.contains(post) ? null : 4,
+              overflow: _expandedPosts.contains(post) ? TextOverflow.visible : TextOverflow.ellipsis,
+              style: const TextStyle(height: 1.4))),
+            if (hasOverflow) Align(alignment: Alignment.centerLeft, child: TextButton(
+              onPressed: () => setState(() {
+                if (_expandedPosts.contains(post)) { _expandedPosts.remove(post); }
+                else { _expandedPosts.add(post); }
+              }),
+              child: Text(tr(_expandedPosts.contains(post) ? 'Show less' : 'Read more')),
+            )),
+          ]);
+        }),
         Align(alignment: Alignment.centerLeft, child: TextButton.icon(
           onPressed: _showTranslationInfo,
           icon: const Icon(Icons.translate, size: 16),
@@ -2360,10 +2523,36 @@ class _JobsScreenState extends State<JobsScreen> {
       ]),
     )).whenComplete(() { title.dispose(); org.dispose(); desc.dispose(); });
   }
-  void _apply(DemoJob job) {
-    setState(() { job.applied = !job.applied; job.applicants += job.applied ? 1 : -1; });
-    if (job.applied) _recordDemoNotification('Job application', 'आपने ${job.title} के लिए आवेदन किया।', 'job');
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(job.applied ? 'Application भेज दी गई। (Demo)' : 'Application वापस ले ली गई।')));
+  Future<void> _apply(DemoJob job) async {
+    if (job.applied) {
+      final withdraw = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+        title: LocalizedText('आवेदन वापस लें?'),
+        content: LocalizedText('क्या आप इस नौकरी से अपना आवेदन वापस लेना चाहते हैं?'),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: LocalizedText('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: LocalizedText('Withdraw application'))],
+      ));
+      if (withdraw == true && mounted) {
+        setState(() { job.applied = false; job.applicants = (job.applicants - 1).clamp(0, 1 << 30).toInt(); });
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: LocalizedText('आवेदन वापस ले लिया गया।')));
+      }
+      return;
+    }
+    final confirm = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: LocalizedText('कृपया आवेदन की पुष्टि करें'),
+      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        LocalizedText('आप इस पद के लिए आवेदन भेजने जा रहे हैं:'),
+        const SizedBox(height: 8), Text(job.title, style: const TextStyle(fontWeight: FontWeight.bold, color: navy)),
+        Text(job.organization, style: const TextStyle(color: Colors.black54)),
+        const SizedBox(height: 10), LocalizedText('डेमो में आवेदन इसी सत्र में दिखेगा। वास्तविक आवेदन भेजने के लिए backend connect करना होगा।'),
+      ]),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: LocalizedText('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: LocalizedText('आवेदन की पुष्टि करें'))],
+    ));
+    if (confirm == true && mounted) {
+      setState(() { job.applied = true; job.applicants += 1; });
+      _recordDemoNotification('Job application', 'आपने ${job.title} के लिए आवेदन किया।', 'job');
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: LocalizedText('आवेदन सफलतापूर्वक दर्ज हुआ (Demo)।')));
+    }
   }
   Widget _jobCard(DemoJob job) => Card(
     color: Colors.white,
@@ -2405,7 +2594,7 @@ class _JobsScreenState extends State<JobsScreen> {
           style: FilledButton.styleFrom(backgroundColor: navy),
           onPressed: () => _apply(job),
           icon: Icon(job.applied ? Icons.check : Icons.send),
-          label: Text(job.applied ? 'Applied • Withdraw' : 'Apply Now'),
+          label: LocalizedText(job.applied ? 'Applied • Withdraw' : 'Apply Now'),
         )),
       ]),
     ),
@@ -2452,7 +2641,7 @@ class _JobsScreenState extends State<JobsScreen> {
         controller: _searchController,
         onChanged: (_) => setState(() {}),
         decoration: InputDecoration(
-          hintText: tr('Job, संस्था, स्थान या skill खोजें...'),
+          hint: LocalizedText('Job, संस्था, स्थान या skill खोजें...'),
           prefixIcon: const Icon(Icons.search),
           suffixIcon: _searchController.text.isEmpty
               ? null
@@ -3383,7 +3572,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.admin_panel_settings_outlined, color: navy), title: LocalizedText('Admin Support Dashboard (Demo)'), subtitle: LocalizedText('Demo admin replies aur ticket status manage karein'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminSupportDashboardScreen()))),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.verified_user_outlined, color: navy), title: LocalizedText('Scholar & Teacher Verification'), subtitle: LocalizedText('Verification application, eligibility aur badge status'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ScholarVerificationScreen()))),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.admin_panel_settings_outlined, color: navy), title: LocalizedText('Verification Admin Dashboard (Demo)'), subtitle: LocalizedText('Applications review, approve ya reject karein'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const VerificationAdminScreen()))),
-      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.info_outline, color: navy), title: LocalizedText('About'), subtitle: LocalizedText('Sanskrit Professional Network • V27 Scholar Verification'), trailing: const Icon(Icons.chevron_right), onTap: () => showAboutDialog(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V28 Sanskrit Community Network')),
+      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.info_outline, color: navy), title: LocalizedText('About'), subtitle: LocalizedText('Sanskrit Professional Network • V27 Scholar Verification'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AboutPlatformScreen()))),
       SizedBox(height: 14),
       SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: _logout, icon: const Icon(Icons.logout), label: LocalizedText('Logout (Demo)'))),
       SizedBox(height: 20),
