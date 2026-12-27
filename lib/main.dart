@@ -1837,11 +1837,17 @@ class NetworkPerson {
   final String name, role, institution, expertise, location;
   /// Demo-only category. Empty means no verified badge.
   final String badgeType;
+  /// Set only for profiles loaded from Supabase.
+  final String? userId;
+  String? connectionId;
+  String connectionStatus; // none, pending_outgoing, pending_incoming, accepted
   bool connected;
   bool following;
   bool followsMe;
   NetworkPerson(this.name, this.role, this.institution, this.expertise, this.location,
-      {this.badgeType = '', this.connected = false, this.following = false, this.followsMe = false});
+      {this.badgeType = '', this.connected = false, this.following = false,
+       this.followsMe = false, this.userId, this.connectionId,
+       this.connectionStatus = 'none'});
 }
 /// Opens a public profile from any feature using the shared demo directory.
 /// If the person is not yet in the directory, a lightweight demo profile is created.
@@ -1950,7 +1956,9 @@ class ConnectionsScreen extends StatefulWidget {
 class _ConnectionsScreenState extends State<ConnectionsScreen> {
   int tab = 0;
   String query = '';
-  final people = _repositoryList<NetworkPerson>(AppRepositories.instance.connections, [
+  bool _loading = false;
+  bool _usingSupabase = false;
+  final List<NetworkPerson> people = _repositoryList<NetworkPerson>(AppRepositories.instance.connections, [
     NetworkPerson('डॉ. आर्या शर्मा', 'सहायक प्राध्यापक', 'काशी हिन्दू विश्वविद्यालय', 'संस्कृत साहित्य • काव्यशास्त्र', 'वाराणसी', badgeType: VerifiedBadgeStyle.academic, connected: true, following: true, followsMe: true),
     NetworkPerson('आदित्य मिश्रा', 'शोधार्थी', 'दिल्ली विश्वविद्यालय', 'पाणिनीय व्याकरण • भाषा-विज्ञान', 'दिल्ली', badgeType: VerifiedBadgeStyle.phd, connected: true, followsMe: true),
     NetworkPerson('प्रो. मीरा नायर', 'प्राध्यापक', 'केन्द्रीय संस्कृत विश्वविद्यालय', 'वेद • दर्शन • अनुसन्धान', 'नई दिल्ली', badgeType: VerifiedBadgeStyle.academic, following: true, followsMe: true),
@@ -1959,56 +1967,180 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
     NetworkPerson('डॉ. नितिन कुलकर्णी', 'शोधकर्ता', 'राष्ट्रीय संस्कृत संस्थान', 'न्याय दर्शन • पाण्डुलिपि अध्ययन', 'जयपुर', badgeType: VerifiedBadgeStyle.phd),
     NetworkPerson('संस्कृत अध्ययन केंद्र', 'शैक्षणिक संस्था', 'स्वतंत्र संस्था', 'शिक्षा • ऑनलाइन पाठ्यक्रम', 'भारत'),
   ]);
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSupabaseMembers();
+  }
+
+  Future<void> _loadSupabaseMembers() async {
+    if (!SupabaseConfig.isConfigured) return;
+    try {
+      final client = Supabase.instance.client;
+      final current = client.auth.currentUser;
+      if (current == null) return; // Guest Login stays in local Demo Mode.
+      if (mounted) setState(() => _loading = true);
+      final rows = await client.from('profiles')
+          .select('user_id,full_name,headline,institution,location,about')
+          .neq('user_id', current.id).order('full_name');
+      final connectionRows = await client.from('connections')
+          .select('id,requester_id,receiver_id,status')
+          .or('requester_id.eq.${current.id},receiver_id.eq.${current.id}');
+      final byUser = <String, Map<String, dynamic>>{};
+      for (final raw in connectionRows) {
+        final row = Map<String, dynamic>.from(raw);
+        final otherId = row['requester_id'] == current.id ? row['receiver_id'] : row['requester_id'];
+        byUser[otherId.toString()] = row;
+      }
+      final loaded = <NetworkPerson>[];
+      for (final raw in rows) {
+        final row = Map<String, dynamic>.from(raw);
+        final id = row['user_id'].toString();
+        final relation = byUser[id];
+        final status = relation?['status']?.toString() ?? 'none';
+        final outgoing = relation != null && relation['requester_id'] == current.id;
+        String connectionStatus = 'none';
+        if (status == 'accepted') connectionStatus = 'accepted';
+        else if (status == 'declined') connectionStatus = 'declined';
+        else if (status == 'pending') connectionStatus = outgoing ? 'pending_outgoing' : 'pending_incoming';
+        loaded.add(NetworkPerson(
+          (row['full_name'] ?? 'Sanskrit Member').toString(),
+          (row['headline'] ?? 'संस्कृत प्रोफेशनल').toString(),
+          (row['institution'] ?? '').toString(),
+          (row['about'] ?? row['headline'] ?? 'संस्कृत एवं भारतीय ज्ञान परम्परा').toString(),
+          (row['location'] ?? '').toString(),
+          userId: id,
+          connectionId: relation?['id']?.toString(),
+          connectionStatus: connectionStatus,
+          connected: connectionStatus == 'accepted',
+        ));
+      }
+      if (!mounted) return;
+      setState(() {
+        people
+          ..clear()
+          ..addAll(loaded);
+        _usingSupabase = true;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Members load nahi ho sake: $e')),
+      );
+    }
+  }
+
   List<NetworkPerson> get filtered {
     final q = query.trim().toLowerCase();
-    final list = people.where((p) {
+    return people.where((p) {
       final matches = q.isEmpty || '${p.name} ${p.role} ${p.institution} ${p.expertise} ${p.location}'.toLowerCase().contains(q);
       if (!matches) return false;
-      if (tab == 1) return p.connected;
-      if (tab == 2) return p.followsMe;
-      if (tab == 3) return p.following;
-      if (tab == 4) return !p.connected;
+      if (tab == 1) return p.connectionStatus == 'accepted' || (!_usingSupabase && p.connected);
+      if (tab == 2) return !_usingSupabase && p.followsMe;
+      if (tab == 3) return !_usingSupabase && p.following;
+      if (tab == 4) return p.connectionStatus == 'none' || p.connectionStatus == 'declined' || (!_usingSupabase && !p.connected);
       return true;
     }).toList();
-    return list;
   }
+
+  Future<void> _connectionAction(NetworkPerson p) async {
+    if (!_usingSupabase || p.userId == null) {
+      setState(() {
+        p.connected = !p.connected;
+        p.connectionStatus = p.connected ? 'accepted' : 'none';
+      });
+      _recordDemoNotification(p.connected ? 'Connection added' : 'Connection removed', '${p.name} के साथ connection स्थिति बदली।', 'connection');
+      return;
+    }
+    final client = Supabase.instance.client;
+    final current = client.auth.currentUser;
+    if (current == null) return;
+    try {
+      if (p.connectionStatus == 'none' || p.connectionStatus == 'declined') {
+        if (p.connectionStatus == 'declined' && p.connectionId != null) {
+          await client.from('connections').delete().eq('id', p.connectionId!);
+        }
+        final result = await client.from('connections').insert({
+          'requester_id': current.id, 'receiver_id': p.userId, 'status': 'pending',
+        }).select('id').single();
+        if (!mounted) return;
+        setState(() { p.connectionId = result['id'].toString(); p.connectionStatus = 'pending_outgoing'; });
+        _showConnectionMessage('Connection request bhej di gayi.');
+      } else if (p.connectionStatus == 'pending_incoming' && p.connectionId != null) {
+        await client.from('connections').update({'status': 'accepted', 'updated_at': DateTime.now().toUtc().toIso8601String()})
+          .eq('id', p.connectionId!).eq('receiver_id', current.id);
+        if (!mounted) return;
+        setState(() { p.connectionStatus = 'accepted'; p.connected = true; });
+        _showConnectionMessage('Connection request accept ho gayi.');
+      } else if (p.connectionStatus == 'pending_outgoing' && p.connectionId != null) {
+        await client.from('connections').delete().eq('id', p.connectionId!).eq('requester_id', current.id);
+        if (!mounted) return;
+        setState(() { p.connectionId = null; p.connectionStatus = 'none'; });
+        _showConnectionMessage('Request cancel kar di gayi.');
+      }
+    } catch (e) {
+      _showConnectionMessage('Action complete nahi hua: $e');
+    }
+  }
+
+  Future<void> _declineRequest(NetworkPerson p) async {
+    if (p.connectionId == null) return;
+    final current = Supabase.instance.client.auth.currentUser;
+    if (current == null) return;
+    try {
+      await Supabase.instance.client.from('connections')
+        .update({'status': 'declined', 'updated_at': DateTime.now().toUtc().toIso8601String()})
+        .eq('id', p.connectionId!).eq('receiver_id', current.id);
+      if (!mounted) return;
+      setState(() { p.connectionStatus = 'none'; p.connectionId = null; });
+      _showConnectionMessage('Request decline kar di gayi.');
+    } catch (e) { _showConnectionMessage('Request decline nahi hui: $e'); }
+  }
+
+  void _showConnectionMessage(String message) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
   @override Widget build(BuildContext context) {
-    final counts = [people.length, people.where((p) => p.connected).length, people.where((p) => p.followsMe).length, people.where((p) => p.following).length, people.where((p) => !p.connected).length];
+    final counts = [people.length, people.where((p) => p.connectionStatus == 'accepted' || (!_usingSupabase && p.connected)).length,
+      _usingSupabase ? 0 : people.where((p) => p.followsMe).length,
+      _usingSupabase ? 0 : people.where((p) => p.following).length,
+      people.where((p) => p.connectionStatus == 'none' || (!_usingSupabase && !p.connected)).length];
     final labels = ['सभी', 'सम्बन्ध', 'Followers', 'Following', 'सुझाव'];
     return Scaffold(
       appBar: AppBar(leading: IconButton(tooltip: tr('Menu'), onPressed: () => mainNavigationScaffoldKey.currentState?.openDrawer(), icon: const Icon(Icons.menu)), title: LocalizedText('सम्बन्धाः एवं नेटवर्क', style: TextStyle(fontWeight: FontWeight.bold)), actions: [IconButton(onPressed: () => setState(() { tab = 4; query = ''; }), icon: const Icon(Icons.person_add_alt_1_outlined))]),
       body: Column(children: [
-        Padding(padding: const EdgeInsets.fromLTRB(15, 8, 15, 12), child: TextField(
-          onChanged: (v) => setState(() => query = v),
-          decoration: InputDecoration(hintText: tr('नाम, संस्था या विशेषज्ञता खोजें...'), prefixIcon: Icon(Icons.search), suffixIcon: Icon(Icons.tune)),
-        )),
+        Padding(padding: const EdgeInsets.fromLTRB(15, 8, 15, 12), child: TextField(onChanged: (v) => setState(() => query = v), decoration: InputDecoration(hintText: tr('नाम, संस्था या विशेषज्ञता खोजें...'), prefixIcon: Icon(Icons.search), suffixIcon: Icon(Icons.tune)))),
         SizedBox(height: 92, child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 10), children: List.generate(5, (i) => GestureDetector(
-          onTap: () => setState(() => tab = i),
+          onTap: () { if (_usingSupabase && (i == 2 || i == 3)) { _showConnectionMessage('Followers/Following feature ke liye alag follow system abhi add nahi hua hai.'); return; } setState(() => tab = i); },
           child: Container(width: 112, margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 5), padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: tab == i ? navy : Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: tab == i ? gold : Colors.black12)), child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [LocalizedText('${counts[i]}', style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold, color: tab == i ? gold : navy)), Text(labels[i], style: TextStyle(fontSize: 12, color: tab == i ? Colors.white : navy, fontWeight: FontWeight.w600))]))
         )))),
         Padding(padding: const EdgeInsets.fromLTRB(16, 5, 16, 8), child: Row(children: [Expanded(child: Text(['संस्कृत समुदाय', 'आपके सम्बन्ध', 'आपके अनुयायी', 'जिन्हें आप Follow करते हैं', 'आपके लिए सुझाव'][tab], style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: navy))), LocalizedText('${filtered.length} परिणाम', style: const TextStyle(color: Colors.black54, fontSize: 12))])),
-        Expanded(child: filtered.isEmpty ? Center(child: LocalizedText('कोई परिणाम नहीं मिला। खोज बदलकर देखें।')) : ListView.builder(padding: const EdgeInsets.fromLTRB(13, 0, 13, 16), itemCount: filtered.length, itemBuilder: (context, i) => _personCard(filtered[i]))),
+        Expanded(child: _loading ? const Center(child: CircularProgressIndicator()) : filtered.isEmpty ? Center(child: LocalizedText(_usingSupabase ? 'अभी कोई सदस्य या सम्बन्ध नहीं मिला।' : 'कोई परिणाम नहीं मिला। खोज बदलकर देखें।')) : ListView.builder(padding: const EdgeInsets.fromLTRB(13, 0, 13, 16), itemCount: filtered.length, itemBuilder: (context, i) => _personCard(filtered[i]))),
       ]),
     );
   }
+
   void _openMemberProfile(NetworkPerson p) {
     Navigator.push(context, MaterialPageRoute(builder: (_) => PublicProfessionalProfileScreen(person: p)));
   }
+
   Widget _personCard(NetworkPerson p) => Card(color: Colors.white, margin: const EdgeInsets.only(bottom: 10), child: Padding(padding: const EdgeInsets.all(13), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
     Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      GestureDetector(
-        onTap: () => _openMemberProfile(p),
-        child: CircleAvatar(radius: 25, backgroundColor: navy, child: Text(p.name.substring(0, 1), style: const TextStyle(color: gold, fontWeight: FontWeight.bold, fontSize: 20))),
-      ),
+      GestureDetector(onTap: () => _openMemberProfile(p), child: CircleAvatar(radius: 25, backgroundColor: navy, child: Text(p.name.isEmpty ? '?' : p.name.substring(0, 1), style: const TextStyle(color: gold, fontWeight: FontWeight.bold, fontSize: 20)))),
       SizedBox(width: 11),
-      Expanded(child: InkWell(
-        onTap: () => _openMemberProfile(p),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Row(children: [Flexible(child: Text(p.name, style: const TextStyle(fontWeight: FontWeight.bold, color: navy, fontSize: 15))), if (p.badgeType.isNotEmpty) ...[SizedBox(width: 5), VerifiedBadge(type: p.badgeType)]]), Text(p.role, style: const TextStyle(color: Colors.black87, fontSize: 13)), SizedBox(height: 3), Text(p.institution, style: const TextStyle(color: Colors.black54, fontSize: 12)), Text(p.location, style: const TextStyle(color: Colors.black45, fontSize: 11))]),
-      )),
+      Expanded(child: InkWell(onTap: () => _openMemberProfile(p), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Row(children: [Flexible(child: Text(p.name, style: const TextStyle(fontWeight: FontWeight.bold, color: navy, fontSize: 15))), if (p.badgeType.isNotEmpty) ...[SizedBox(width: 5), VerifiedBadge(type: p.badgeType)]]), Text(p.role, style: const TextStyle(color: Colors.black87, fontSize: 13)), SizedBox(height: 3), if (p.institution.isNotEmpty) Text(p.institution, style: const TextStyle(color: Colors.black54, fontSize: 12)), if (p.location.isNotEmpty) Text(p.location, style: const TextStyle(color: Colors.black45, fontSize: 11))]))),
       const Icon(Icons.more_horiz, color: Colors.black45)
     ]),
     SizedBox(height: 9), Row(children: [const Icon(Icons.auto_awesome_outlined, size: 15, color: blue), SizedBox(width: 6), Expanded(child: Text(p.expertise, style: const TextStyle(fontSize: 12, color: blue))) ]),
-    Divider(height: 20), Row(children: [Expanded(child: OutlinedButton.icon(onPressed: () => setState(() { p.following = !p.following; _recordDemoNotification(p.following ? 'Following' : 'Unfollowed', '${p.name} के साथ आपकी following स्थिति बदली।', 'connection'); }), icon: Icon(p.following ? Icons.check : Icons.add, size: 17), label: Text(p.following ? 'Following' : 'Follow'), style: OutlinedButton.styleFrom(foregroundColor: navy))), SizedBox(width: 9), Expanded(child: FilledButton.icon(onPressed: () => setState(() { p.connected = !p.connected; _recordDemoNotification(p.connected ? 'Connection added' : 'Connection removed', '${p.name} के साथ connection स्थिति बदली।', 'connection'); }), icon: Icon(p.connected ? Icons.check : Icons.person_add_alt_1, size: 17), label: Text(p.connected ? 'Connected' : 'Connect'), style: FilledButton.styleFrom(backgroundColor: navy)))])
+    Divider(height: 20),
+    if (p.connectionStatus == 'pending_incoming' && _usingSupabase)
+      Row(children: [Expanded(child: OutlinedButton(onPressed: () => _declineRequest(p), child: const Text('Decline'))), SizedBox(width: 9), Expanded(child: FilledButton(onPressed: () => _connectionAction(p), style: FilledButton.styleFrom(backgroundColor: navy), child: const Text('Accept')))])
+    else
+      Row(children: [Expanded(child: OutlinedButton.icon(onPressed: _usingSupabase ? null : () => setState(() { p.following = !p.following; _recordDemoNotification(p.following ? 'Following' : 'Unfollowed', '${p.name} के साथ आपकी following स्थिति बदली।', 'connection'); }), icon: Icon(p.following ? Icons.check : Icons.add, size: 17), label: Text(_usingSupabase ? 'Follow (जल्द)' : (p.following ? 'Following' : 'Follow')), style: OutlinedButton.styleFrom(foregroundColor: navy))), SizedBox(width: 9), Expanded(child: FilledButton.icon(onPressed: p.connectionStatus == 'accepted' ? null : () => _connectionAction(p), icon: Icon(p.connectionStatus == 'accepted' ? Icons.check : Icons.person_add_alt_1, size: 17), label: Text(p.connectionStatus == 'accepted' ? 'Connected' : p.connectionStatus == 'pending_outgoing' ? 'Request Sent · Cancel' : 'Connect'), style: FilledButton.styleFrom(backgroundColor: navy)))])
   ])));
 }
 class ProfessionalSearchScreen extends StatefulWidget {
