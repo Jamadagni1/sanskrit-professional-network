@@ -3260,6 +3260,166 @@ class ProfessionalProfileScreen extends StatefulWidget {
   @override State<ProfessionalProfileScreen> createState() => _ProfessionalProfileScreenState();
 }
 class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
+  String? _profileEmail;
+  bool _profileLoading = false;
+  bool _profileSaving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSupabaseProfile();
+  }
+
+  Future<void> _loadSupabaseProfile() async {
+    if (!SupabaseConfig.isConfigured) return;
+
+    try {
+      final user = Supabase.instance.client.auth.currentUser;
+      if (user == null) return;
+
+      if (mounted) setState(() => _profileLoading = true);
+
+      final row = await Supabase.instance.client
+          .from('profiles')
+          .select('full_name,headline,institution,location,about')
+          .eq('user_id', user.id)
+          .maybeSingle();
+
+      if (!mounted) return;
+
+      final metadataName = user.userMetadata?['full_name']?.toString() ?? '';
+      final emailName = user.email?.split('@').first ?? '';
+      final savedName = (row?['full_name'] ?? '').toString().trim();
+
+      setState(() {
+        _profileEmail = user.email;
+        if (savedName.isNotEmpty) {
+          name = savedName;
+        } else if (metadataName.trim().isNotEmpty) {
+          name = metadataName.trim();
+        } else if (emailName.isNotEmpty && name == 'आपका नाम') {
+          name = emailName;
+        }
+
+        final savedHeadline = (row?['headline'] ?? '').toString();
+        final savedInstitution = (row?['institution'] ?? '').toString();
+        final savedLocation = (row?['location'] ?? '').toString();
+        final savedAbout = (row?['about'] ?? '').toString();
+
+        if (savedHeadline.isNotEmpty) headline = savedHeadline;
+        if (savedInstitution.isNotEmpty) institution = savedInstitution;
+        if (savedLocation.isNotEmpty) location = savedLocation;
+        if (savedAbout.isNotEmpty) about = savedAbout;
+
+        profileData.name = name;
+        profileData.headline = headline;
+        profileData.institution = institution;
+        profileData.location = location;
+        profileData.about = about;
+      });
+    } catch (e) {
+      debugPrint('Profile load error: $e');
+    } finally {
+      if (mounted) setState(() => _profileLoading = false);
+    }
+  }
+
+  Future<void> _saveSupabaseProfile({
+    required String newName,
+    required String newHeadline,
+    required String newInstitution,
+    required String newLocation,
+    required String newAbout,
+  }) async {
+    if (!SupabaseConfig.isConfigured) {
+      setState(() {
+        name = newName;
+        headline = newHeadline;
+        institution = newInstitution;
+        location = newLocation;
+        about = newAbout;
+        profileData.name = name;
+        profileData.headline = headline;
+        profileData.institution = institution;
+        profileData.location = location;
+        profileData.about = about;
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: LocalizedText('Profile update हो गई। (Demo session)')),
+        );
+      }
+      return;
+    }
+
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) {
+      setState(() {
+        name = newName;
+        headline = newHeadline;
+        institution = newInstitution;
+        location = newLocation;
+        about = newAbout;
+        profileData.name = name;
+        profileData.headline = headline;
+        profileData.institution = institution;
+        profileData.location = location;
+        profileData.about = about;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: LocalizedText('Guest Mode: बदलाव केवल इस Demo session में रहेंगे।')),
+      );
+      return;
+    }
+
+    setState(() => _profileSaving = true);
+    try {
+      final updated = await Supabase.instance.client
+          .from('profiles')
+          .update({
+            'full_name': newName,
+            'headline': newHeadline,
+            'institution': newInstitution,
+            'location': newLocation,
+            'about': newAbout,
+            'updated_at': DateTime.now().toUtc().toIso8601String(),
+          })
+          .eq('user_id', user.id)
+          .select('user_id')
+          .maybeSingle();
+
+      if (updated == null) {
+        throw Exception('Profile row nahi mili. Supabase profile trigger / RLS check karein.');
+      }
+
+      if (!mounted) return;
+      setState(() {
+        name = newName;
+        headline = newHeadline;
+        institution = newInstitution;
+        location = newLocation;
+        about = newAbout;
+        profileData.name = name;
+        profileData.headline = headline;
+        profileData.institution = institution;
+        profileData.location = location;
+        profileData.about = about;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: LocalizedText('Profile Supabase mein save ho gayi.')),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Profile save nahi hui: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _profileSaving = false);
+    }
+  }
+
   late final ProfessionalProfileData profileData = _repositoryList<ProfessionalProfileData>(
     AppRepositories.instance.profiles, [ProfessionalProfileData(
       id: 'current-demo-user', name: 'आपका नाम',
@@ -3317,11 +3477,34 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
         SizedBox(height: 9), TextField(controller: lang, decoration: InputDecoration(labelText: tr('Languages'))),
         SizedBox(height: 9), TextField(controller: a, maxLines: 3, decoration: InputDecoration(labelText: tr('About / परिचय'))),
         SizedBox(height: 14),
-        SizedBox(width: double.infinity, child: FilledButton(style: FilledButton.styleFrom(backgroundColor: navy), onPressed: () {
-          setState(() { name = n.text.trim().isEmpty ? name : n.text.trim(); headline = h.text.trim(); institution = i.text.trim(); specialization = sp.text.trim(); location = loc.text.trim(); languages = lang.text.trim(); about = a.text.trim(); profileData.name = name; profileData.headline = headline; profileData.institution = institution; profileData.location = location; profileData.about = about; });
-          Navigator.pop(ctx);
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: LocalizedText('Profile update हो गई। (Demo session)')));
-        }, child: LocalizedText('Save Profile'))),
+        SizedBox(width: double.infinity, child: FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: navy),
+          onPressed: _profileSaving ? null : () async {
+            final newName = n.text.trim().isEmpty ? name : n.text.trim();
+            final newHeadline = h.text.trim();
+            final newInstitution = i.text.trim();
+            final newLocation = loc.text.trim();
+            final newAbout = a.text.trim();
+
+            await _saveSupabaseProfile(
+              newName: newName,
+              newHeadline: newHeadline,
+              newInstitution: newInstitution,
+              newLocation: newLocation,
+              newAbout: newAbout,
+            );
+
+            if (!mounted) return;
+            setState(() {
+              specialization = sp.text.trim();
+              languages = lang.text.trim();
+            });
+            if (ctx.mounted) Navigator.pop(ctx);
+          },
+          child: _profileSaving
+              ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+              : LocalizedText('Save Profile'),
+        )),
       ])),
     )).whenComplete(() { n.dispose(); h.dispose(); i.dispose(); a.dispose(); sp.dispose(); loc.dispose(); lang.dispose(); });
   }
@@ -3394,6 +3577,18 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
         SizedBox(height: 4), Text(headline, style: const TextStyle(fontSize: 14, color: Colors.black87)),
         SizedBox(height: 5), Text(institution, style: const TextStyle(color: Colors.black54, fontSize: 13)),
         SizedBox(height: 5), Row(children: [const Icon(Icons.location_on_outlined, size: 15, color: Colors.black54), SizedBox(width: 3), Text(location, style: const TextStyle(color: Colors.black54, fontSize: 12))]),
+        if (_profileEmail != null && _profileEmail!.isNotEmpty) ...[
+          SizedBox(height: 5),
+          Row(children: [
+            const Icon(Icons.email_outlined, size: 14, color: Colors.black54),
+            SizedBox(width: 5),
+            Expanded(child: Text(_profileEmail!, style: const TextStyle(color: Colors.black54, fontSize: 12))),
+          ]),
+        ],
+        if (_profileLoading) ...[
+          SizedBox(height: 8),
+          LinearProgressIndicator(minHeight: 2, color: gold, backgroundColor: gold.withOpacity(.15)),
+        ],
         SizedBox(height: 13),
         Container(padding: const EdgeInsets.all(13), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(15), border: Border.all(color: Colors.black12)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           LocalizedText('Verified Badge Preview • Demo', style: TextStyle(fontWeight: FontWeight.bold, color: navy)),
