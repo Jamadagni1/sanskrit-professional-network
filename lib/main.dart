@@ -667,7 +667,7 @@ const Map<String, String> _hindiExtraUi = {
   'यह मंच विद्यार्थियों, आचार्यों, शिक्षकों, शोधकर्ताओं, संस्कृत संस्थानों और संस्कृत-प्रेमियों के लिए बनाया जा रहा है।':'यह मंच विद्यार्थियों, आचार्यों, शिक्षकों, शोधकर्ताओं, संस्कृत संस्थानों और संस्कृत-प्रेमियों के लिए बनाया जा रहा है।',
   'लाइसेंस क्या हैं?':'लाइसेंस क्या हैं?','लाइसेंस विवरण':'लाइसेंस विवरण','ऐप में उपयोग की गई libraries और उनके कानूनी notices':'ऐप में उपयोग की गई libraries और उनके कानूनी notices',
   'इस ऐप में Flutter और अन्य open-source packages जैसे software components उपयोग होते हैं। उनके licenses बताते हैं कि उस software को उपयोग, बदलने और वितरित करने की क्या शर्तें हैं। उदाहरण: Flutter और Supabase Flutter package के license notices यहाँ दिख सकते हैं। यह user subscription या app membership नहीं है।':'इस ऐप में Flutter और अन्य open-source packages जैसे software components उपयोग होते हैं। उनके licenses बताते हैं कि उस software को उपयोग, बदलने और वितरित करने की क्या शर्तें हैं। उदाहरण: Flutter और Supabase Flutter package के license notices यहाँ दिख सकते हैं। यह user subscription या app membership नहीं है।',
-  'Clear chat':'चैट साफ़ करें','आवेदन वापस लें?':'आवेदन वापस लें?','क्या आप इस नौकरी से अपना आवेदन वापस लेना चाहते हैं?':'क्या आप इस नौकरी से अपना आवेदन वापस लेना चाहते हैं?',
+  'Clear chat':'चैट साफ़ करें',
   'Withdraw application':'आवेदन वापस लें','Help Center':'सहायता केंद्र','Events & Competitions':'कार्यक्रम एवं प्रतियोगिताएँ',
 
 };
