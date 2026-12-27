@@ -21,8 +21,8 @@ Future<void> main() async {
 /// Never put a service_role/secret key in a Flutter app.
 class SupabaseConfig {
   SupabaseConfig._();
-  static const String projectUrl = 'YOUR_SUPABASE_PROJECT_URL';
-  static const String publishableKey = 'YOUR_SUPABASE_PUBLISHABLE_KEY';
+  static const String projectUrl = 'https://zeofeqssuswzdttvwyzs.supabase.co/rest/v1/';
+  static const String publishableKey = 'sb_publishable_oXsKDdiOgqEC5Umrq64_MQ_KVklQPN8';
   static bool get isConfigured =>
       projectUrl.startsWith('https://') &&
       publishableKey.isNotEmpty &&
