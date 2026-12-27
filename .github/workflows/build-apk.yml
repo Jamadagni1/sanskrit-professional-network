@@ -30,6 +30,31 @@ jobs:
       - name: Generate Android files
         run: flutter create --platforms=android .
 
+      - name: Generate Debug Keystore
+        run: |
+          mkdir -p "$HOME/.android"
+          keytool -genkeypair -v \
+            -keystore "$HOME/.android/debug.keystore" \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+
+      - name: Show Android Package Name and SHA-1
+        run: |
+          echo "===== PACKAGE NAME ====="
+          grep -m 1 "applicationId" android/app/build.gradle || grep -m 1 "applicationId" android/app/build.gradle.kts
+
+          echo "===== SHA-1 FINGERPRINT ====="
+          keytool -list -v \
+            -keystore "$HOME/.android/debug.keystore" \
+            -alias androiddebugkey \
+            -storepass android \
+            -keypass android | grep SHA1
+
       - name: Ensure Internet Permission
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
