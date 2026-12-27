@@ -1144,12 +1144,6 @@ class AboutPlatformScreen extends StatelessWidget {
       _aboutSection(context, Icons.visibility_outlined, 'हमारा दृष्टिकोण', 'एक ऐसा विश्वसनीय समुदाय जहाँ संस्कृत का अध्ययन, अध्यापन, अनुसंधान और आधुनिक उपयोग साथ-साथ आगे बढ़ें।'),
       _aboutSection(context, Icons.grid_view_rounded, 'मुख्य सुविधाएँ', 'प्रोफ़ाइल और शैक्षणिक परिचय • पोस्ट और चर्चा • पेशेवर कनेक्शन • संदेश • नौकरी और अवसर • कार्यक्रम और प्रतियोगिताएँ • संस्कृत AI सहायक का प्रारम्भिक preview।'),
       _aboutSection(context, Icons.groups_outlined, 'हमारा समुदाय', 'यह मंच विद्यार्थियों, आचार्यों, शिक्षकों, शोधकर्ताओं, संस्कृत संस्थानों और संस्कृत-प्रेमियों के लिए बनाया जा रहा है।'),
-      Card(color: Colors.white, child: ListTile(leading: const Icon(Icons.article_outlined, color: navy), title: LocalizedText('ओपन-सोर्स लाइसेंस देखें'), subtitle: LocalizedText('ऐप में उपयोग की गई libraries और उनके कानूनी notices'), trailing: const Icon(Icons.chevron_right), onTap: () => showLicensePage(context: context, applicationName: 'Sanskrit Professional Network', applicationVersion: 'V28.3'))),
-      Card(color: Colors.white, child: ListTile(leading: const Icon(Icons.info_outline, color: navy), title: LocalizedText('लाइसेंस क्या हैं?'), subtitle: LocalizedText('लाइसेंस विवरण'), onTap: () => showDialog(context: context, builder: (ctx) => AlertDialog(
-        title: LocalizedText('लाइसेंस क्या हैं?'),
-        content: LocalizedText('इस ऐप में Flutter और अन्य open-source packages जैसे software components उपयोग होते हैं। उनके licenses बताते हैं कि उस software को उपयोग, बदलने और वितरित करने की क्या शर्तें हैं। उदाहरण: Flutter और Supabase Flutter package के license notices यहाँ दिख सकते हैं। यह user subscription या app membership नहीं है।'),
-        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: LocalizedText('OK'))],
-      )))),
       const SizedBox(height: 12),
       Center(child: LocalizedText('Version 28.3 • Sanskrit Community Network', style: const TextStyle(color: Colors.black45, fontSize: 11))),
     ]),
@@ -3315,7 +3309,19 @@ class _AdminSupportDashboardScreenState extends State<AdminSupportDashboardScree
     TextField(controller: _reply, minLines: 2, maxLines: 4, decoration: InputDecoration(labelText: tr('Admin reply (Demo)'), border: OutlineInputBorder())), SizedBox(height: 10),
     ElevatedButton(onPressed: () { if (_reply.text.trim().isEmpty) return; setState(() { _store.messages.add(SupportMessage(text: _reply.text.trim(), fromUser: false)); _store.status = 'In Progress'; }); _reply.clear(); }, child: LocalizedText('Send Admin Reply')),
     OutlinedButton(onPressed: () => setState(() => _store.status = 'Resolved'), child: LocalizedText('Mark Resolved')),
-    LocalizedText('Ye demo admin panel isi device ke local messages dikhata hai. Real admin dashboard ke liye role-based admin authentication aur Supabase realtime setup required hai.', style: TextStyle(fontSize: 12, color: Colors.black54)),
+    const SizedBox(height: 14),
+    Card(child: ListTile(
+      leading: const Icon(Icons.article_outlined, color: navy),
+      title: LocalizedText('Open-Source License Information'),
+      subtitle: LocalizedText('Flutter aur app packages ke legal notices'),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => showLicensePage(
+        context: context,
+        applicationName: 'Sanskrit Professional Network',
+        applicationVersion: 'V28.3',
+      ),
+    )),
+    LocalizedText('Ye demo admin panel isi device ke local messages dikhata hai. Real admin dashboard aur license access ko sirf authorized admins tak simit karne ke liye secure role-based authentication aur Supabase integration required hai.', style: TextStyle(fontSize: 12, color: Colors.black54)),
   ]));
 }
 // -----------------------------------------------------------------------------
@@ -3569,10 +3575,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.privacy_tip_outlined, color: navy), title: LocalizedText('Privacy & Security'), subtitle: LocalizedText('Profile, posts, online status aur messaging controls'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PrivacySecurityScreen()))),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.lock_outline, color: navy), title: LocalizedText('Password & Security'), subtitle: LocalizedText('Password reset aur account options'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PasswordSecurityScreen()))),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.help_outline, color: navy), title: LocalizedText('Help Center & Chat with Admin'), subtitle: LocalizedText('Direct support chat, tickets aur FAQs'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpCenterScreen()))),
-      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.admin_panel_settings_outlined, color: navy), title: LocalizedText('Admin Support Dashboard (Demo)'), subtitle: LocalizedText('Demo admin replies aur ticket status manage karein'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminSupportDashboardScreen()))),
-      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.verified_user_outlined, color: navy), title: LocalizedText('Scholar & Teacher Verification'), subtitle: LocalizedText('Verification application, eligibility aur badge status'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ScholarVerificationScreen()))),
-      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.admin_panel_settings_outlined, color: navy), title: LocalizedText('Verification Admin Dashboard (Demo)'), subtitle: LocalizedText('Applications review, approve ya reject karein'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const VerificationAdminScreen()))),
-      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.info_outline, color: navy), title: LocalizedText('About'), subtitle: LocalizedText('Sanskrit Professional Network • V27 Scholar Verification'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AboutPlatformScreen()))),
       SizedBox(height: 14),
       SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: _logout, icon: const Icon(Icons.logout), label: LocalizedText('Logout (Demo)'))),
       SizedBox(height: 20),
