@@ -1494,13 +1494,19 @@ class DemoChat {
   final Color avatarColor;
   /// Demo-only presence state; real presence requires the connected backend.
   final bool isOnline;
+  /// Non-null only for conversations loaded from Supabase.
+  final String? conversationId;
+  final String? otherUserId;
   final List<ChatMessage> messages = [];
-  DemoChat(this.name, this.role, this.lastMessage, this.time, this.unread, this.avatarColor, {this.isOnline = false});
+  DemoChat(this.name, this.role, this.lastMessage, this.time, this.unread, this.avatarColor,
+      {this.isOnline = false, this.conversationId, this.otherUserId});
 }
 class ChatMessage {
   String text;
   final String time;
   final bool mine;
+  final String? id;
+  final DateTime? createdAt;
   /// Demo receipt states: false/false = sent, true/false = delivered, true/true = read.
   bool delivered;
   bool read;
@@ -1508,7 +1514,7 @@ class ChatMessage {
   String? replyTo;
   ChatMessage(this.text, this.time, this.mine,
       {this.delivered = false, this.read = false,
-      this.deletedForEveryone = false, this.replyTo});
+      this.deletedForEveryone = false, this.replyTo, this.id, this.createdAt});
 }
 class MessagesScreen extends StatefulWidget {
   const MessagesScreen({super.key});
@@ -1516,7 +1522,10 @@ class MessagesScreen extends StatefulWidget {
 }
 class _MessagesScreenState extends State<MessagesScreen> {
   String query = '';
-  final chats = _repositoryList<DemoChat>(AppRepositories.instance.chats, [
+  bool loading = false;
+  String? loadError;
+  List<DemoChat> liveChats = [];
+  late final List<DemoChat> demoChats = _repositoryList<DemoChat>(AppRepositories.instance.chats, [
     DemoChat('डॉ. आर्या शर्मा', 'सहायक प्राध्यापक • BHU', 'शोधपत्र का संदर्भ भेज रही हूँ।', '10:42', 2, const Color(0xFF315A86), isOnline: true),
     DemoChat('आदित्य मिश्रा', 'शोधार्थी • दिल्ली विश्वविद्यालय', 'धन्यवाद! बहुत उपयोगी जानकारी है।', '09:18', 0, const Color(0xFF8A5A36), isOnline: true),
     DemoChat('प्रो. मीरा नायर', 'प्राध्यापक • केन्द्रीय संस्कृत विश्वविद्यालय', 'कल की संगोष्ठी के विषय में...', 'कल', 1, const Color(0xFF6B568D), isOnline: false),
@@ -1526,6 +1535,158 @@ class _MessagesScreenState extends State<MessagesScreen> {
     DemoChat('राघव त्रिपाठी', 'विद्यार्थी • वाराणसी', 'क्या आप व्याकरण की पुस्तक सुझा सकते हैं?', 'रवि', 0, const Color(0xFF8A7440), isOnline: false),
     DemoChat('भारतीय संस्कृत शोध परिषद्', 'शोध संस्था', 'आपका पेपर प्राप्त हुआ।', 'शुक्र', 0, const Color(0xFF596B85), isOnline: false),
   ]);
+
+  bool get _hasLiveSession =>
+      SupabaseConfig.isConfigured && Supabase.instance.client.auth.currentUser != null;
+  List<DemoChat> get chats => _hasLiveSession ? liveChats : demoChats;
+
+  @override void initState() {
+    super.initState();
+    if (_hasLiveSession) _loadLiveChats();
+  }
+
+  Future<void> _loadLiveChats() async {
+    final client = Supabase.instance.client;
+    final user = client.auth.currentUser;
+    if (user == null) return;
+    setState(() { loading = true; loadError = null; });
+    try {
+      final memberships = await client.from('conversation_members')
+          .select('conversation_id')
+          .eq('user_id', user.id);
+      final loaded = <DemoChat>[];
+      for (final membership in memberships) {
+        final conversationId = membership['conversation_id'] as String;
+        final members = await client.from('conversation_members')
+            .select('user_id, profiles(full_name,headline,institution)')
+            .eq('conversation_id', conversationId);
+        final other = members.firstWhere(
+          (m) => m['user_id'] != user.id,
+          orElse: () => <String, dynamic>{},
+        );
+        if (other.isEmpty) continue;
+        final profile = other['profiles'] as Map<String, dynamic>? ?? {};
+        final name = (profile['full_name'] as String?)?.trim();
+        final role = [
+          (profile['headline'] as String?)?.trim() ?? '',
+          (profile['institution'] as String?)?.trim() ?? '',
+        ].where((v) => v.isNotEmpty).join(' • ');
+        final messageRows = await client.from('messages')
+            .select('body,created_at,sender_id')
+            .eq('conversation_id', conversationId)
+            .order('created_at', ascending: false)
+            .limit(1);
+        final last = messageRows.isEmpty ? null : messageRows.first;
+        final lastText = last?['body'] as String? ?? 'नई बातचीत शुरू करें';
+        final time = last == null ? '' : _chatTime(last['created_at'] as String?);
+        loaded.add(DemoChat(
+          name?.isNotEmpty == true ? name! : 'Sanskrit Network Member',
+          role.isEmpty ? 'सदस्य' : role,
+          lastText, time, 0, const Color(0xFF315A86),
+          conversationId: conversationId,
+          otherUserId: other['user_id'] as String?,
+        ));
+      }
+      loaded.sort((a, b) => b.time.compareTo(a.time));
+      if (mounted) setState(() { liveChats = loaded; loading = false; });
+    } catch (e) {
+      if (mounted) setState(() { loading = false; loadError = e.toString(); });
+    }
+  }
+
+  String _chatTime(String? value) {
+    if (value == null) return '';
+    final date = DateTime.tryParse(value)?.toLocal();
+    if (date == null) return '';
+    final now = DateTime.now();
+    if (date.year == now.year && date.month == now.month && date.day == now.day) {
+      return TimeOfDay.fromDateTime(date).format(context);
+    }
+    return '${date.day}/${date.month}';
+  }
+
+  Future<void> _startNewChat() async {
+    final client = Supabase.instance.client;
+    final user = client.auth.currentUser;
+    if (user == null) return;
+    try {
+      final rows = await client.from('profiles')
+          .select('user_id,full_name,headline,institution')
+          .neq('user_id', user.id)
+          .order('full_name');
+      if (!mounted) return;
+      if (rows.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('अभी कोई अन्य registered member उपलब्ध नहीं है।')));
+        return;
+      }
+      final selected = await showModalBottomSheet<Map<String, dynamic>>(
+        context: context, isScrollControlled: true, showDragHandle: true,
+        builder: (sheetContext) => SafeArea(
+          child: SizedBox(height: MediaQuery.of(sheetContext).size.height * .7,
+            child: Column(children: [
+              const Padding(padding: EdgeInsets.all(16), child: Text('नई बातचीत शुरू करें',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: navy))),
+              Expanded(child: ListView.builder(
+                itemCount: rows.length,
+                itemBuilder: (_, i) {
+                  final row = rows[i] as Map<String, dynamic>;
+                  final name = (row['full_name'] as String?)?.trim();
+                  final subtitle = [
+                    (row['headline'] as String?)?.trim() ?? '',
+                    (row['institution'] as String?)?.trim() ?? '',
+                  ].where((v) => v.isNotEmpty).join(' • ');
+                  return ListTile(
+                    leading: CircleAvatar(backgroundColor: navy,
+                      child: Text((name?.isNotEmpty == true ? name![0] : 'S'),
+                        style: const TextStyle(color: Colors.white))),
+                    title: Text(name?.isNotEmpty == true ? name! : 'Member'),
+                    subtitle: Text(subtitle.isEmpty ? 'Sanskrit Network member' : subtitle),
+                    onTap: () => Navigator.pop(sheetContext, row),
+                  );
+                },
+              )),
+            ]),
+          ),
+        ),
+      );
+      if (selected == null || !mounted) return;
+      final otherId = selected['user_id'] as String;
+      // Reuse an existing one-to-one conversation if one already exists.
+      for (final chat in liveChats) {
+        if (chat.otherUserId == otherId && chat.conversationId != null) {
+          Navigator.push(context, MaterialPageRoute(
+            builder: (_) => SupabaseChatScreen(chat: chat))).then((_) => _loadLiveChats());
+          return;
+        }
+      }
+      final created = await client.from('conversations')
+          .insert({'created_by': user.id}).select('id').single();
+      final conversationId = created['id'] as String;
+      await client.from('conversation_members').insert([
+        {'conversation_id': conversationId, 'user_id': user.id},
+        {'conversation_id': conversationId, 'user_id': otherId},
+      ]);
+      final profile = selected;
+      final name = (profile['full_name'] as String?)?.trim();
+      final role = [
+        (profile['headline'] as String?)?.trim() ?? '',
+        (profile['institution'] as String?)?.trim() ?? '',
+      ].where((v) => v.isNotEmpty).join(' • ');
+      final chat = DemoChat(name?.isNotEmpty == true ? name! : 'Member',
+        role.isEmpty ? 'सदस्य' : role, 'नई बातचीत शुरू करें', '',
+        0, const Color(0xFF315A86),
+        conversationId: conversationId, otherUserId: otherId);
+      if (!mounted) return;
+      Navigator.push(context, MaterialPageRoute(
+        builder: (_) => SupabaseChatScreen(chat: chat))).then((_) => _loadLiveChats());
+      await _loadLiveChats();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('नई बातचीत शुरू नहीं हो सकी: $e')));
+    }
+  }
+
   @override Widget build(BuildContext context) {
     final visible = chats.where((c) => '${c.name} ${c.role}'.toLowerCase().contains(query.toLowerCase())).toList();
     final unreadTotal = chats.fold<int>(0, (sum, c) => sum + c.unread);
@@ -1534,6 +1695,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
         leading: IconButton(tooltip: tr('Menu'), onPressed: () => mainNavigationScaffoldKey.currentState?.openDrawer(), icon: const Icon(Icons.menu)),
         title: LocalizedText('सन्देशाः', style: TextStyle(fontWeight: FontWeight.bold)),
         actions: [
+          if (_hasLiveSession) IconButton(tooltip: 'Refresh', onPressed: _loadLiveChats, icon: const Icon(Icons.refresh)),
           Padding(padding: const EdgeInsets.only(right: 16), child: Center(
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -1543,47 +1705,51 @@ class _MessagesScreenState extends State<MessagesScreen> {
           )),
         ],
       ),
+      floatingActionButton: _hasLiveSession
+          ? FloatingActionButton(onPressed: _startNewChat, backgroundColor: navy,
+              child: const Icon(Icons.edit, color: gold))
+          : null,
       body: Column(children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(15, 6, 15, 12),
-          child: TextField(
-            onChanged: (v) => setState(() => query = v),
-            decoration: InputDecoration(hintText: tr('बातचीत या व्यक्ति खोजें...'), prefixIcon: Icon(Icons.search)),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 9),
+        Padding(padding: const EdgeInsets.fromLTRB(15, 6, 15, 12),
+          child: TextField(onChanged: (v) => setState(() => query = v),
+            decoration: InputDecoration(hintText: tr('बातचीत या व्यक्ति खोजें...'), prefixIcon: const Icon(Icons.search)))),
+        Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 9),
           child: Row(children: [
             Expanded(child: LocalizedText('हाल की बातचीत', style: TextStyle(color: navy, fontSize: 17, fontWeight: FontWeight.bold))),
             LocalizedText('${visible.length} chats', style: const TextStyle(color: Colors.black45, fontSize: 12)),
-          ]),
-        ),
+          ])),
+        if (loading) const LinearProgressIndicator(minHeight: 2),
+        if (loadError != null) Padding(padding: const EdgeInsets.all(10),
+          child: Text('Messages load nahi ho paaye: $loadError', style: const TextStyle(color: Colors.red, fontSize: 11))),
         Expanded(child: visible.isEmpty
-          ? Center(child: LocalizedText('कोई बातचीत नहीं मिली।'))
+          ? Center(child: LocalizedText(_hasLiveSession
+              ? (loading ? 'बातचीत लोड हो रही है...' : 'अभी कोई बातचीत नहीं है। नई बातचीत शुरू करें।')
+              : 'कोई बातचीत नहीं मिली।'))
           : ListView.separated(
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
               itemCount: visible.length,
-              separatorBuilder: (_, __) => Divider(height: 1, indent: 76),
+              separatorBuilder: (_, __) => const Divider(height: 1, indent: 76),
               itemBuilder: (context, index) {
                 final chat = visible[index];
                 return ListTile(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
-                  // The entire conversation row opens the chat. Profile is opened
-                  // separately from the chat header, avoiding tiny tap-target confusion.
-                  leading: Stack(clipBehavior: Clip.none, children: [
-                    CircleAvatar(radius: 26, backgroundColor: chat.avatarColor, child: Text(chat.name.substring(0, 1), style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.bold))),
-                    if (chat.isOnline) Positioned(right: -1, bottom: -1, child: Container(width: 13, height: 13, decoration: BoxDecoration(color: const Color(0xFF22C55E), shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)))),
-                  ]),
+                  leading: CircleAvatar(radius: 26, backgroundColor: chat.avatarColor,
+                    child: Text(chat.name.substring(0, 1), style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.bold))),
                   title: Text(chat.name, style: const TextStyle(fontWeight: FontWeight.bold, color: navy)),
-                  subtitle: Padding(padding: const EdgeInsets.only(top: 4), child: Text(chat.lastMessage, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: chat.unread > 0 ? navy : Colors.black54, fontWeight: chat.unread > 0 ? FontWeight.w600 : FontWeight.normal))),
-                  trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
-                    Text(chat.time, style: const TextStyle(fontSize: 11, color: Colors.black45)),
-                    SizedBox(height: 6),
-                    if (chat.unread > 0) Container(width: 20, height: 20, alignment: Alignment.center, decoration: const BoxDecoration(color: navy, shape: BoxShape.circle), child: LocalizedText('${chat.unread}', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold))),
-                  ]),
+                  subtitle: Padding(padding: const EdgeInsets.only(top: 4),
+                    child: Text(chat.lastMessage, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.black54))),
+                  trailing: Text(chat.time, style: const TextStyle(fontSize: 11, color: Colors.black45)),
                   onTap: () {
-                    if (chat.unread > 0) setState(() => chat.unread = 0);
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => DemoChatScreen(chat: chat)));
+                    if (chat.conversationId != null) {
+                      Navigator.push(context, MaterialPageRoute(
+                        builder: (_) => SupabaseChatScreen(chat: chat)))
+                        .then((_) => _loadLiveChats());
+                    } else {
+                      if (chat.unread > 0) setState(() => chat.unread = 0);
+                      Navigator.push(context, MaterialPageRoute(
+                        builder: (_) => DemoChatScreen(chat: chat)));
+                    }
                   },
                 );
               },
@@ -1591,6 +1757,158 @@ class _MessagesScreenState extends State<MessagesScreen> {
       ]),
     );
   }
+}
+
+class SupabaseChatScreen extends StatefulWidget {
+  final DemoChat chat;
+  const SupabaseChatScreen({super.key, required this.chat});
+  @override State<SupabaseChatScreen> createState() => _SupabaseChatScreenState();
+}
+class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
+  final controller = TextEditingController();
+  final scrollController = ScrollController();
+  final List<ChatMessage> messages = [];
+  RealtimeChannel? channel;
+  bool loading = true;
+  bool sending = false;
+  String? error;
+
+  @override void initState() {
+    super.initState();
+    _loadMessages();
+    channel = Supabase.instance.client.channel('chat-${widget.chat.conversationId}')
+      ..onPostgresChanges(
+        event: PostgresChangeEvent.insert,
+        schema: 'public', table: 'messages',
+        filter: PostgresChangeFilter(
+          type: PostgresChangeFilterType.eq,
+          column: 'conversation_id', value: widget.chat.conversationId!),
+        callback: (payload) {
+          _addRow(payload.newRecord);
+        },
+      )
+      ..subscribe();
+  }
+
+  void _addRow(Map<String, dynamic> row) {
+    final id = row['id']?.toString();
+    if (id == null || messages.any((m) => m.id == id)) return;
+    final senderId = row['sender_id']?.toString();
+    final currentId = Supabase.instance.client.auth.currentUser?.id;
+    final created = DateTime.tryParse(row['created_at']?.toString() ?? '')?.toLocal();
+    if (!mounted) return;
+    setState(() {
+      messages.add(ChatMessage(
+        row['body']?.toString() ?? '',
+        created == null ? '' : TimeOfDay.fromDateTime(created).format(context),
+        senderId == currentId,
+        id: id,
+        createdAt: created,
+      ));
+      messages.sort((a, b) => (a.createdAt ?? DateTime(2000))
+          .compareTo(b.createdAt ?? DateTime(2000)));
+      if (messages.isNotEmpty) {
+        widget.chat.lastMessage = messages.last.text;
+        widget.chat.time = messages.last.time;
+      }
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (scrollController.hasClients) scrollController.animateTo(
+        scrollController.position.maxScrollExtent,
+        duration: const Duration(milliseconds: 220), curve: Curves.easeOut);
+    });
+  }
+
+  Future<void> _loadMessages() async {
+    try {
+      final rows = await Supabase.instance.client.from('messages')
+        .select('id,body,sender_id,created_at')
+        .eq('conversation_id', widget.chat.conversationId!)
+        .order('created_at');
+      for (final row in rows) { _addRow(Map<String, dynamic>.from(row)); }
+      if (mounted) setState(() { loading = false; error = null; });
+    } catch (e) {
+      if (mounted) setState(() { loading = false; error = e.toString(); });
+    }
+  }
+
+  Future<void> _sendMessage() async {
+    final text = controller.text.trim();
+    final user = Supabase.instance.client.auth.currentUser;
+    if (text.isEmpty || user == null || sending) return;
+    setState(() => sending = true);
+    try {
+      await Supabase.instance.client.from('messages').insert({
+        'conversation_id': widget.chat.conversationId,
+        'sender_id': user.id,
+        'body': text,
+      });
+      controller.clear();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('संदेश नहीं भेजा जा सका: $e')));
+    } finally {
+      if (mounted) setState(() => sending = false);
+    }
+  }
+
+  @override void dispose() {
+    if (channel != null) Supabase.instance.client.removeChannel(channel!);
+    controller.dispose();
+    scrollController.dispose();
+    super.dispose();
+  }
+
+  @override Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(widget.chat.name, style: const TextStyle(fontSize: 16, color: navy, fontWeight: FontWeight.bold)),
+      Text(widget.chat.role, style: const TextStyle(fontSize: 10, color: Colors.black54)),
+    ])),
+    body: Column(children: [
+      Container(width: double.infinity, padding: const EdgeInsets.all(8),
+        color: gold.withOpacity(.15),
+        child: const Text('Supabase चैट • संदेश आपके खाते में सुरक्षित हैं',
+          textAlign: TextAlign.center, style: TextStyle(fontSize: 10, color: navy))),
+      if (loading) const LinearProgressIndicator(minHeight: 2),
+      if (error != null) Padding(padding: const EdgeInsets.all(8),
+        child: Text('Messages load error: $error', style: const TextStyle(color: Colors.red, fontSize: 11))),
+      Expanded(child: messages.isEmpty
+        ? Center(child: Text(loading ? 'संदेश लोड हो रहे हैं...' : 'बातचीत शुरू करें।',
+            style: const TextStyle(color: Colors.black54)))
+        : ListView.builder(controller: scrollController, padding: const EdgeInsets.all(14),
+          itemCount: messages.length, itemBuilder: (context, index) {
+            final m = messages[index];
+            return Align(alignment: m.mine ? Alignment.centerRight : Alignment.centerLeft,
+              child: Container(
+                constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .78),
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.fromLTRB(13, 10, 13, 7),
+                decoration: BoxDecoration(color: m.mine ? navy : Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  border: m.mine ? null : Border.all(color: Colors.black12)),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Align(alignment: Alignment.centerLeft,
+                    child: Text(m.text, style: TextStyle(color: m.mine ? Colors.white : navy, fontSize: 14))),
+                  const SizedBox(height: 4),
+                  Text(m.time, style: TextStyle(color: m.mine ? Colors.white60 : Colors.black38, fontSize: 9)),
+                ]),
+              ));
+          })),
+      SafeArea(top: false, child: Padding(padding: const EdgeInsets.fromLTRB(10, 7, 10, 9),
+        child: Row(children: [
+          Expanded(child: TextField(controller: controller, minLines: 1, maxLines: 4,
+            textInputAction: TextInputAction.send, onSubmitted: (_) => _sendMessage(),
+            decoration: const InputDecoration(hintText: 'सन्देश लिखें...',
+              contentPadding: EdgeInsets.symmetric(horizontal: 15, vertical: 12)))),
+          const SizedBox(width: 7),
+          CircleAvatar(radius: 23, backgroundColor: navy,
+            child: IconButton(onPressed: sending ? null : _sendMessage,
+              icon: sending
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: gold))
+                : const Icon(Icons.send_rounded, color: gold, size: 20))),
+        ]))),
+    ]),
+  );
 }
 class DemoChatScreen extends StatefulWidget {
   final DemoChat chat;
