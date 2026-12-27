@@ -879,11 +879,32 @@ class _LoginScreenState extends State<LoginScreen> {
   bool register = false;
   bool busy = false;
   bool _showPassword = false;
+  bool _openedHome = false;
+  StreamSubscription<AuthState>? _authSubscription;
 
   String role = 'विद्यार्थी';
 
   @override
+  void initState() {
+    super.initState();
+
+    // Supabase Flutter automatically processes the OAuth deep link.
+    // This listener opens the app home screen after Google sign-in completes.
+    if (SupabaseConfig.isConfigured) {
+      _authSubscription =
+          Supabase.instance.client.auth.onAuthStateChange.listen((state) {
+        if (state.event == AuthChangeEvent.signedIn &&
+            mounted &&
+            !_openedHome) {
+          _openHome();
+        }
+      });
+    }
+  }
+
+  @override
   void dispose() {
+    _authSubscription?.cancel();
     _name.dispose();
     _email.dispose();
     _password.dispose();
@@ -899,6 +920,9 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   void _openHome() {
+    if (_openedHome || !mounted) return;
+    _openedHome = true;
+
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(
@@ -911,6 +935,36 @@ class _LoginScreenState extends State<LoginScreen> {
   void _continueAsGuest() {
     _showMessage('Guest Mode: Aap Demo Mode mein continue kar rahe hain.');
     _openHome();
+  }
+
+  // GOOGLE LOGIN THROUGH SUPABASE OAUTH
+  Future<void> _googleSignIn() async {
+    if (!SupabaseConfig.isConfigured) {
+      _showMessage('Google Login ke liye Supabase connection zaroori hai.');
+      return;
+    }
+
+    setState(() => busy = true);
+
+    try {
+      final launched = await Supabase.instance.client.auth.signInWithOAuth(
+        OAuthProvider.google,
+        redirectTo: 'sanskritsewa://login-callback',
+        authScreenLaunchMode: LaunchMode.externalApplication,
+      );
+
+      if (!launched && mounted) {
+        _showMessage('Google sign-in browser open nahi ho saka. Dobara try karein.');
+      }
+    } on AuthException catch (e) {
+      _showMessage(e.message);
+    } catch (e) {
+      _showMessage('Google Login error: $e');
+    } finally {
+      if (mounted) {
+        setState(() => busy = false);
+      }
+    }
   }
 
   // EMAIL LOGIN / REGISTER
@@ -1151,8 +1205,34 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           ),
 
-          // GUEST LOGIN - LOGIN MODE ONLY
+          // GOOGLE LOGIN + GUEST LOGIN - LOGIN MODE ONLY
           if (!register) ...[
+            const SizedBox(height: 16),
+
+            SizedBox(
+              height: 52,
+              child: OutlinedButton.icon(
+                onPressed: busy ? null : _googleSignIn,
+                icon: const Text(
+                  'G',
+                  style: TextStyle(
+                    fontSize: 21,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF4285F4),
+                  ),
+                ),
+                label: const Text(
+                  'Continue with Google',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: navy,
+                  backgroundColor: Colors.white,
+                  side: const BorderSide(color: Colors.black26),
+                ),
+              ),
+            ),
+
             const SizedBox(height: 18),
 
             Row(
