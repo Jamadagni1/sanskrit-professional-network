@@ -27,8 +27,12 @@ jobs:
           channel: stable
           cache: true
 
+      # Generate Android project files
       - name: Generate Android files
-              - name: Configure Google Login Deep Link
+        run: flutter create --platforms=android .
+
+      # Configure Google Login Deep Link
+      - name: Configure Google Login Deep Link
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -58,8 +62,8 @@ jobs:
 
           print("Google Login Deep Link configured.")
           PY
-        run: flutter create --platforms=android .
 
+      # Generate Debug Keystore
       - name: Generate Debug Keystore
         run: |
           mkdir -p "$HOME/.android"
@@ -73,6 +77,7 @@ jobs:
             -validity 10000 \
             -dname "CN=Android Debug,O=Android,C=US"
 
+      # Show Package Name and SHA-1
       - name: Show Android Package Name and SHA-1
         run: |
           echo "===== PACKAGE NAME ====="
@@ -85,6 +90,7 @@ jobs:
             -storepass android \
             -keypass android | grep SHA1
 
+      # Ensure Internet Permission
       - name: Ensure Internet Permission
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
@@ -93,15 +99,19 @@ jobs:
           fi
           grep 'android.permission.INTERNET' "$MANIFEST"
 
+      # Install Dependencies
       - name: Install dependencies
         run: flutter pub get
 
+      # Generate App Icons
       - name: Generate App Icons
         run: dart run flutter_launcher_icons
 
+      # Build APK
       - name: Build APK
         run: flutter build apk --release
 
+      # Upload APK
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
