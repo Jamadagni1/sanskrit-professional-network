@@ -10,7 +10,10 @@ dependencies:
   flutter:
     sdk: flutter
   supabase_flutter: ^2.18.6
-
+  image_picker: 1.1.2
+  file_picker: 8.3.7
+  video_player: 2.9.2
+  url_launcher: 6.3.1
   app_links: ^6.4.1
 
 dev_dependencies:
