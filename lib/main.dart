@@ -7,11 +7,10 @@ import 'package:image_picker/image_picker.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:video_player/video_player.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:share_plus/share_plus.dart';
 // V28: Sanskrit community networking polish + Sanskrit AI Assistant preview + Events & Competitions inside Jobs.
 // Launcher icon source: assets/sanskrit_network_logo.png (configured in pubspec.yaml).
-// Supabase credentials are intentionally blank. Demo data remains active until the final connection step.
-// Demo is active. Feature repositories are separated from UI for future migration. Existing sample interactions remain local/in-memory and reset
-// when the app restarts. BackendDataSource is a future integration boundary.
+// Supabase credentials are configured in the project build. Guest-only sample interactions remain local; signed-in features use Supabase.
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   if (SupabaseConfig.isConfigured) {
@@ -955,7 +954,7 @@ class _LoginScreenState extends State<LoginScreen> {
       final launched = await Supabase.instance.client.auth.signInWithOAuth(
         OAuthProvider.google,
         redirectTo: 'sanskritsewa://login-callback',
-        authScreenLaunchMode: LaunchMode.externalApplication,
+        authScreenLaunchMode: LaunchMode.inAppBrowserView,
       );
 
       if (!launched && mounted) {
@@ -1928,13 +1927,6 @@ class _DemoChatScreenState extends State<DemoChatScreen> {
   ChatMessage? editingMessage;
   @override void initState() {
     super.initState();
-    if (widget.chat.messages.isEmpty) {
-      widget.chat.messages.addAll([
-        ChatMessage('नमस्ते! संस्कृत शोध मंच पर आपका स्वागत है।', '10:30', false),
-        ChatMessage('नमस्ते। मैं आपके शोधकार्य के बारे में जानना चाहता/चाहती हूँ।', '10:33', true),
-        ChatMessage(widget.chat.lastMessage, widget.chat.time, false),
-      ]);
-    }
     messages = widget.chat.messages;
   }
   @override void dispose() {
@@ -3141,59 +3133,93 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
   }
   void _comment(DemoPostData post) {
     final c = TextEditingController();
-    showModalBottomSheet(context: context, isScrollControlled: true, builder: (ctx) => Padding(
-      padding: EdgeInsets.fromLTRB(16, 18, 16, MediaQuery.of(ctx).viewInsets.bottom + 18),
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        LocalizedText('Comments', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: navy)),
-        SizedBox(height: 10),
-        if (post.comments.isEmpty) LocalizedText('अभी कोई comment नहीं है। पहले comment करें।'),
-        ...List.generate(post.comments.length, (index) {
-          final comment = post.comments[index];
-          final isMine = comment.startsWith('आप: ');
-          return ListTile(
-            dense: true,
-            leading: CircleAvatar(child: Icon(Icons.person, size: 17)),
-            title: Text(comment),
-            trailing: isMine ? PopupMenuButton<String>(
-              onSelected: (value) {
-                if (value == 'edit') _editComment(post, index);
-                if (value == 'delete') _deleteComment(post, index);
-              },
-              itemBuilder: (_) => [
-                PopupMenuItem(value: 'edit', child: LocalizedText('Edit comment')),
-                PopupMenuItem(value: 'delete', child: LocalizedText('Delete comment')),
-              ],
-            ) : null,
-          );
-        }),
-        TextField(controller: c, decoration: InputDecoration(hintText: tr('अपना comment लिखें...'))),
-        SizedBox(height: 10),
-        SizedBox(width: double.infinity, child: FilledButton(onPressed: () async {
-          final body = c.text.trim();
-          if (body.isEmpty) { Navigator.pop(ctx); return; }
-          final client = _feedClient;
-          final user = _feedUser;
-          if (client != null && user != null && post.id != null) {
-            try {
-              await client.from('post_comments').insert({
-                'post_id': post.id, 'author_id': user.id, 'body': body,
-              });
-              if (mounted) {
-                Navigator.pop(ctx);
-                await _loadBackendFeed();
-              }
-            } catch (e) {
-              if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('Comment nahi bheja ja saka: $e')));
-            }
-          } else {
-            setState(() => post.comments.add('आप: $body'));
-            _recordDemoNotification('नया comment', 'आपकी पोस्ट पर comment जोड़ा गया।', 'comment');
-            Navigator.pop(ctx);
-          }
-        }, child: LocalizedText('Comment भेजें'))),
-      ]),
-    )).whenComplete(c.dispose);
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (ctx) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: .78,
+        minChildSize: .45,
+        maxChildSize: .95,
+        builder: (sheetContext, scrollController) => StatefulBuilder(
+          builder: (sheetContext, refreshSheet) => Column(
+            children: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 8, 16, 10),
+                child: Align(alignment: Alignment.centerLeft,
+                  child: Text('Comments', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: navy))),
+              ),
+              const Divider(height: 1),
+              Expanded(child: post.comments.isEmpty
+                ? const Center(child: Text('अभी कोई comment नहीं है। पहले comment करें।'))
+                : ListView.builder(
+                    controller: scrollController,
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    itemCount: post.comments.length,
+                    itemBuilder: (_, index) => ListTile(
+                      dense: false,
+                      leading: const CircleAvatar(child: Icon(Icons.person, size: 18)),
+                      title: Text(post.comments[index]),
+                      trailing: post.comments[index].startsWith('आप: ')
+                        ? PopupMenuButton<String>(
+                            onSelected: (value) {
+                              if (value == 'edit') _editComment(post, index);
+                              if (value == 'delete') _deleteComment(post, index);
+                              refreshSheet(() {});
+                            },
+                            itemBuilder: (_) => const [
+                              PopupMenuItem(value: 'edit', child: Text('Edit comment')),
+                              PopupMenuItem(value: 'delete', child: Text('Delete comment')),
+                            ],
+                          ) : null,
+                    ),
+                  )),
+              const Divider(height: 1),
+              Padding(
+                padding: EdgeInsets.fromLTRB(12, 8, 12, MediaQuery.of(ctx).viewInsets.bottom + 10),
+                child: Row(children: [
+                  Expanded(child: TextField(
+                    controller: c,
+                    minLines: 1,
+                    maxLines: 4,
+                    decoration: const InputDecoration(hintText: 'अपना comment लिखें...', isDense: true),
+                  )),
+                  const SizedBox(width: 8),
+                  IconButton.filled(
+                    style: IconButton.styleFrom(backgroundColor: navy, foregroundColor: gold),
+                    onPressed: () async {
+                      final body = c.text.trim();
+                      if (body.isEmpty) return;
+                      final client = _feedClient;
+                      final user = _feedUser;
+                      if (client != null && user != null && post.id != null) {
+                        try {
+                          await client.from('post_comments').insert({'post_id': post.id, 'author_id': user.id, 'body': body});
+                          if (mounted) {
+                            Navigator.pop(ctx);
+                            await _loadBackendFeed();
+                          }
+                        } catch (e) {
+                          if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Comment nahi bheja ja saka: $e')));
+                        }
+                      } else {
+                        setState(() => post.comments.add('आप: $body'));
+                        _recordDemoNotification('नया comment', 'आपकी पोस्ट पर comment जोड़ा गया।', 'comment');
+                        refreshSheet(() {});
+                        c.clear();
+                      }
+                    },
+                    icon: const Icon(Icons.send),
+                  ),
+                ]),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ).whenComplete(c.dispose);
   }
   @override Widget build(BuildContext context) => Scaffold(
     body: SafeArea(child: RefreshIndicator(onRefresh: _refreshFeed, child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.all(14), children: [
@@ -3205,7 +3231,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
           decoration: InputDecoration(isDense: true, hint: LocalizedText('संस्कृत जगत में खोजें...'), prefixIcon: Icon(Icons.search))))),
         SizedBox(width: 8),
         Container(height: 44, width: 44, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(13)),
-          child: IconButton(tooltip: tr('Notifications'), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen())), icon: const Icon(Icons.notifications_none, color: navy))),
+          child: const NotificationBellButton()),
       ]),
       SizedBox(height: 13),
       Card(color: Colors.white, child: Padding(padding: const EdgeInsets.all(13), child: Column(children: [
@@ -3283,11 +3309,19 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
             }
             if (value == 'delete') {
               if (post.isBackend && post.id != null) {
-                _feedClient?.from('posts').delete().eq('id', post.id!).then((_) {
-                  if (mounted) setState(() => posts.remove(post));
-                }).catchError((e) {
-                  if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Post delete nahi hui: $e')));
-                });
+                () async {
+                  final client = _feedClient;
+                  final user = _feedUser;
+                  if (client == null || user == null) return;
+                  try {
+                    await client.from('posts').delete()
+                      .eq('id', post.id!).eq('author_id', user.id);
+                    if (mounted) setState(() => posts.remove(post));
+                  } catch (e) {
+                    if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Post delete nahi hui. Supabase DELETE policy check karein: $e')));
+                  }
+                }();
               } else {
                 setState(() => posts.remove(post));
                 _recordDemoNotification('Post deleted', 'आपकी feed से एक पोस्ट हटाई गई।', 'post');
@@ -3355,7 +3389,10 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
           style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 3)),
         )),
         Expanded(child: TextButton.icon(
-          onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: LocalizedText('Post link copied (Demo).'))),
+          onPressed: () async {
+            final text = post.text.trim().isEmpty ? 'Sanskrit Professional Network पर एक पोस्ट देखें।' : post.text.trim();
+            await Share.share('$text\n\nSanskrit Professional Network');
+          },
           icon: const Icon(Icons.share_outlined, size: 18),
           label: LocalizedText('Share', maxLines: 1, overflow: TextOverflow.ellipsis),
           style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 3)),
@@ -3363,7 +3400,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
         SizedBox(width: 38, child: IconButton(
           tooltip: 'Copy post text',
           onPressed: () async {
-            await Clipboard.setData(ClipboardData(text: post.text));
+            await Clipboard.setData(ClipboardData(text: post.text.trim().isEmpty ? (post.mediaUrl ?? 'Sanskrit Professional Network post') : post.text.trim()));
             if (!context.mounted) return;
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(content: LocalizedText('Post text copied')),
@@ -3388,16 +3425,23 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
     final isPhoto = post.mediaType == 'photo';
     final isDocument = post.mediaType == 'document';
     if (post.isBackend && url.startsWith('http')) {
-      if (isPhoto) return ClipRRect(
-        borderRadius: BorderRadius.circular(13),
-        child: Padding(padding: const EdgeInsets.only(top: 10), child: Image.network(
-          url, width: double.infinity, height: 230, fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => const _MediaLoadError('Photo load nahi hui'),
-        )),
+      if (isPhoto) return Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: GestureDetector(
+          onTap: () => Navigator.push(context, MaterialPageRoute(
+            builder: (_) => FullscreenPhotoScreen(url: url))),
+          child: ClipRRect(borderRadius: BorderRadius.circular(13), child: Image.network(
+            url, width: double.infinity, height: 230, fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => const _MediaLoadError('Photo load nahi hui'),
+          )),
+        ),
       );
       if (isVideo) return Padding(
         padding: const EdgeInsets.only(top: 10),
-        child: NetworkVideoPreview(url: url),
+        child: GestureDetector(
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => FullscreenVideoScreen(url: url))),
+          child: NetworkVideoPreview(url: url),
+        ),
       );
       if (isDocument) return Container(
         margin: const EdgeInsets.only(top: 10), padding: const EdgeInsets.all(14),
@@ -3478,6 +3522,55 @@ class _SavedPostsScreenState extends State<SavedPostsScreen> {
           ),
   );
 }
+class NotificationBellButton extends StatefulWidget {
+  const NotificationBellButton({super.key});
+  @override State<NotificationBellButton> createState() => _NotificationBellButtonState();
+}
+class _NotificationBellButtonState extends State<NotificationBellButton> {
+  int unread = 0;
+  RealtimeChannel? channel;
+  @override void initState() {
+    super.initState();
+    _refreshCount();
+  }
+  Future<void> _refreshCount() async {
+    if (!SupabaseConfig.isConfigured) return;
+    final client = Supabase.instance.client;
+    final user = client.auth.currentUser;
+    if (user == null) return;
+    try {
+      final rows = await client.from('notifications').select('id')
+        .eq('user_id', user.id).eq('is_read', false);
+      if (mounted) setState(() => unread = rows.length);
+      channel ??= client.channel('notification-bell-${user.id}')
+        ..onPostgresChanges(event: PostgresChangeEvent.insert, schema: 'public', table: 'notifications',
+          filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'user_id', value: user.id),
+          callback: (_) { if (mounted) setState(() => unread++); })
+        ..onPostgresChanges(event: PostgresChangeEvent.update, schema: 'public', table: 'notifications',
+          filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'user_id', value: user.id),
+          callback: (_) => _refreshCount())
+        ..subscribe();
+    } catch (_) { /* Notifications screen displays the actionable backend error. */ }
+  }
+  @override void dispose() {
+    if (channel != null && SupabaseConfig.isConfigured) Supabase.instance.client.removeChannel(channel!);
+    super.dispose();
+  }
+  @override Widget build(BuildContext context) => Stack(clipBehavior: Clip.none, children: [
+    IconButton(tooltip: tr('Notifications'), onPressed: () async {
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen()));
+      _refreshCount();
+    }, icon: Icon(unread > 0 ? Icons.notifications_active : Icons.notifications_none, color: unread > 0 ? blue : navy)),
+    if (unread > 0) Positioned(right: 3, top: 3, child: Container(
+      constraints: const BoxConstraints(minWidth: 17, minHeight: 17),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+      decoration: BoxDecoration(color: Colors.red, borderRadius: BorderRadius.circular(10), border: Border.all(color: Colors.white, width: 1.5)),
+      child: Text(unread > 99 ? '99+' : '$unread', textAlign: TextAlign.center,
+        style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold)),
+    )),
+  ]);
+}
+
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
   @override
@@ -5243,6 +5336,54 @@ class _MediaLoadError extends StatelessWidget {
   @override Widget build(BuildContext context) => Container(height: 160, alignment: Alignment.center,
     decoration: BoxDecoration(color: cream, borderRadius: BorderRadius.circular(12)),
     child: Text(message, style: const TextStyle(color: navy)));
+}
+
+class FullscreenPhotoScreen extends StatelessWidget {
+  final String url;
+  const FullscreenPhotoScreen({super.key, required this.url});
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: Colors.black,
+    appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white),
+    body: Center(child: InteractiveViewer(
+      minScale: .8, maxScale: 5,
+      child: Image.network(url, fit: BoxFit.contain,
+        loadingBuilder: (context, child, progress) => progress == null ? child : const CircularProgressIndicator(color: gold),
+        errorBuilder: (_, __, ___) => const Text('Photo load nahi hui', style: TextStyle(color: Colors.white)),
+      ),
+    )),
+  );
+}
+
+class FullscreenVideoScreen extends StatefulWidget {
+  final String url;
+  const FullscreenVideoScreen({super.key, required this.url});
+  @override State<FullscreenVideoScreen> createState() => _FullscreenVideoScreenState();
+}
+class _FullscreenVideoScreenState extends State<FullscreenVideoScreen> {
+  late final VideoPlayerController _controller;
+  bool _failed = false;
+  @override void initState() {
+    super.initState();
+    _controller = VideoPlayerController.networkUrl(Uri.parse(widget.url))
+      ..initialize().then((_) { if (mounted) setState(() {}); _controller.play(); })
+      .catchError((_) { if (mounted) setState(() => _failed = true); });
+  }
+  @override void dispose() { _controller.dispose(); super.dispose(); }
+  @override Widget build(BuildContext context) => Scaffold(
+    backgroundColor: Colors.black,
+    appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white),
+    body: Center(child: _failed
+      ? const Text('Video load nahi hua', style: TextStyle(color: Colors.white))
+      : !_controller.value.isInitialized
+        ? const CircularProgressIndicator(color: gold)
+        : AspectRatio(aspectRatio: _controller.value.aspectRatio, child: Stack(alignment: Alignment.center, children: [
+            VideoPlayer(_controller),
+            IconButton.filledTonal(onPressed: () => setState(() => _controller.value.isPlaying ? _controller.pause() : _controller.play()),
+              iconSize: 54, icon: Icon(_controller.value.isPlaying ? Icons.pause : Icons.play_arrow)),
+            Positioned(bottom: 8, left: 12, right: 12, child: VideoProgressIndicator(_controller, allowScrubbing: true, colors: const VideoProgressColors(playedColor: gold, bufferedColor: Colors.white54, backgroundColor: Colors.white24))),
+          ]))),
+  );
 }
 
 class NetworkVideoPreview extends StatefulWidget {
