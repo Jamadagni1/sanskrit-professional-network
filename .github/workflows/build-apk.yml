@@ -1,7 +1,7 @@
 ```yaml
 name: Build Sanskrit Professional Network APK
 
-on:
+'on':
   workflow_dispatch:
   push:
     branches:
@@ -28,11 +28,9 @@ jobs:
           channel: stable
           cache: true
 
-      # Generate Android project files
       - name: Generate Android files
         run: flutter create --platforms=android .
 
-      # Set App Compile SDK to 36
       - name: Configure Android Compile SDK
         run: |
           python3 - <<'PY'
@@ -52,17 +50,17 @@ jobs:
           content = path.read_text()
 
           patterns = [
-              (r'(?m)^(\s*compileSdk\s*=\s*)[^\n]+', r'\g<1>36'),
-              (r'(?m)^(\s*compileSdkVersion\s+)[^\n]+', r'\g<1>36'),
-              (r'(?m)^(\s*compileSdk\s+)[^\n]+', r'\g<1>36')
+              r'(?m)^(\s*compileSdk\s*=\s*)[^\n]+',
+              r'(?m)^(\s*compileSdkVersion\s+)[^\n]+',
+              r'(?m)^(\s*compileSdk\s+)[^\n]+'
           ]
 
           updated = content
           count = 0
 
-          for pattern, replacement in patterns:
+          for pattern in patterns:
               updated, replacements = re.subn(
-                  pattern, replacement, updated, count=1
+                  pattern, r'\g<1>36', updated, count=1
               )
               count += replacements
 
@@ -70,14 +68,9 @@ jobs:
               raise SystemExit("App compileSdk setting not found!")
 
           path.write_text(updated)
-
-          print(f"Updated app Gradle file: {path}")
-          for line in updated.splitlines():
-              if "compileSdk" in line:
-                  print(line.strip())
+          print("App compileSdk set to 36.")
           PY
 
-      # Configure Google Login Deep Link
       - name: Configure Google Login Deep Link
         run: |
           python3 - <<'PY'
@@ -109,7 +102,6 @@ jobs:
           print("Google Login Deep Link configured.")
           PY
 
-      # Generate Debug Keystore
       - name: Generate Debug Keystore
         run: |
           mkdir -p "$HOME/.android"
@@ -123,7 +115,6 @@ jobs:
             -validity 10000 \
             -dname "CN=Android Debug,O=Android,C=US"
 
-      # Show Package Name and SHA-1
       - name: Show Android Package Name and SHA-1
         run: |
           echo "===== PACKAGE NAME ====="
@@ -136,7 +127,6 @@ jobs:
             -storepass android \
             -keypass android | grep SHA1
 
-      # Ensure Internet Permission
       - name: Ensure Internet Permission
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
@@ -145,11 +135,9 @@ jobs:
           fi
           grep 'android.permission.INTERNET' "$MANIFEST"
 
-      # Install Dependencies
       - name: Install Dependencies
         run: flutter pub get
 
-      # Update file_picker Compile SDK
       - name: Update Android Plugin Compile SDK
         run: |
           python3 - <<'PY'
@@ -168,7 +156,7 @@ jobs:
               content = picker.read_text()
               lines = content.splitlines()
 
-              print(f"\nChecking: {picker}")
+              print(f"Checking: {picker}")
 
               for index, line in enumerate(lines):
                   match = re.match(
@@ -186,35 +174,30 @@ jobs:
                   else:
                       lines[index] = f"{indent}{setting} 36"
 
-                  print(f"Original: {line.strip()}")
-                  print(f"Updated:  {lines[index].strip()}")
+                  print(f"Updated: {lines[index].strip()}")
                   updated = True
                   break
 
               if updated:
                   picker.write_text("\n".join(lines) + "\n")
-                  print("file_picker compileSdk updated successfully.")
                   break
 
           if not updated:
-              print("\nCould not identify compileSdk declaration.")
               for picker in matches:
-                  print(f"\n===== {picker} =====")
+                  print(f"\nGradle file: {picker}")
                   for line in picker.read_text().splitlines():
                       if "compileSdk" in line:
                           print(line)
+
               raise SystemExit("file_picker compileSdk setting not found!")
           PY
 
-      # Generate App Icons
       - name: Generate App Icons
         run: dart run flutter_launcher_icons
 
-      # Build APK
       - name: Build APK
         run: flutter build apk --release
 
-      # Upload APK
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
