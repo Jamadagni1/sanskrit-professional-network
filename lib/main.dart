@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
+import 'dart:io' as io;
+import 'package:cross_file/cross_file.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -3917,18 +3919,53 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
         )),
         Expanded(child: TextButton.icon(
           onPressed: () async {
-            final text = post.text.trim().isEmpty ? 'Sanskrit Professional Network पर एक पोस्ट देखें।' : post.text.trim();
-            final postLink = post.id == null
-                ? 'Sanskrit Professional Network'
-                : 'sanskritsewa://post/${post.id}';
+            final body = post.text.trim();
             final mediaLink = (post.mediaUrl ?? '').trim();
+            final postLink = post.id == null ? '' : 'sanskritsewa://post/${post.id}';
             final shareText = [
-              text,
-              if (mediaLink.isNotEmpty) 'Media: $mediaLink',
-              'Post: $postLink',
               'Sanskrit Professional Network',
+              if (body.isNotEmpty) body,
+              if (post.mediaType == 'video') '🎬 Video Post',
+              if (post.mediaType == 'photo') '🖼 Photo Post',
+              if (post.mediaType == 'document') '📄 Document Post',
+              if (postLink.isNotEmpty) 'Open in app: $postLink',
+              if (mediaLink.isNotEmpty) 'Media link: $mediaLink',
             ].join('\n\n');
-            await SharePlus.instance.share(ShareParams(text: shareText));
+
+            // Share the actual media file along with the complete post text.
+            // If a remote file cannot be fetched (large/expired/private URL),
+            // fall back to sharing the full text and media URL instead of failing.
+            if (mediaLink.startsWith('https://') || mediaLink.startsWith('http://')) {
+              try {
+                final uri = Uri.parse(mediaLink);
+                final client = io.HttpClient()..connectionTimeout = const Duration(seconds: 20);
+                final request = await client.getUrl(uri);
+                final response = await request.close();
+                if (response.statusCode >= 200 && response.statusCode < 300) {
+                  final bytes = await response.fold<BytesBuilder>(
+                    BytesBuilder(), (builder, chunk) => builder..add(chunk));
+                  final data = bytes.takeBytes();
+                  final pathName = uri.pathSegments.isEmpty ? 'post_media' : uri.pathSegments.last;
+                  final ext = pathName.contains('.') ? pathName.split('.').last.toLowerCase() : '';
+                  final mime = ext == 'mp4' ? 'video/mp4'
+                      : (ext == 'mov' ? 'video/quicktime'
+                      : (ext == 'png' ? 'image/png'
+                      : (ext == 'webp' ? 'image/webp'
+                      : (ext == 'pdf' ? 'application/pdf' : 'image/jpeg'))));
+                  await SharePlus.instance.share(ShareParams(
+                    text: shareText,
+                    files: [XFile.fromData(data, name: pathName, mimeType: mime)],
+                  ));
+                } else {
+                  await SharePlus.instance.share(ShareParams(text: shareText));
+                }
+                client.close(force: true);
+              } catch (_) {
+                await SharePlus.instance.share(ShareParams(text: shareText));
+              }
+            } else {
+              await SharePlus.instance.share(ShareParams(text: shareText));
+            }
           },
           icon: const Icon(Icons.share_outlined, size: 18),
           label: LocalizedText('Share', maxLines: 1, overflow: TextOverflow.ellipsis),
