@@ -3513,6 +3513,7 @@ class DemoPostData {
   final String? id;
   final String? authorId;
   final String? mediaUrl;
+  final String? avatarUrl;
   final bool isBackend;
   String text;
   int likes;
@@ -3524,7 +3525,7 @@ class DemoPostData {
   DemoPostData({
     required this.name, required this.role, required this.text, required this.tags,
     this.mediaType = '', this.mediaLabel = '', this.likes = 0, this.liked = false, this.saved = false,
-    this.id, this.authorId, this.mediaUrl, this.isBackend = false,
+    this.id, this.authorId, this.mediaUrl, this.avatarUrl, this.isBackend = false,
     List<String>? comments,
     List<String?>? commentIds,
     List<String?>? commentAuthorIds,
@@ -3599,7 +3600,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       final postIds = postRows.map((e) => e['id'].toString()).toList();
       final authorIds = postRows.map((e) => e['author_id'].toString()).toSet().toList();
       final rawProfiles = await client.from('profiles').select(
-        'user_id,full_name,role,headline,institution'
+        'user_id,full_name,role,headline,institution,avatar_url'
       ).inFilter('user_id', authorIds);
       final profiles = <String, Map<String, dynamic>>{
         for (final row in List<Map<String, dynamic>>.from(rawProfiles))
@@ -3648,6 +3649,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
           id: id, authorId: authorId, mediaUrl: mediaUrls.isNotEmpty ? mediaUrls.first : null, isBackend: true,
           name: (profile['full_name'] ?? 'Sanskrit Member').toString(),
           role: (profile['headline'] ?? profile['institution'] ?? profile['role'] ?? 'Community Member').toString(),
+          avatarUrl: profile['avatar_url']?.toString(),
           text: (row['body'] ?? '').toString(),
           tags: '#Sanskrit #Community',
           mediaType: mediaUrls.isNotEmpty ? postType : '',
@@ -4181,7 +4183,23 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       Row(children: [
         GestureDetector(
           onTap: () => _openPublicProfileFromAnywhere(context, name: post.name, role: post.role),
-          child: CircleAvatar(backgroundColor: navy, child: Icon(Icons.person, color: gold)),
+          child: CircleAvatar(
+            radius: 22,
+            backgroundColor: navy,
+            child: post.avatarUrl != null && post.avatarUrl!.trim().isNotEmpty
+                ? ClipOval(
+                    child: Image.network(
+                      post.avatarUrl!,
+                      width: 44,
+                      height: 44,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => const Center(
+                        child: Icon(Icons.person, color: gold),
+                      ),
+                    ),
+                  )
+                : const Icon(Icons.person, color: gold),
+          ),
         ),
         SizedBox(width: 9),
         Expanded(child: InkWell(
@@ -6281,17 +6299,43 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
           child: GestureDetector(
             onTap: () => _showAvatarPreview(name),
             onLongPress: _mediaUploading ? null : () => _pickProfileImage(cover: false),
-            child: CircleAvatar(
-              radius: 48, backgroundColor: gold,
-              child: CircleAvatar(
-                radius: 44, backgroundColor: Colors.white,
-                backgroundImage: _avatarUrl == null ? null : NetworkImage(_avatarUrl!),
-                child: _avatarUrl == null ? const Icon(Icons.add_a_photo_outlined, size: 34, color: navy) : null,
-              ),
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                CircleAvatar(
+                  radius: 48,
+                  backgroundColor: gold,
+                  child: CircleAvatar(
+                    radius: 44,
+                    backgroundColor: Colors.white,
+                    backgroundImage: _avatarUrl == null || _avatarUrl!.isEmpty
+                        ? null
+                        : NetworkImage(_avatarUrl!),
+                    child: _avatarUrl == null || _avatarUrl!.isEmpty
+                        ? const Icon(Icons.add_a_photo_outlined, size: 34, color: navy)
+                        : null,
+                  ),
+                ),
+                Positioned(
+                  right: 0,
+                  bottom: 0,
+                  child: Material(
+                    color: gold,
+                    shape: const CircleBorder(),
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: _mediaUploading ? null : () => _pickProfileImage(cover: false),
+                      child: const Padding(
+                        padding: EdgeInsets.all(7),
+                        child: Icon(Icons.camera_alt, size: 16, color: navy),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
-        Positioned(left: 82, bottom: -38, child: Material(color: gold, shape: const CircleBorder(), child: InkWell(customBorder: const CircleBorder(), onTap: _mediaUploading ? null : () => _pickProfileImage(cover: false), child: const Padding(padding: EdgeInsets.all(6), child: Icon(Icons.camera_alt, size: 15, color: navy))))),
       ]),
       SizedBox(height: 52),
       Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
