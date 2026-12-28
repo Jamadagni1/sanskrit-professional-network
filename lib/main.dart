@@ -1712,6 +1712,7 @@ class _CommunityEventDetailScreenState extends State<CommunityEventDetailScreen>
     final uid=_uid;if(uid==null){_notice('Message karne ke liye login karein.');return;}
     if(uid==otherId){_notice('Yeh aapki hi profile hai.');return;}
     try{
+      if (!await _hasAcceptedConnection(uid, otherId)) { _notice('Chat केवल accepted connection के बाद शुरू हो सकती है।'); return; }
       final c=Supabase.instance.client;
       final mine=List<Map<String,dynamic>>.from(await c.from('conversation_members').select('conversation_id').eq('user_id',uid));
       final theirs=List<Map<String,dynamic>>.from(await c.from('conversation_members').select('conversation_id').eq('user_id',otherId));
@@ -1815,6 +1816,7 @@ class _EventMemberProfileScreenState extends State<EventMemberProfileScreen>{
   Future<void> _message()async{
     final uid=Supabase.instance.client.auth.currentUser?.id;if(uid==null)return;
     try{
+      if (!await _hasAcceptedConnection(uid, widget.userId)) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Chat केवल accepted connection के बाद शुरू हो सकती है।'))); return; }
       final c=Supabase.instance.client;
       final mine=await c.from('conversation_members').select('conversation_id').eq('user_id',uid);
       final theirs=await c.from('conversation_members').select('conversation_id').eq('user_id',widget.userId);
@@ -2220,6 +2222,15 @@ class _MessagesScreenState extends State<MessagesScreen> {
   }
 }
 
+Future<bool> _hasAcceptedConnection(String firstUserId, String secondUserId) async {
+  if (firstUserId.isEmpty || secondUserId.isEmpty || firstUserId == secondUserId) return false;
+  final rows = await Supabase.instance.client.from('connections').select('id')
+    .eq('status', 'accepted')
+    .or('and(requester_id.eq.$firstUserId,receiver_id.eq.$secondUserId),and(requester_id.eq.$secondUserId,receiver_id.eq.$firstUserId)')
+    .limit(1);
+  return rows.isNotEmpty;
+}
+
 class SupabaseChatScreen extends StatefulWidget {
   final DemoChat chat;
   const SupabaseChatScreen({super.key, required this.chat});
@@ -2232,6 +2243,7 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
   final List<ChatMessage> messages = [];
   RealtimeChannel? channel;
   bool loading = true;
+  bool _connectionAllowed = false;
   bool sending = false;
   bool recording = false;
   bool _otherOnline = false;
@@ -2247,11 +2259,24 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
   @override
   void initState() {
     super.initState();
-    _loadMessages();
-    _refreshOtherPresence();
-    _presenceTimer = Timer.periodic(const Duration(seconds: 20), (_) { _sendPresenceHeartbeat(); _refreshOtherPresence(); });
-    _sendPresenceHeartbeat();
-    channel = _client.channel('chat-$_conversationId')
+    _authorizeChatAndStart();
+  }
+
+  Future<void> _authorizeChatAndStart() async {
+    final uid = _client.auth.currentUser?.id;
+    final other = widget.chat.otherUserId;
+    try {
+      if (uid == null || other == null || !await _hasAcceptedConnection(uid, other)) {
+        if (mounted) setState(() { _connectionAllowed = false; loading = false; error = 'Chat केवल accepted connections के बीच उपलब्ध है।'; });
+        return;
+      }
+      if (!mounted) return;
+      setState(() => _connectionAllowed = true);
+      _loadMessages();
+      _refreshOtherPresence();
+      _presenceTimer = Timer.periodic(const Duration(seconds: 20), (_) { _sendPresenceHeartbeat(); _refreshOtherPresence(); });
+      _sendPresenceHeartbeat();
+      channel = _client.channel('chat-$_conversationId')
       ..onPostgresChanges(
         event: PostgresChangeEvent.insert,
         schema: 'public', table: 'messages',
@@ -2275,6 +2300,9 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
         callback: (payload) => _updateReceipt(payload.newRecord),
       )
       ..subscribe();
+    } catch (e) {
+      if (mounted) setState(() { _connectionAllowed = false; loading = false; error = 'Connection verify nahi ho saka: $e'; });
+    }
   }
 
   Future<void> _sendPresenceHeartbeat() async {
@@ -2457,6 +2485,7 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
   }
 
   Future<void> _sendMessage() async {
+    if (!_connectionAllowed) return;
     final text = controller.text.trim();
     final user = _client.auth.currentUser;
     if (text.isEmpty || user == null || sending) return;
@@ -2477,7 +2506,7 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
   }
 
   Future<void> _sendPickedAttachment() async {
-    if (sending) return;
+    if (!_connectionAllowed || sending) return;
     try {
       final picked = await FilePicker.platform.pickFiles(
         type: FileType.any,
@@ -2547,7 +2576,7 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
   }
 
   Future<void> _startVoiceRecording() async {
-    if (recording || sending) return;
+    if (!_connectionAllowed || recording || sending) return;
     try {
       final allowed = await _recorder.hasPermission();
       if (!allowed) {
@@ -2686,7 +2715,16 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
     super.dispose();
   }
 
-  @override Widget build(BuildContext context) => Scaffold(
+  @override Widget build(BuildContext context) {
+    if (!_connectionAllowed && !loading) return Scaffold(
+      appBar: AppBar(title: Text(widget.chat.name)),
+      body: Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Icon(Icons.lock_outline, size: 54, color: navy), const SizedBox(height: 12),
+        Text(error ?? 'Chat केवल accepted connections के बीच उपलब्ध है।', textAlign: TextAlign.center),
+        const SizedBox(height: 12), FilledButton(onPressed: () => Navigator.pop(context), child: const Text('वापस जाएँ')),
+      ]))),
+    );
+    return Scaffold(
     appBar: AppBar(title: Row(children: [
       CircleAvatar(radius: 18, backgroundColor: widget.chat.avatarColor,
         backgroundImage: widget.chat.avatarUrl != null && widget.chat.avatarUrl!.isNotEmpty ? NetworkImage(widget.chat.avatarUrl!) : null,
@@ -2759,6 +2797,7 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
         ]))),
     ]),
   );
+  }
 }
 class DemoChatScreen extends StatefulWidget {
   final DemoChat chat;
@@ -3261,34 +3300,93 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
       _recordDemoNotification(p.connected ? 'Connection added' : 'Connection removed', '${p.name} के साथ connection स्थिति बदली।', 'connection');
       return;
     }
+
     final client = Supabase.instance.client;
     final current = client.auth.currentUser;
-    if (current == null) return;
+    if (current == null || current.id == p.userId) return;
+
     try {
-      if (p.connectionStatus == 'none' || p.connectionStatus == 'declined') {
-        if (p.connectionStatus == 'declined' && p.connectionId != null) {
-          await client.from('connections').delete().eq('id', p.connectionId!);
+      // Re-read the relationship from Supabase. The profile card can be stale,
+      // so never rely only on p.connectionStatus before inserting.
+      final outgoing = await client.from('connections')
+          .select('id,status')
+          .eq('requester_id', current.id)
+          .eq('receiver_id', p.userId!)
+          .maybeSingle();
+
+      final incoming = await client.from('connections')
+          .select('id,status')
+          .eq('requester_id', p.userId!)
+          .eq('receiver_id', current.id)
+          .maybeSingle();
+
+      if (outgoing != null) {
+        final status = (outgoing['status'] ?? '').toString();
+        final id = outgoing['id'].toString();
+
+        if (status == 'accepted') {
+          if (!mounted) return;
+          setState(() { p.connectionId = id; p.connectionStatus = 'accepted'; p.connected = true; });
+          _showConnectionMessage('आप पहले से connected हैं।');
+          return;
         }
-        final result = await client.from('connections').insert({
-          'requester_id': current.id, 'receiver_id': p.userId, 'status': 'pending',
-        }).select('id').single();
-        if (!mounted) return;
-        setState(() { p.connectionId = result['id'].toString(); p.connectionStatus = 'pending_outgoing'; });
-        _showConnectionMessage('Connection request bhej di gayi.');
-      } else if (p.connectionStatus == 'pending_incoming' && p.connectionId != null) {
-        await client.from('connections').update({'status': 'accepted', 'updated_at': DateTime.now().toUtc().toIso8601String()})
-          .eq('id', p.connectionId!).eq('receiver_id', current.id);
-        if (!mounted) return;
-        setState(() { p.connectionStatus = 'accepted'; p.connected = true; });
-        _showConnectionMessage('Connection request accept ho gayi.');
-      } else if (p.connectionStatus == 'pending_outgoing' && p.connectionId != null) {
-        await client.from('connections').delete().eq('id', p.connectionId!).eq('requester_id', current.id);
-        if (!mounted) return;
-        setState(() { p.connectionId = null; p.connectionStatus = 'none'; });
-        _showConnectionMessage('Request cancel kar di gayi.');
+        if (status == 'pending') {
+          if (!mounted) return;
+          setState(() { p.connectionId = id; p.connectionStatus = 'pending_outgoing'; });
+          _showConnectionMessage('Connection request पहले से भेजी गई है।');
+          return;
+        }
+        // Reuse the existing unique row when a previous request was declined.
+        if (status == 'declined') {
+          await client.from('connections')
+              .update({'status': 'pending', 'updated_at': DateTime.now().toUtc().toIso8601String()})
+              .eq('id', id)
+              .eq('requester_id', current.id);
+          if (!mounted) return;
+          setState(() { p.connectionId = id; p.connectionStatus = 'pending_outgoing'; p.connected = false; });
+          _showConnectionMessage('Connection request दोबारा भेज दी गई।');
+          return;
+        }
       }
+
+      if (incoming != null) {
+        final status = (incoming['status'] ?? '').toString();
+        final id = incoming['id'].toString();
+        if (status == 'accepted') {
+          if (!mounted) return;
+          setState(() { p.connectionId = id; p.connectionStatus = 'accepted'; p.connected = true; });
+          _showConnectionMessage('आप पहले से connected हैं।');
+          return;
+        }
+        if (status == 'pending') {
+          // Accept the existing incoming request instead of inserting a
+          // second row for the same pair.
+          await client.from('connections')
+              .update({'status': 'accepted', 'updated_at': DateTime.now().toUtc().toIso8601String()})
+              .eq('id', id)
+              .eq('receiver_id', current.id);
+          if (!mounted) return;
+          setState(() { p.connectionId = id; p.connectionStatus = 'accepted'; p.connected = true; });
+          _showConnectionMessage('Connection request accept हो गई।');
+          return;
+        }
+      }
+
+      final result = await client.from('connections').insert({
+        'requester_id': current.id,
+        'receiver_id': p.userId,
+        'status': 'pending',
+      }).select('id').single();
+
+      if (!mounted) return;
+      setState(() {
+        p.connectionId = result['id'].toString();
+        p.connectionStatus = 'pending_outgoing';
+        p.connected = false;
+      });
+      _showConnectionMessage('Connection request bhej di gayi.');
     } catch (e) {
-      _showConnectionMessage('Action complete nahi hua: $e');
+      _showConnectionMessage('Connection update nahi hua: $e');
     }
   }
 
@@ -3355,269 +3453,98 @@ class ProfessionalSearchScreen extends StatefulWidget {
   const ProfessionalSearchScreen({super.key});
   @override State<ProfessionalSearchScreen> createState() => _ProfessionalSearchScreenState();
 }
+
 class _ProfessionalSearchScreenState extends State<ProfessionalSearchScreen> {
   final TextEditingController searchController = TextEditingController();
+  final List<NetworkPerson> _members = [];
+  bool _loading = true;
+  String _error = '';
   String category = 'सभी';
-  String roleFilter = 'सभी भूमिकाएँ';
-  String locationFilter = 'सभी स्थान';
-  String institutionFilter = 'सभी संस्थाएँ';
-  final List<NetworkPerson> directory = [
-    NetworkPerson('डॉ. आर्या शर्मा', 'सहायक प्राध्यापक', 'काशी हिन्दू विश्वविद्यालय', 'संस्कृत साहित्य • काव्यशास्त्र', 'वाराणसी', badgeType: VerifiedBadgeStyle.academic, connected: true),
-    NetworkPerson('आदित्य मिश्रा', 'शोधार्थी', 'दिल्ली विश्वविद्यालय', 'पाणिनीय व्याकरण • भाषा-विज्ञान', 'दिल्ली'),
-    NetworkPerson('प्रो. मीरा नायर', 'प्राध्यापक', 'केन्द्रीय संस्कृत विश्वविद्यालय', 'वेद • दर्शन • अनुसन्धान', 'नई दिल्ली'),
-    NetworkPerson('आचार्य विवेक शास्त्री', 'आचार्य', 'गुरुकुल संस्कृत महाविद्यालय', 'वेदाध्ययन • संस्कृत संभाषण', 'हरिद्वार'),
-    NetworkPerson('काव्या जोशी', 'अनुवादक एवं लेखिका', 'स्वतंत्र शोधकर्ता', 'अनुवाद • संस्कृत कम्प्यूटेशन', 'पुणे'),
-    NetworkPerson('डॉ. नितिन कुलकर्णी', 'शोधकर्ता', 'राष्ट्रीय संस्कृत संस्थान', 'न्याय दर्शन • पाण्डुलिपि अध्ययन', 'जयपुर', badgeType: VerifiedBadgeStyle.phd),
-    NetworkPerson('संस्कृत अध्ययन केंद्र', 'शैक्षणिक संस्था', 'स्वतंत्र संस्था', 'शिक्षा • ऑनलाइन पाठ्यक्रम', 'भारत'),
-    NetworkPerson('राघव त्रिपाठी', 'विद्यार्थी', 'सम्पूर्णानन्द संस्कृत विश्वविद्यालय', 'ज्योतिष • धर्मशास्त्र', 'वाराणसी', badgeType: VerifiedBadgeStyle.student),
-    NetworkPerson('प्रो. शालिनी वर्मा', 'विभागाध्यक्ष', 'राजस्थान संस्कृत विश्वविद्यालय', 'मीमांसा • वेद अध्ययन', 'जयपुर', badgeType: VerifiedBadgeStyle.authority),
-    NetworkPerson('माधव शुक्ल', 'कवि एवं लेखक', 'स्वतंत्र लेखक', 'संस्कृत काव्य • रचनात्मक लेखन', 'लखनऊ'),
-    NetworkPerson('डॉ. स्नेहा रेड्डी', 'सहायक प्राध्यापक', 'उस्मानिया विश्वविद्यालय', 'संस्कृत नाटक • साहित्य', 'हैदराबाद'),
-    NetworkPerson('भारतीय संस्कृत शोध परिषद्', 'शोध संस्था', 'राष्ट्रीय संस्था', 'शोध • पाण्डुलिपि • प्रकाशन', 'नई दिल्ली'),
-    NetworkPerson('डॉ. राजेश शर्मा', 'कुलपति', 'आदर्श संस्कृत विश्वविद्यालय', 'संस्कृत शिक्षा • विश्वविद्यालय प्रशासन', 'वाराणसी', badgeType: VerifiedBadgeStyle.authority),
-    NetworkPerson('डॉ. मीरा मिश्रा', 'प्रति-कुलपति', 'राष्ट्रीय संस्कृत विश्वविद्यालय', 'शोध नीति • अकादमिक नेतृत्व', 'नई दिल्ली', badgeType: VerifiedBadgeStyle.authority),
-    NetworkPerson('प्रो. अरविंद शुक्ल', 'निदेशक', 'भारतीय शास्त्र अध्ययन संस्थान', 'संस्कृत अनुसन्धान • संस्थान प्रबंधन', 'भोपाल', badgeType: VerifiedBadgeStyle.authority),
-    NetworkPerson('डॉ. सुरेश पाण्डेय', 'कुलसचिव', 'काशी संस्कृत विश्वविद्यालय', 'शैक्षणिक प्रशासन • शासन', 'वाराणसी', badgeType: VerifiedBadgeStyle.authority),
-    NetworkPerson('डॉ. कविता त्रिपाठी', 'विभागाध्यक्ष', 'मध्यभारत संस्कृत विश्वविद्यालय', 'वेद • मीमांसा', 'जयपुर', badgeType: VerifiedBadgeStyle.authority),
-    NetworkPerson('डॉ. नीलम जोशी', 'शोधार्थी (PhD)', 'दिल्ली विश्वविद्यालय', 'संस्कृत नाट्यशास्त्र', 'दिल्ली', badgeType: VerifiedBadgeStyle.phd),
-    NetworkPerson('अभिषेक वर्मा', 'PhD Research Scholar', 'सम्पूर्णानन्द संस्कृत विश्वविद्यालय', 'पाणिनीय व्याकरण', 'वाराणसी', badgeType: VerifiedBadgeStyle.phd),
-    NetworkPerson('सिया शर्मा', 'MA संस्कृत विद्यार्थी', 'केन्द्रीय संस्कृत विश्वविद्यालय', 'संस्कृत साहित्य', 'नई दिल्ली', badgeType: VerifiedBadgeStyle.student),
-  ];
+
+  @override void initState() { super.initState(); _loadMembers(); }
+
+  Future<void> _loadMembers() async {
+    if (mounted) setState(() { _loading = true; _error = ''; });
+    try {
+      if (!SupabaseConfig.isConfigured || Supabase.instance.client.auth.currentUser == null) {
+        throw Exception('वास्तविक सदस्य खोजने के लिए पहले Login करें।');
+      }
+      final uid = Supabase.instance.client.auth.currentUser!.id;
+      final rows = await Supabase.instance.client.from('profiles')
+        .select('user_id,full_name,role,headline,institution,about,location,avatar_url,cover_url')
+        .neq('user_id', uid).order('full_name').limit(500);
+      final loaded = <NetworkPerson>[];
+      for (final row in List<Map<String,dynamic>>.from(rows)) {
+        final name = (row['full_name'] ?? '').toString().trim();
+        final id = (row['user_id'] ?? '').toString();
+        if (id.isEmpty || name.isEmpty) continue;
+        final role = (row['headline'] ?? row['role'] ?? '').toString();
+        loaded.add(NetworkPerson(name, role, (row['institution'] ?? '').toString(),
+          (row['about'] ?? '').toString(), (row['location'] ?? '').toString(),
+          userId: id, avatarUrl: row['avatar_url']?.toString(), coverUrl: row['cover_url']?.toString(),
+          badgeType: badgeTypeForDesignation(role)));
+      }
+      if (mounted) setState(() { _members..clear()..addAll(loaded); _loading = false; });
+    } catch (e) {
+      if (mounted) setState(() { _error = e.toString(); _loading = false; _members.clear(); });
+    }
+  }
+
   List<NetworkPerson> get results {
     final q = searchController.text.trim().toLowerCase();
-    return directory.where((p) {
-      final haystack = '${p.name} ${p.role} ${p.institution} ${p.expertise} ${p.location}'.toLowerCase();
-      final textMatch = q.isEmpty || haystack.contains(q);
-      final roleMatch = roleFilter == 'सभी भूमिकाएँ' || p.role.contains(roleFilter);
-      final locationMatch = locationFilter == 'सभी स्थान' || p.location == locationFilter;
-      final institutionMatch = institutionFilter == 'सभी संस्थाएँ' || p.institution.contains(institutionFilter);
-      final categoryMatch = category == 'सभी' ||
-          (category == 'विद्यार्थी' && p.role.contains('विद्यार्थी')) ||
-          (category == 'शिक्षक' && (p.role.contains('प्राध्यापक') || p.role.contains('शिक्षक') || p.role.contains('विभागाध्यक्ष'))) ||
-          (category == 'शोधकर्ता' && (p.role.contains('शोध') || p.expertise.contains('शोध'))) ||
-          (category == 'आचार्य' && p.role.contains('आचार्य')) ||
-          (category == 'लेखक' && (p.role.contains('लेखक') || p.role.contains('कवि') || p.role.contains('अनुवादक'))) ||
-          (category == 'संस्थाएँ' && (p.role.contains('संस्था') || p.role.contains('परिषद्')));
-      return textMatch && roleMatch && locationMatch && institutionMatch && categoryMatch;
+    return _members.where((p) {
+      final text = '${p.name} ${p.role} ${p.institution}'.toLowerCase();
+      final match = q.isEmpty || text.contains(q);
+      final role = category == 'सभी' ||
+        (category == 'विद्यार्थी' && p.role.toLowerCase().contains('student')) ||
+        (category == 'शिक्षक' && (p.role.contains('प्राध्यापक') || p.role.contains('शिक्षक') || p.role.toLowerCase().contains('teacher'))) ||
+        (category == 'शोधकर्ता' && (p.role.contains('शोध') || p.role.toLowerCase().contains('research'))) ||
+        (category == 'आचार्य' && p.role.contains('आचार्य')) ||
+        (category == 'लेखक' && (p.role.contains('लेखक') || p.role.toLowerCase().contains('author')));
+      return match && role;
     }).toList();
   }
-  @override
-  void dispose() {
-    searchController.dispose();
-    super.dispose();
-  }
-  @override
-  Widget build(BuildContext context) {
+
+  void _openMember(NetworkPerson p) => Navigator.push(context,
+    MaterialPageRoute(builder: (_) => PublicProfessionalProfileScreen(person: p)));
+
+  @override void dispose() { searchController.dispose(); super.dispose(); }
+
+  @override Widget build(BuildContext context) {
     final found = results;
     return Scaffold(
-      appBar: AppBar(
-        title: LocalizedText('व्यावसायिक अन्वेषणम्', style: TextStyle(fontWeight: FontWeight.bold)),
-        actions: [
-          IconButton(
-            tooltip: tr('फ़िल्टर साफ़ करें'),
-            onPressed: () => setState(() {
-              searchController.clear();
-              category = 'सभी';
-              roleFilter = 'सभी भूमिकाएँ';
-              locationFilter = 'सभी स्थान';
-              institutionFilter = 'सभी संस्थाएँ';
-            }),
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
-      ),
+      appBar: AppBar(title: const LocalizedText('व्यावसायिक अन्वेषणम्', style: TextStyle(fontWeight: FontWeight.bold)),
+        actions: [IconButton(tooltip: tr('Refresh'), onPressed: _loadMembers, icon: const Icon(Icons.refresh))]),
       body: Column(children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(15, 5, 15, 10),
-          child: TextField(
-            controller: searchController,
-            onChanged: (_) => setState(() {}),
-            decoration: InputDecoration(
-              hintText: tr('नाम, विषय, संस्था या स्थान खोजें...'),
-              prefixIcon: const Icon(Icons.search),
-              suffixIcon: searchController.text.isEmpty ? null : IconButton(
-                onPressed: () { searchController.clear(); setState(() {}); },
-                icon: const Icon(Icons.close),
-              ),
-            ),
-          ),
-        ),
-        SizedBox(
-          height: 48,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            children: ['सभी', 'विद्यार्थी', 'शिक्षक', 'शोधकर्ता', 'आचार्य', 'लेखक', 'संस्थाएँ'].map((item) =>
-              Padding(
-                padding: const EdgeInsets.only(right: 7),
-                child: ChoiceChip(
-                  label: Text(item),
-                  selected: category == item,
-                  selectedColor: navy,
-                  labelStyle: TextStyle(color: category == item ? gold : navy, fontWeight: FontWeight.w600),
-                  onSelected: (_) => setState(() => category = item),
-                ),
-              ),
-            ).toList(),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(15, 7, 15, 8),
-          child: Row(children: [
-            const Icon(Icons.tune, color: blue, size: 19),
-            SizedBox(width: 7),
-            Expanded(child: LocalizedText('विस्तृत फ़िल्टर', style: TextStyle(fontWeight: FontWeight.bold, color: navy))),
-            LocalizedText('${found.length} परिणाम', style: const TextStyle(color: Colors.black54, fontSize: 12)),
-          ]),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          child: Wrap(spacing: 8, runSpacing: 1, children: [
-            _filterMenu<String>(
-              value: roleFilter,
-              items: ['सभी भूमिकाएँ', 'विद्यार्थी', 'प्राध्यापक', 'शोधकर्ता', 'आचार्य', 'लेखक', 'अनुवादक', 'संस्था'],
-              onChanged: (v) => setState(() => roleFilter = v),
-            ),
-            _filterMenu<String>(
-              value: locationFilter,
-              items: ['सभी स्थान', 'वाराणसी', 'दिल्ली', 'नई दिल्ली', 'हरिद्वार', 'पुणे', 'जयपुर', 'लखनऊ', 'हैदराबाद'],
-              onChanged: (v) => setState(() => locationFilter = v),
-            ),
-            _filterMenu<String>(
-              value: institutionFilter,
-              items: ['सभी संस्थाएँ', 'विश्वविद्यालय', 'गुरुकुल', 'संस्थान', 'शोधकर्ता', 'स्वतंत्र'],
-              onChanged: (v) => setState(() => institutionFilter = v),
-            ),
-          ]),
-        ),
-        SizedBox(height: 7),
-        Expanded(
-          child: found.isEmpty
-            ? Center(child: Padding(
-                padding: EdgeInsets.all(28),
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(Icons.person_search_outlined, size: 58, color: Colors.black26),
-                  SizedBox(height: 12),
-                  LocalizedText('कोई प्रोफ़ाइल नहीं मिली', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: navy)),
-                  SizedBox(height: 5),
-                  LocalizedText('खोज शब्द या फ़िल्टर बदलकर पुनः प्रयास करें।', textAlign: TextAlign.center, style: TextStyle(color: Colors.black54)),
-                ]),
-              ))
-            : ListView.builder(
-                padding: const EdgeInsets.fromLTRB(13, 4, 13, 18),
-                itemCount: found.length,
-                itemBuilder: (context, index) => _searchPersonCard(found[index]),
-              ),
-        ),
+        Padding(padding: const EdgeInsets.fromLTRB(15, 10, 15, 8), child: TextField(
+          controller: searchController, onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(hintText: tr('नाम, पद या संस्था खोजें...'), prefixIcon: const Icon(Icons.search),
+            suffixIcon: searchController.text.isEmpty ? null : IconButton(onPressed: () { searchController.clear(); setState(() {}); }, icon: const Icon(Icons.close))),
+        )),
+        SizedBox(height: 46, child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12),
+          children: ['सभी','विद्यार्थी','शिक्षक','शोधकर्ता','आचार्य','लेखक'].map((v) => Padding(padding: const EdgeInsets.only(right: 7),
+            child: ChoiceChip(label: Text(v), selected: category == v, selectedColor: navy,
+              labelStyle: TextStyle(color: category == v ? gold : navy), onSelected: (_) => setState(() => category = v)))).toList())),
+        Padding(padding: const EdgeInsets.all(12), child: Row(children: [const Expanded(child: Text('वास्तविक सदस्य', style: TextStyle(fontWeight: FontWeight.bold, color: navy))), Text('${found.length} परिणाम')])),
+        Expanded(child: _loading ? const Center(child: CircularProgressIndicator()) : _error.isNotEmpty
+          ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [Text(_error, textAlign: TextAlign.center), const SizedBox(height: 12), FilledButton(onPressed: _loadMembers, child: const Text('फिर प्रयास करें'))])))
+          : found.isEmpty ? const Center(child: Text('कोई वास्तविक सदस्य नहीं मिला।'))
+          : ListView.builder(padding: const EdgeInsets.fromLTRB(13, 0, 13, 18), itemCount: found.length, itemBuilder: (_, i) {
+            final p = found[i];
+            return Card(color: Colors.white, margin: const EdgeInsets.only(bottom: 9), child: ListTile(
+              onTap: () => _openMember(p), leading: CircleAvatar(backgroundColor: navy,
+                backgroundImage: p.avatarUrl?.isNotEmpty == true ? NetworkImage(p.avatarUrl!) : null,
+                child: p.avatarUrl?.isNotEmpty == true ? null : Text(p.name.substring(0,1), style: const TextStyle(color: gold))),
+              title: Text(p.name, style: const TextStyle(color: navy, fontWeight: FontWeight.bold)),
+              subtitle: Text([p.role,p.institution].where((v)=>v.trim().isNotEmpty).join(' • '), maxLines: 2, overflow: TextOverflow.ellipsis),
+              trailing: const Icon(Icons.chevron_right, color: navy),
+            ));
+          })),
       ]),
     );
   }
-  Widget _filterMenu<T extends String>({
-    required String value,
-    required List<String> items,
-    required ValueChanged<String> onChanged,
-  }) => PopupMenuButton<String>(
-    onSelected: onChanged,
-    itemBuilder: (_) => items.map((item) => PopupMenuItem<String>(value: item, child: Text(item))).toList(),
-    child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: Colors.black12)),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Text(value, style: const TextStyle(fontSize: 12, color: navy)),
-        SizedBox(width: 4),
-        const Icon(Icons.keyboard_arrow_down, size: 17, color: navy),
-      ]),
-    ),
-  );
-  Widget _searchPersonCard(NetworkPerson p) => Card(
-    color: Colors.white,
-    margin: const EdgeInsets.only(bottom: 10),
-    child: Padding(
-      padding: const EdgeInsets.all(13),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          GestureDetector(
-            onTap: () => _openMemberProfile(p),
-            child: CircleAvatar(radius: 25, backgroundColor: navy, child: Text(p.name.substring(0, 1), style: const TextStyle(color: gold, fontSize: 19, fontWeight: FontWeight.bold))),
-          ),
-          SizedBox(width: 11),
-          Expanded(child: InkWell(
-            onTap: () => _openMemberProfile(p),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [Flexible(child: Text(p.name, style: const TextStyle(fontWeight: FontWeight.bold, color: navy, fontSize: 15))), if (p.badgeType.isNotEmpty) ...[SizedBox(width: 5), VerifiedBadge(type: p.badgeType)]]),
-              Text(p.role, style: const TextStyle(fontSize: 13)),
-              SizedBox(height: 3),
-              Text(p.institution, style: const TextStyle(fontSize: 12, color: Colors.black54)),
-              Text(p.location, style: const TextStyle(fontSize: 11, color: Colors.black45)),
-            ]),
-          )),
-          IconButton(
-            tooltip: tr('पूरी प्रोफ़ाइल खोलें'),
-            onPressed: () => _openMemberProfile(p),
-            icon: const Icon(Icons.open_in_new, color: blue),
-          ),
-        ]),
-        SizedBox(height: 8),
-        Row(children: [
-          const Icon(Icons.auto_awesome_outlined, size: 15, color: blue),
-          SizedBox(width: 6),
-          Expanded(child: Text(p.expertise, style: const TextStyle(fontSize: 12, color: blue))),
-        ]),
-        Divider(height: 19),
-        Row(children: [
-          Expanded(child: OutlinedButton.icon(
-            onPressed: () => setState(() { p.following = !p.following; _recordDemoNotification(p.following ? 'Following' : 'Unfollowed', '${p.name} के साथ आपकी following स्थिति बदली।', 'connection'); }),
-            icon: Icon(p.following ? Icons.check : Icons.add, size: 17),
-            label: LocalizedText(p.following ? 'Following' : 'Follow'),
-            style: OutlinedButton.styleFrom(foregroundColor: navy),
-          )),
-          SizedBox(width: 9),
-          Expanded(child: FilledButton.icon(
-            onPressed: () => setState(() { p.connected = !p.connected; _recordDemoNotification(p.connected ? 'Connection added' : 'Connection removed', '${p.name} के साथ connection स्थिति बदली।', 'connection'); }),
-            icon: Icon(p.connected ? Icons.check : Icons.person_add_alt_1, size: 17),
-            label: LocalizedText(p.connected ? 'Connected' : p.connectionStatus == 'pending_outgoing' ? 'Request Sent' : p.connectionStatus == 'pending_incoming' ? 'Accept Request' : 'Connect'),
-            style: FilledButton.styleFrom(backgroundColor: navy),
-          )),
-        ]),
-      ]),
-    ),
-  );
-  void _openMemberProfile(NetworkPerson p) {
-    Navigator.push(context, MaterialPageRoute(builder: (_) => PublicProfessionalProfileScreen(person: p)));
-  }
-  void _showDetails(NetworkPerson p) {
-    _openMemberProfile(p);
-  }
-  Widget _detailLine(IconData icon, String value) => Padding(
-    padding: const EdgeInsets.only(bottom: 11),
-    child: Row(children: [Icon(icon, size: 19, color: blue), SizedBox(width: 10), Expanded(child: Text(value))]),
-  );
 }
-class DemoPostData {
-  final String name, role, tags, mediaType, mediaLabel;
-  final String? id;
-  final String? authorId;
-  final String? mediaUrl;
-  final String? avatarUrl;
-  final bool isBackend;
-  String text;
-  int likes;
-  final List<String> comments;
-  final List<String?> commentIds;
-  final List<String?> commentAuthorIds;
-  bool liked;
-  bool saved;
-  DemoPostData({
-    required this.name, required this.role, required this.text, required this.tags,
-    this.mediaType = '', this.mediaLabel = '', this.likes = 0, this.liked = false, this.saved = false,
-    this.id, this.authorId, this.mediaUrl, this.avatarUrl, this.isBackend = false,
-    List<String>? comments,
-    List<String?>? commentIds,
-    List<String?>? commentAuthorIds,
-  }) : comments = comments ?? [],
-       commentIds = commentIds ?? [],
-       commentAuthorIds = commentAuthorIds ?? [];
-}
+
 class HomeFeedScreen extends StatefulWidget {
   const HomeFeedScreen({super.key});
   @override State<HomeFeedScreen> createState() => _HomeFeedScreenState();
@@ -5766,6 +5693,10 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
 
     setState(() => _startingChat = true);
     try {
+      if (!await _hasAcceptedConnection(currentUser.id, person.userId!)) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('पहले Connection request स्वीकार होनी चाहिए।')));
+        return;
+      }
       String? conversationId;
 
       // Reuse an existing one-to-one conversation when one already exists.
