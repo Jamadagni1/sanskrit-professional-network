@@ -10,6 +10,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:video_player/video_player.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:record/record.dart';
+import 'package:audioplayers/audioplayers.dart';
 // V28: Sanskrit community networking polish + Sanskrit AI Assistant preview + Events & Competitions inside Jobs.
 // Launcher icon source: assets/sanskrit_network_logo.png (configured in pubspec.yaml).
 // Supabase credentials are configured in the project build. Guest-only sample interactions remain local; signed-in features use Supabase.
@@ -1898,9 +1900,13 @@ class ChatMessage {
   bool read;
   bool deletedForEveryone;
   String? replyTo;
+  final String? attachmentUrl;
+  final String? attachmentType;
+  final String? attachmentName;
   ChatMessage(this.text, this.time, this.mine,
       {this.delivered = false, this.read = false,
-      this.deletedForEveryone = false, this.replyTo, this.id, this.createdAt});
+      this.deletedForEveryone = false, this.replyTo, this.id, this.createdAt,
+      this.attachmentUrl, this.attachmentType, this.attachmentName});
 }
 class MessagesScreen extends StatefulWidget {
   const MessagesScreen({super.key});
@@ -1966,12 +1972,12 @@ class _MessagesScreenState extends State<MessagesScreen> {
           (profile['institution'] as String?)?.trim() ?? '',
         ].where((v) => v.isNotEmpty).join(' • ');
         final messageRows = await client.from('messages')
-            .select('body,created_at,sender_id')
+            .select('body,created_at,sender_id,attachment_type,attachment_name')
             .eq('conversation_id', conversationId)
             .order('created_at', ascending: false)
             .limit(1);
         final last = messageRows.isEmpty ? null : messageRows.first;
-        final lastText = last?['body'] as String? ?? 'नई बातचीत शुरू करें';
+        final lastText = last == null ? 'नई बातचीत शुरू करें' : (last['attachment_type'] == 'audio' ? '🎤 Voice message' : (last['attachment_type'] != null ? '📎 ${last['attachment_name'] ?? 'Attachment'}' : (last['body'] as String? ?? '')));
         final time = last == null ? '' : _chatTime(last['created_at'] as String?);
         loaded.add(DemoChat(
           name?.isNotEmpty == true ? name! : 'Sanskrit Network Member',
@@ -2166,7 +2172,11 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
   RealtimeChannel? channel;
   bool loading = true;
   bool sending = false;
+  bool recording = false;
   String? error;
+  final AudioRecorder _recorder = AudioRecorder();
+  final AudioPlayer _audioPlayer = AudioPlayer();
+  String? _playingMessageId;
 
   SupabaseClient get _client => Supabase.instance.client;
   String get _conversationId => widget.chat.conversationId!;
@@ -2183,7 +2193,7 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
           type: PostgresChangeFilterType.eq,
           column: 'conversation_id', value: _conversationId),
         callback: (payload) {
-          _addRow(payload.newRecord);
+          unawaited(_addRow(payload.newRecord));
           if (payload.newRecord['sender_id']?.toString() !=
               _client.auth.currentUser?.id) {
             _markIncomingDeliveredAndRead();
@@ -2201,7 +2211,7 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
       ..subscribe();
   }
 
-  void _addRow(Map<String, dynamic> row) {
+  Future<void> _addRow(Map<String, dynamic> row) async {
     final id = row['id']?.toString();
     if (id == null) return;
     final index = messages.indexWhere((m) => m.id == id);
@@ -2210,7 +2220,18 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
     final created = DateTime.tryParse(row['created_at']?.toString() ?? '')?.toLocal();
     final deliveredAt = row['delivered_at']?.toString();
     final readAt = row['read_at']?.toString();
-
+    final storagePath = row['attachment_url']?.toString();
+    String? playableUrl;
+    if (storagePath != null && storagePath.isNotEmpty) {
+      try {
+        playableUrl = await _client.storage
+            .from('chat-media')
+            .createSignedUrl(storagePath, 3600);
+      } catch (e) {
+        debugPrint('Chat attachment URL error: $e');
+      }
+    }
+    if (!mounted) return;
     final message = ChatMessage(
       row['body']?.toString() ?? '',
       created == null ? '' : TimeOfDay.fromDateTime(created).format(context),
@@ -2219,9 +2240,10 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
       createdAt: created,
       delivered: deliveredAt != null,
       read: readAt != null,
+      attachmentUrl: playableUrl,
+      attachmentType: row['attachment_type']?.toString(),
+      attachmentName: row['attachment_name']?.toString(),
     );
-
-    if (!mounted) return;
     setState(() {
       if (index >= 0) {
         messages[index].delivered = message.delivered;
@@ -2232,7 +2254,11 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
       messages.sort((a, b) => (a.createdAt ?? DateTime(2000))
           .compareTo(b.createdAt ?? DateTime(2000)));
       if (messages.isNotEmpty) {
-        widget.chat.lastMessage = messages.last.text;
+        widget.chat.lastMessage = messages.last.attachmentType == 'audio'
+            ? '🎤 Voice message'
+            : messages.last.attachmentType != null
+                ? '📎 ${messages.last.attachmentName ?? 'Attachment'}'
+                : messages.last.text;
         widget.chat.time = messages.last.time;
       }
     });
@@ -2261,11 +2287,11 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
   Future<void> _loadMessages() async {
     try {
       final rows = await _client.from('messages')
-        .select('id,body,sender_id,created_at,delivered_at,read_at')
+        .select('id,body,sender_id,created_at,delivered_at,read_at,attachment_url,attachment_type,attachment_name')
         .eq('conversation_id', _conversationId)
         .order('created_at');
       for (final row in rows) {
-        _addRow(Map<String, dynamic>.from(row));
+        await _addRow(Map<String, dynamic>.from(row));
       }
       if (mounted) setState(() { loading = false; error = null; });
       await _markIncomingDeliveredAndRead();
@@ -2305,6 +2331,194 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
     }
   }
 
+  Future<void> _sendPickedAttachment() async {
+    if (sending) return;
+    try {
+      final picked = await FilePicker.platform.pickFiles(
+        type: FileType.any,
+        allowMultiple: false,
+        withData: false,
+      );
+      if (picked == null || picked.files.isEmpty) return;
+      final file = picked.files.single;
+      final localPath = file.path;
+      if (localPath == null || localPath.isEmpty) {
+        throw Exception('File path nahi mila. Dobara select karein.');
+      }
+      final user = _client.auth.currentUser;
+      if (user == null) throw Exception('Login required');
+      final ext = (file.extension ?? '').toLowerCase();
+      String type = 'document';
+      if (['jpg', 'jpeg', 'png', 'webp', 'gif'].contains(ext)) {
+        type = 'image';
+      } else if (['mp4', 'mov', 'm4v', 'webm'].contains(ext)) {
+        type = 'video';
+      } else if (['mp3', 'm4a', 'aac', 'wav', 'ogg'].contains(ext)) {
+        type = 'audio';
+      }
+      if (file.size > 50 * 1024 * 1024) {
+        throw Exception('File size 50 MB se kam honi chahiye.');
+      }
+      setState(() => sending = true);
+      final safeName = file.name.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+      final storagePath = '$_conversationId/${user.id}/${DateTime.now().microsecondsSinceEpoch}_$safeName';
+      final contentType = file.extension == null ? 'application/octet-stream' : _chatMimeType(ext);
+      await _client.storage.from('chat-media').upload(
+        storagePath,
+        io.File(localPath),
+        fileOptions: FileOptions(contentType: contentType, upsert: false),
+      );
+      await _client.from('messages').insert({
+        'conversation_id': _conversationId,
+        'sender_id': user.id,
+        'body': '',
+        'attachment_url': storagePath,
+        'attachment_type': type,
+        'attachment_name': file.name,
+      });
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Attachment send nahi hua: $e')));
+    } finally {
+      if (mounted) setState(() => sending = false);
+    }
+  }
+
+  String _chatMimeType(String ext) {
+    const types = {
+      'jpg': 'image/jpeg', 'jpeg': 'image/jpeg', 'png': 'image/png',
+      'webp': 'image/webp', 'gif': 'image/gif', 'mp4': 'video/mp4',
+      'mov': 'video/quicktime', 'm4v': 'video/x-m4v', 'webm': 'video/webm',
+      'pdf': 'application/pdf', 'doc': 'application/msword',
+      'docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'xls': 'application/vnd.ms-excel',
+      'xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'ppt': 'application/vnd.ms-powerpoint',
+      'pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      'txt': 'text/plain', 'mp3': 'audio/mpeg', 'm4a': 'audio/mp4',
+      'aac': 'audio/aac', 'wav': 'audio/wav', 'ogg': 'audio/ogg',
+    };
+    return types[ext] ?? 'application/octet-stream';
+  }
+
+  Future<void> _startVoiceRecording() async {
+    if (recording || sending) return;
+    try {
+      final allowed = await _recorder.hasPermission();
+      if (!allowed) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Voice message ke liye microphone permission dein.')));
+        return;
+      }
+      final user = _client.auth.currentUser;
+      if (user == null) throw Exception('Login required');
+      final path = '${io.Directory.systemTemp.path}/spn_voice_${DateTime.now().microsecondsSinceEpoch}.m4a';
+      await _recorder.start(const RecordConfig(encoder: AudioEncoder.aacLc), path: path);
+      if (mounted) setState(() { recording = true; });
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Recording start nahi hui: $e')));
+    }
+  }
+
+  Future<void> _stopAndSendVoice() async {
+    if (!recording || sending) return;
+    setState(() { recording = false; sending = true; });
+    try {
+      final path = await _recorder.stop();
+      final user = _client.auth.currentUser;
+      if (path == null || user == null) return;
+      final file = io.File(path);
+      if (!await file.exists() || await file.length() < 500) return;
+      final storagePath = '$_conversationId/${user.id}/${DateTime.now().microsecondsSinceEpoch}_voice.m4a';
+      await _client.storage.from('chat-media').upload(
+        storagePath, file,
+        fileOptions: const FileOptions(contentType: 'audio/mp4', upsert: false),
+      );
+      await _client.from('messages').insert({
+        'conversation_id': _conversationId,
+        'sender_id': user.id,
+        'body': '',
+        'attachment_url': storagePath,
+        'attachment_type': 'audio',
+        'attachment_name': 'Voice message',
+      });
+      try { await file.delete(); } catch (_) {}
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Voice message send nahi hua: $e')));
+    } finally {
+      if (mounted) setState(() => sending = false);
+    }
+  }
+
+  Widget _attachmentView(ChatMessage message) {
+    final url = message.attachmentUrl;
+    final type = message.attachmentType;
+    if (url == null || type == null) return const SizedBox.shrink();
+    if (type == 'image') {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: GestureDetector(
+          onTap: () => showDialog(context: context, builder: (_) => Dialog(
+            child: InteractiveViewer(child: Image.network(url, fit: BoxFit.contain)))),
+          child: ClipRRect(borderRadius: BorderRadius.circular(10),
+            child: Image.network(url, width: 220, height: 170, fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => const Text('Image load nahi hui'))),
+        ),
+      );
+    }
+    if (type == 'audio') {
+      final isPlaying = _playingMessageId == message.id;
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            onPressed: () async {
+              try {
+                if (isPlaying) {
+                  await _audioPlayer.stop();
+                  if (mounted) setState(() => _playingMessageId = null);
+                } else {
+                  await _audioPlayer.stop();
+                  await _audioPlayer.play(UrlSource(url));
+                  if (mounted) setState(() => _playingMessageId = message.id);
+                  _audioPlayer.onPlayerComplete.first.then((_) {
+                    if (mounted) setState(() => _playingMessageId = null);
+                  });
+                }
+              } catch (e) {
+                if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('Audio play nahi hua: $e')));
+              }
+            },
+            icon: Icon(isPlaying ? Icons.stop_circle : Icons.play_circle_fill,
+              size: 34, color: message.mine ? gold : navy),
+          ),
+          Text('Voice message', style: TextStyle(color: message.mine ? Colors.white : navy)),
+        ]),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: InkWell(
+        onTap: () async {
+          final uri = Uri.tryParse(url);
+          if (uri != null) await launchUrl(uri, mode: LaunchMode.externalApplication);
+        },
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(type == 'video' ? Icons.play_circle_fill : Icons.insert_drive_file,
+            color: message.mine ? gold : navy, size: 30),
+          const SizedBox(width: 6),
+          Flexible(child: Text(message.attachmentName ?? (type == 'video' ? 'Video' : 'Document'),
+            maxLines: 2, overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: message.mine ? Colors.white : navy))),
+        ]),
+      ),
+    );
+  }
+
   Widget _receipt(ChatMessage message) {
     if (!message.mine) return const SizedBox.shrink();
     if (message.read) {
@@ -2320,6 +2534,8 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
     if (channel != null) _client.removeChannel(channel!);
     controller.dispose();
     scrollController.dispose();
+    _recorder.dispose();
+    _audioPlayer.dispose();
     super.dispose();
   }
 
@@ -2351,8 +2567,10 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
                   borderRadius: BorderRadius.circular(14),
                   border: m.mine ? null : Border.all(color: Colors.black12)),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Align(alignment: Alignment.centerLeft,
-                    child: Text(m.text, style: TextStyle(color: m.mine ? Colors.white : navy, fontSize: 14))),
+                  _attachmentView(m),
+                  if (m.text.isNotEmpty)
+                    Align(alignment: Alignment.centerLeft,
+                      child: Text(m.text, style: TextStyle(color: m.mine ? Colors.white : navy, fontSize: 14))),
                   const SizedBox(height: 4),
                   Row(mainAxisSize: MainAxisSize.min, children: [
                     Text(m.time, style: TextStyle(color: m.mine ? Colors.white60 : Colors.black38, fontSize: 9)),
@@ -2362,18 +2580,27 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
                 ]),
               ));
           })),
-      SafeArea(top: false, child: Padding(padding: const EdgeInsets.fromLTRB(10, 7, 10, 9),
+      SafeArea(top: false, child: Padding(padding: const EdgeInsets.fromLTRB(8, 7, 8, 9),
         child: Row(children: [
+          IconButton(
+            tooltip: 'Photo, video ya document attach karein',
+            onPressed: sending ? null : _sendPickedAttachment,
+            icon: const Icon(Icons.attach_file_rounded, color: navy)),
           Expanded(child: TextField(controller: controller, minLines: 1, maxLines: 4,
             textInputAction: TextInputAction.send, onSubmitted: (_) => _sendMessage(),
             decoration: const InputDecoration(hintText: 'सन्देश लिखें...',
-              contentPadding: EdgeInsets.symmetric(horizontal: 15, vertical: 12)))),
-          const SizedBox(width: 7),
-          CircleAvatar(radius: 23, backgroundColor: navy,
+              contentPadding: EdgeInsets.symmetric(horizontal: 13, vertical: 12)))),
+          const SizedBox(width: 3),
+          IconButton(
+            tooltip: recording ? 'Recording band karke bhejein' : 'Voice message record karein',
+            onPressed: sending ? null : (recording ? _stopAndSendVoice : _startVoiceRecording),
+            icon: Icon(recording ? Icons.stop_circle : Icons.mic,
+              color: recording ? Colors.red : navy, size: 27)),
+          CircleAvatar(radius: 22, backgroundColor: navy,
             child: IconButton(onPressed: sending ? null : _sendMessage,
               icon: sending
-                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: gold))
-                : const Icon(Icons.send_rounded, color: gold, size: 20))),
+                ? const SizedBox(width: 17, height: 17, child: CircularProgressIndicator(strokeWidth: 2, color: gold))
+                : const Icon(Icons.send_rounded, color: gold, size: 19))),
         ]))),
     ]),
   );
