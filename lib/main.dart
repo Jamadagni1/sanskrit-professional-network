@@ -31,10 +31,20 @@ class SupabaseConfig {
   SupabaseConfig._();
   static const String projectUrl = 'https://zeofeqssuswzdttvwyzs.supabase.co';
   static const String publishableKey = 'sb_publishable_oXsKDdiOgqEC5Umrq64_MQ_KVklQPN8';
-  static bool get isConfigured =>
-      projectUrl.startsWith('https://') &&
-      publishableKey.isNotEmpty &&
-      !publishableKey.startsWith('YOUR_');
+  /// Accepts Supabase's current publishable key format (sb_publishable_)
+  /// and the legacy anon JWT format. Placeholder/redacted values such as
+  /// 'hiden' must never cause Supabase.initialize() to run.
+  static bool get isConfigured {
+    final uri = Uri.tryParse(projectUrl.trim());
+    final key = publishableKey.trim();
+    final validUrl = uri != null &&
+        uri.scheme == 'https' &&
+        uri.host.isNotEmpty &&
+        uri.host.endsWith('.supabase.co');
+    final validPublicKey =
+        key.startsWith('sb_publishable_') || key.startsWith('eyJ');
+    return validUrl && validPublicKey;
+  }
 }
 class SupabaseAuthService {
   SupabaseAuthService._();
