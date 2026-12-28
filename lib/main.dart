@@ -2957,8 +2957,8 @@ class NetworkPerson {
   bool followsMe;
   NetworkPerson(this.name, this.role, this.institution, this.expertise, this.location,
       {this.badgeType = '', this.connected = false, this.following = false,
-       this.followsMe = false, this.userId, this.connectionId,
-       this.connectionStatus = 'none'});
+       this.followsMe = false, this.userId, this.avatarUrl, this.coverUrl,
+       this.connectionId, this.connectionStatus = 'none'});
 }
 /// Opens a public profile from any feature using the shared demo directory.
 /// If the person is not yet in the directory, a lightweight demo profile is created.
@@ -5429,6 +5429,46 @@ class JobCollectionScreen extends StatefulWidget {
 }
 
 class _JobCollectionScreenState extends State<JobCollectionScreen> {
+  Widget _jobMediaPreview(DemoJob job) {
+    if (job.mediaUrl == null || job.mediaUrl!.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    SupabaseClient? client;
+    try {
+      if (SupabaseConfig.isConfigured) client = Supabase.instance.client;
+    } catch (_) {}
+    if (client == null) return const SizedBox.shrink();
+
+    final url = client.storage.from('job-media').getPublicUrl(job.mediaUrl!);
+    if (job.mediaType == 'image') {
+      return GestureDetector(
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => FullscreenPhotoScreen(url: url)),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: Image.network(
+            url,
+            height: 190,
+            width: double.infinity,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => const Text('Attachment load nahi hua'),
+          ),
+        ),
+      );
+    }
+    if (job.mediaType == 'video') return NetworkVideoPreview(url: url);
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: const Icon(Icons.picture_as_pdf, color: navy),
+      title: const Text('Job attachment'),
+      onTap: () async {
+        await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final currentUser = (() { try { return Supabase.instance.client.auth.currentUser?.id; } catch (_) { return null; } })();
@@ -5866,7 +5906,7 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
           '$name\n'
           '${headline.trim().isEmpty ? '' : '$headline\n'}'
           '${institution.trim().isEmpty ? '' : '$institution\n'}'
-          'Profile ID: ${user.id}',
+          'Profile ID: ${user.id}\n'
           'Find this profile in the app by searching the name: $name',
     ));
   }
