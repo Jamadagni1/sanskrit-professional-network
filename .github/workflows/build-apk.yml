@@ -1,3 +1,4 @@
+```yaml
 name: Build Sanskrit Professional Network APK
 
 on:
@@ -38,21 +39,42 @@ jobs:
           from pathlib import Path
           import re
 
-          path = Path("android/app/build.gradle.kts")
+          candidates = [
+              Path("android/app/build.gradle.kts"),
+              Path("android/app/build.gradle")
+          ]
+
+          path = next((p for p in candidates if p.exists()), None)
+
+          if path is None:
+              raise SystemExit("Android app Gradle file not found!")
+
           content = path.read_text()
 
-          updated, count = re.subn(
-              r'compileSdk\s*=\s*[^\n]+',
-              'compileSdk = 36',
-              content,
-              count=1
-          )
+          patterns = [
+              (r'(?m)^(\s*compileSdk\s*=\s*)[^\n]+', r'\g<1>36'),
+              (r'(?m)^(\s*compileSdkVersion\s+)[^\n]+', r'\g<1>36'),
+              (r'(?m)^(\s*compileSdk\s+)[^\n]+', r'\g<1>36')
+          ]
+
+          updated = content
+          count = 0
+
+          for pattern, replacement in patterns:
+              updated, replacements = re.subn(
+                  pattern, replacement, updated, count=1
+              )
+              count += replacements
 
           if count == 0:
-              raise SystemExit("compileSdk setting not found!")
+              raise SystemExit("App compileSdk setting not found!")
 
           path.write_text(updated)
-          print("Android app compileSdk successfully set to 36.")
+
+          print(f"Updated app Gradle file: {path}")
+          for line in updated.splitlines():
+              if "compileSdk" in line:
+                  print(line.strip())
           PY
 
       # Configure Google Login Deep Link
@@ -135,42 +157,53 @@ jobs:
           import re
 
           root = Path.home() / ".pub-cache" / "hosted" / "pub.dev"
-          picker = root / "file_picker-8.3.7" / "android" / "build.gradle"
+          matches = sorted(root.glob("file_picker-*/android/build.gradle*"))
 
-          if not picker.exists():
-              raise SystemExit(f"file_picker Gradle file not found: {picker}")
+          if not matches:
+              raise SystemExit("file_picker Android Gradle file not found!")
 
-          content = picker.read_text()
+          updated = False
 
-          patterns = [
-              r'(?m)^(\s*compileSdkVersion\s+)[^\n]+',
-              r'(?m)^(\s*compileSdk\s*=\s*)[^\n]+'
-          ]
+          for picker in matches:
+              content = picker.read_text()
+              lines = content.splitlines()
 
-          updated = content
-          count = 0
+              print(f"\nChecking: {picker}")
 
-          for pattern in patterns:
-              updated, replacements = re.subn(
-                  pattern,
-                  r'\g<1>36',
-                  updated
-              )
-              count += replacements
+              for index, line in enumerate(lines):
+                  match = re.match(
+                      r'^(\s*)(compileSdkVersion|compileSdk)\b(.*)$',
+                      line
+                  )
 
-          if count == 0:
-              raise SystemExit(
-                  "Could not find compileSdk setting in file_picker Gradle file!"
-              )
+                  if not match:
+                      continue
 
-          picker.write_text(updated)
+                  indent, setting, remainder = match.groups()
 
-          print("file_picker compileSdk successfully set to 36.")
-          print("===== VERIFIED SETTING =====")
+                  if "=" in remainder:
+                      lines[index] = f"{indent}{setting} = 36"
+                  else:
+                      lines[index] = f"{indent}{setting} 36"
 
-          for line in updated.splitlines():
-              if "compileSdk" in line:
-                  print(line)
+                  print(f"Original: {line.strip()}")
+                  print(f"Updated:  {lines[index].strip()}")
+                  updated = True
+                  break
+
+              if updated:
+                  picker.write_text("\n".join(lines) + "\n")
+                  print("file_picker compileSdk updated successfully.")
+                  break
+
+          if not updated:
+              print("\nCould not identify compileSdk declaration.")
+              for picker in matches:
+                  print(f"\n===== {picker} =====")
+                  for line in picker.read_text().splitlines():
+                      if "compileSdk" in line:
+                          print(line)
+              raise SystemExit("file_picker compileSdk setting not found!")
           PY
 
       # Generate App Icons
@@ -187,3 +220,4 @@ jobs:
         with:
           name: sanskrit-professional-network-apk
           path: build/app/outputs/flutter-apk/app-release.apk
+```
