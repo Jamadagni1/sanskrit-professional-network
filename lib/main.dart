@@ -3621,6 +3621,135 @@ class HomeFeedScreen extends StatefulWidget {
   @override State<HomeFeedScreen> createState() => _HomeFeedScreenState();
 }
 class _HomeFeedScreenState extends State<HomeFeedScreen> {
+
+  final Map<String, String> _translatedPostText = <String, String>{};
+  final Set<String> _translatingPostIds = <String>{};
+  final Map<String, String> _translationTargets = <String, String>{};
+
+  static const Map<String, String> _translationLanguages = {
+    'English': 'en-IN', 'हिन्दी': 'hi-IN', 'संस्कृतम्': 'sa-IN',
+    'বাংলা': 'bn-IN', 'ગુજરાતી': 'gu-IN', 'मराठी': 'mr-IN',
+    'தமிழ்': 'ta-IN', 'తెలుగు': 'te-IN', 'ಕನ್ನಡ': 'kn-IN',
+    'മലയാളം': 'ml-IN', 'ਪੰਜਾਬੀ': 'pa-IN', 'ଓଡ଼ିଆ': 'od-IN',
+    'অসমীয়া': 'as-IN', 'اردو': 'ur-IN', 'नेपाली': 'ne-IN',
+    'मैथिली': 'mai-IN', 'कोंकणी': 'kok-IN', 'डोगरी': 'doi-IN',
+    'কাশ্মীরি': 'ks-IN', 'سنڌي': 'sd-IN', 'संथाली': 'sat-IN',
+    'बड़ो': 'brx-IN', 'মণিপুরী': 'mni-IN',
+  };
+
+  String _postTranslationKey(DemoPostData post) =>
+      post.id ?? 'local-${post.name}-${post.text.hashCode}';
+
+  String _defaultTargetLanguageCode() =>
+      appLanguage.value.toLowerCase().contains('english') ? 'en-IN' : 'hi-IN';
+
+  Future<void> _choosePostTranslation(DemoPostData post) async {
+    final key = _postTranslationKey(post);
+    String sourceCode = RegExp(r'[A-Za-z]').hasMatch(post.text) ? 'en-IN' : 'hi-IN';
+    String targetCode = _defaultTargetLanguageCode();
+    if (sourceCode == targetCode) targetCode = targetCode == 'en-IN' ? 'hi-IN' : 'en-IN';
+
+    final sourceChoice = ValueNotifier<String>(sourceCode);
+    final targetChoice = ValueNotifier<String>(targetCode);
+    final selected = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Translate post / पोस्ट का अनुवाद'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Align(alignment: Alignment.centerLeft, child: Text('From / किस भाषा से')),
+          const SizedBox(height: 5),
+          ValueListenableBuilder<String>(
+            valueListenable: sourceChoice,
+            builder: (_, value, __) => DropdownButtonFormField<String>(
+              value: value, isExpanded: true,
+              items: _translationLanguages.entries.map((e) =>
+                DropdownMenuItem(value: e.value, child: Text(e.key))).toList(),
+              onChanged: (v) { if (v != null) sourceChoice.value = v; },
+            ),
+          ),
+          const SizedBox(height: 12),
+          const Align(alignment: Alignment.centerLeft, child: Text('To / किस भाषा में')),
+          const SizedBox(height: 5),
+          ValueListenableBuilder<String>(
+            valueListenable: targetChoice,
+            builder: (_, value, __) => DropdownButtonFormField<String>(
+              value: value, isExpanded: true,
+              items: _translationLanguages.entries.map((e) =>
+                DropdownMenuItem(value: e.value, child: Text(e.key))).toList(),
+              onChanged: (v) { if (v != null) targetChoice.value = v; },
+            ),
+          ),
+          const SizedBox(height: 10),
+          const Text('Up to 2,000 characters per request.',
+            style: TextStyle(fontSize: 12, color: Colors.black54)),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          ElevatedButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Translate')),
+        ],
+      ),
+    );
+
+    if (selected != true || !mounted) return;
+    final source = sourceChoice.value;
+    final target = targetChoice.value;
+    if (source == target) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Choose two different languages.')));
+      return;
+    }
+    final input = post.text.trim();
+    if (input.isEmpty) return;
+    if (input.length > 2000) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Post is over 2,000 characters. Please use shorter text.')));
+      return;
+    }
+    final client = Supabase.instance.client;
+    if (!SupabaseConfig.isConfigured || client.auth.currentSession == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please sign in to translate posts. / अनुवाद के लिए लॉगिन करें।')));
+      return;
+    }
+
+    setState(() => _translatingPostIds.add(key));
+    try {
+      final response = await client.functions.invoke('translate-post', body: {
+        'input': input,
+        'source_language_code': source,
+        'target_language_code': target,
+      });
+      final data = response.data;
+      final translated = data is Map ? data['translated_text']?.toString() : null;
+      if (response.status < 200 || response.status >= 300 || translated == null || translated.isEmpty) {
+        throw Exception('Translation service returned an invalid response.');
+      }
+      if (!mounted) return;
+      String targetLabel = 'Translation';
+      for (final entry in _translationLanguages.entries) {
+        if (entry.value == target) { targetLabel = entry.key; break; }
+      }
+      setState(() {
+        _translatedPostText[key] = translated;
+        _translationTargets[key] = targetLabel;
+      });
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Translation failed: ${e.toString().replaceFirst('Exception: ', '')}')));
+      debugPrint('Sarvam translation error: $e');
+    } finally {
+      if (mounted) setState(() => _translatingPostIds.remove(key));
+    }
+  }
+
+  void _hidePostTranslation(DemoPostData post) {
+    final key = _postTranslationKey(post);
+    setState(() {
+      _translatedPostText.remove(key);
+      _translationTargets.remove(key);
+    });
+  }
+
   String feedFilter = 'सभी';
   bool _feedLoading = false;
   String? _feedError;
@@ -4092,14 +4221,6 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       ],
     ));
   }
-  void _showTranslationInfo() {
-    final language = appLanguage.value;
-    showDialog(context: context, builder: (ctx) => AlertDialog(
-      title: LocalizedText('Post translation'),
-      content: LocalizedText('Selected app language: $language. Original post content will remain unchanged. Automatic translation will be enabled after a translation service is connected; this demo build does not generate translated text yet.'),
-      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: LocalizedText('OK'))],
-    ));
-  }
   void _comment(DemoPostData post) {
     final c = TextEditingController();
     showModalBottomSheet(
@@ -4346,12 +4467,40 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
             )),
           ]);
         }),
-        Align(alignment: Alignment.centerLeft, child: TextButton.icon(
-          onPressed: _showTranslationInfo,
-          icon: const Icon(Icons.translate, size: 16),
-          label: LocalizedText('Translate post'),
-          style: TextButton.styleFrom(padding: EdgeInsets.zero),
-        )),
+        Builder(builder: (context) {
+          final key = _postTranslationKey(post);
+          final translated = _translatedPostText[key];
+          final busy = _translatingPostIds.contains(key);
+          return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Align(alignment: Alignment.centerLeft, child: TextButton.icon(
+              onPressed: busy ? null : (translated == null
+                  ? () => _choosePostTranslation(post)
+                  : () => _hidePostTranslation(post)),
+              icon: busy
+                  ? const SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.translate, size: 16),
+              label: Text(busy ? 'Translating…' : (translated == null ? 'Translate post' : 'Show original')),
+              style: TextButton.styleFrom(padding: EdgeInsets.zero),
+            )),
+            if (translated != null)
+              Container(
+                width: double.infinity,
+                margin: const EdgeInsets.only(top: 4, bottom: 5),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF5F7FA),
+                  borderRadius: BorderRadius.circular(9),
+                  border: Border.all(color: navy.withOpacity(.10)),
+                ),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Translation / अनुवाद • ${_translationTargets[key] ?? ''}',
+                    style: const TextStyle(fontSize: 11, color: Colors.black54, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 4),
+                  SelectableText(translated, style: const TextStyle(height: 1.4)),
+                ]),
+              ),
+          ]);
+        }),
       ],
       if (post.mediaType.isNotEmpty) _mediaPreview(post),
       SizedBox(height: 8),
