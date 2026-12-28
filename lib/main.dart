@@ -1453,19 +1453,47 @@ class _EventsCompetitionsScreenState extends State<EventsCompetitionsScreen> {
     if(user==null){_notice('Event publish karne ke liye login karein.');return;}
     final title=TextEditingController(text:event?.title??'');
     final category=TextEditingController(text:event?.category??'सम्मेलन');
-    final date=TextEditingController(text:event==null?'':'${DateTime.tryParse(event.date)?.toIso8601String().substring(0,10)??event.date}');
+    final initialDate = DateTime.tryParse(event?.date ?? '') ?? DateTime.now().add(const Duration(days: 1));
+    DateTime selectedDate = initialDate;
+    final date=TextEditingController(text:'${selectedDate.year.toString().padLeft(4,'0')}-${selectedDate.month.toString().padLeft(2,'0')}-${selectedDate.day.toString().padLeft(2,'0')}');
     final location=TextEditingController(text:event?.location??'Online');
     final description=TextEditingController(text:event?.description??'');
+    String selectedCategory = ['सम्मेलन','संगोष्ठी','प्रतियोगिता','कार्यशाला','व्याख्यान','वेबिनार','सांस्कृतिक कार्यक्रम','अन्य'].contains(event?.category) ? (event?.category ?? 'सम्मेलन') : 'अन्य';
+    String selectedLocation = ['Online','Offline','Hybrid'].contains(event?.location) ? (event?.location ?? 'Online') : 'अन्य';
     String? banner=event?.bannerUrl;
     bool busy=false;
     await showDialog(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(
       title:Text(event==null?'नया Event / Competition':'Edit Event'),
       content:SizedBox(width:420,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
-        TextField(controller:title,decoration:const InputDecoration(labelText:'Title')),
-        TextField(controller:category,decoration:const InputDecoration(labelText:'Category')),
-        TextField(controller:date,decoration:const InputDecoration(labelText:'Date (YYYY-MM-DD)')),
-        TextField(controller:location,decoration:const InputDecoration(labelText:'Location / Online')),
-        TextField(controller:description,minLines:3,maxLines:5,decoration:const InputDecoration(labelText:'Description')),
+        TextField(controller:title,decoration:const InputDecoration(labelText:'कार्यक्रम का नाम *')),
+        DropdownButtonFormField<String>(
+          value: selectedCategory,
+          decoration: const InputDecoration(labelText:'कार्यक्रम का प्रकार *'),
+          items: const ['सम्मेलन','संगोष्ठी','प्रतियोगिता','कार्यशाला','व्याख्यान','वेबिनार','सांस्कृतिक कार्यक्रम','अन्य']
+              .map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),
+          onChanged:(v){if(v!=null)setDialog(()=>selectedCategory=v);},
+        ),
+        const SizedBox(height:8),
+        TextFormField(
+          controller:date, readOnly:true,
+          decoration:const InputDecoration(labelText:'कार्यक्रम की तिथि *',hintText:'तिथि चुनें',suffixIcon:Icon(Icons.calendar_month)),
+          onTap:busy?null:()async{
+            final picked=await showDatePicker(context:ctx,initialDate:selectedDate.isBefore(DateTime.now())?DateTime.now():selectedDate,
+              firstDate:DateTime.now(),lastDate:DateTime.now().add(const Duration(days:3650)));
+            if(picked!=null)setDialog((){
+              selectedDate=picked;
+              date.text='${picked.year.toString().padLeft(4,'0')}-${picked.month.toString().padLeft(2,'0')}-${picked.day.toString().padLeft(2,'0')}';
+            });
+          },
+        ),
+        DropdownButtonFormField<String>(
+          value:selectedLocation,
+          decoration:const InputDecoration(labelText:'कार्यक्रम का माध्यम'),
+          items:const ['Online','Offline','Hybrid','अन्य'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),
+          onChanged:(v){if(v!=null)setDialog(()=>selectedLocation=v);},
+        ),
+        TextField(controller:location,decoration:const InputDecoration(labelText:'स्थान / शहर / Meeting Link')),
+        TextField(controller:description,minLines:3,maxLines:5,decoration:const InputDecoration(labelText:'विवरण (वैकल्पिक)')),
         const SizedBox(height:10),
         if(banner!=null) ClipRRect(borderRadius:BorderRadius.circular(8),child:Image.network(banner!,height:100,width:double.infinity,fit:BoxFit.cover)),
         OutlinedButton.icon(onPressed:busy?null:()async{
@@ -1488,10 +1516,10 @@ class _EventsCompetitionsScreenState extends State<EventsCompetitionsScreen> {
         TextButton(onPressed:busy?null:()=>Navigator.pop(ctx),child:const Text('Cancel')),
         FilledButton(onPressed:busy?null:()async{
           final parsed=DateTime.tryParse(date.text.trim());
-          if(title.text.trim().isEmpty||description.text.trim().isEmpty||parsed==null){_notice('Title, description aur valid date bharein.');return;}
+          if(title.text.trim().isEmpty||parsed==null){_notice('कार्यक्रम का नाम भरें और Calendar से तिथि चुनें।');return;}
           setDialog(()=>busy=true);
           try{
-            final payload={'title':title.text.trim(),'category':category.text.trim(),'event_date':date.text.trim(),'location':location.text.trim(),'description':description.text.trim(),'banner_url':banner,'updated_at':DateTime.now().toUtc().toIso8601String()};
+            final payload={'title':title.text.trim(),'category':selectedCategory,'event_date':date.text.trim(),'location':location.text.trim().isEmpty?selectedLocation:'$selectedLocation • ${location.text.trim()}','description':description.text.trim(),'banner_url':banner,'updated_at':DateTime.now().toUtc().toIso8601String()};
             final c=Supabase.instance.client;
             if(event==null){await c.from('community_events_v289').insert({...payload,'organizer_id':user.id,'status':'published'});}
             else{await c.from('community_events_v289').update(payload).eq('id',event.id).eq('organizer_id',user.id);}
@@ -5722,7 +5750,7 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
   @override Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(leading: IconButton(tooltip: tr('Menu'), onPressed: () => mainNavigationScaffoldKey.currentState?.openDrawer(), icon: const Icon(Icons.menu)),
       title: LocalizedText('मम परिचयः', style: TextStyle(fontWeight: FontWeight.bold)),
-      actions: [IconButton(tooltip: tr('Edit Profile'), onPressed: _showEdit, icon: const Icon(Icons.edit_outlined)), IconButton(tooltip: tr('Share Profile'), onPressed: _shareMyProfile, icon: const Icon(Icons.share_outlined))]),
+      actions: [IconButton(tooltip: tr('Share Profile'), onPressed: _shareMyProfile, icon: const Icon(Icons.share_outlined))]),
     body: ListView(children: [
       if (_mediaUploading) const LinearProgressIndicator(color: gold, minHeight: 3),
       Stack(clipBehavior: Clip.none, children: [
@@ -5755,7 +5783,6 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
             ),
           ),
         ),
-        Positioned(right: 18, bottom: 12, child: const Icon(Icons.photo_camera_outlined, color: gold, size: 25)),
       ]),
       SizedBox(height: 52),
       Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
