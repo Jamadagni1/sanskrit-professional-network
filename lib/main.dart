@@ -1377,44 +1377,266 @@ class _MainNavigationState extends State<MainNavigation> {
     ),
   );
 }
+
 class CommunityEvent {
-  final String title, organizer, category, date, location, description;
-  CommunityEvent(this.title, this.organizer, this.category, this.date, this.location, this.description);
+  final String id, title, organizer, category, date, location, description;
+  final String organizerId;
+  final String? bannerUrl;
+  final int interestCount, commentCount;
+  CommunityEvent({
+    required this.id, required this.title, required this.organizer,
+    required this.category, required this.date, required this.location,
+    required this.description, required this.organizerId,
+    this.bannerUrl, this.interestCount = 0, this.commentCount = 0,
+  });
 }
+
 class EventsCompetitionsScreen extends StatefulWidget {
   const EventsCompetitionsScreen({super.key});
   @override State<EventsCompetitionsScreen> createState() => _EventsCompetitionsScreenState();
 }
+
 class _EventsCompetitionsScreenState extends State<EventsCompetitionsScreen> {
   String filter = 'सभी';
-  final List<CommunityEvent> events = [
-    CommunityEvent('राष्ट्रीय संस्कृत संगोष्ठी', 'भारतीय संस्कृत अध्ययन परिषद्', 'सम्मेलन', '15 जनवरी 2027', 'नई दिल्ली / Hybrid', 'संस्कृत भाषा, साहित्य और समकालीन शोध पर विद्वानों का संवाद।'),
-    CommunityEvent('संस्कृत सम्भाषण प्रतियोगिता', 'संस्कृत भारती – युवा प्रकोष्ठ', 'प्रतियोगिता', '22 जनवरी 2027', 'Online', 'विद्यालय, महाविद्यालय और सामान्य प्रतिभागियों के लिए खुली प्रतियोगिता।'),
-    CommunityEvent('पाण्डुलिपि अध्ययन कार्यशाला', 'शोध एवं पाण्डुलिपि केंद्र', 'कार्यशाला', '02 फरवरी 2027', 'वाराणसी', 'पाण्डुलिपि पढ़ने, लिप्यंतरण और संदर्भ-सूची बनाने का परिचय।'),
-    CommunityEvent('गीता पाठ एवं व्याख्यान', 'संस्कृत अध्ययन मंडल', 'व्याख्यान', '10 फरवरी 2027', 'Online', 'भगवद्गीता के चयनित श्लोकों पर सामूहिक पाठ और चर्चा।'),
+  bool loading = true;
+  String? loadError;
+  List<CommunityEvent> events = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadEvents();
+  }
+
+  Future<void> _loadEvents() async {
+    if (!SupabaseConfig.isConfigured || Supabase.instance.client.auth.currentUser == null) {
+      if (mounted) setState(() { loading = false; events = _demoEvents(); });
+      return;
+    }
+    try {
+      final client = Supabase.instance.client;
+      final rows = List<Map<String, dynamic>>.from(await client
+        .from('community_events_v289').select().eq('status', 'published')
+        .order('event_date', ascending: true));
+      final ids = rows.map((r) => r['id'].toString()).toList();
+      final organizers = rows.map((r) => r['organizer_id'].toString()).toSet().toList();
+      final profiles = organizers.isEmpty ? <Map<String, dynamic>>[] :
+        List<Map<String, dynamic>>.from(await client.from('profiles')
+          .select('user_id,full_name,headline,institution').inFilter('user_id', organizers));
+      final profileMap = {for (final p in profiles) p['user_id'].toString(): p};
+      final interests = ids.isEmpty ? <Map<String, dynamic>>[] :
+        List<Map<String, dynamic>>.from(await client.from('community_event_interests_v289')
+          .select('event_id').inFilter('event_id', ids));
+      final comments = ids.isEmpty ? <Map<String, dynamic>>[] :
+        List<Map<String, dynamic>>.from(await client.from('community_event_comments_v289')
+          .select('event_id').inFilter('event_id', ids));
+      final loaded = rows.map((r) {
+        final uid = r['organizer_id'].toString();
+        final profile = profileMap[uid] ?? {};
+        final date = DateTime.tryParse('${r['event_date']}');
+        return CommunityEvent(
+          id: r['id'].toString(), title: '${r['title'] ?? ''}',
+          organizer: '${profile['full_name'] ?? 'Sanskrit Member'}',
+          category: '${r['category'] ?? 'कार्यक्रम'}',
+          date: date == null ? '${r['event_date'] ?? ''}' : MaterialLocalizations.of(context).formatMediumDate(date),
+          location: '${r['location'] ?? 'Online'}',
+          description: '${r['description'] ?? ''}', organizerId: uid,
+          bannerUrl: r['banner_url']?.toString(),
+          interestCount: interests.where((x) => x['event_id'].toString() == r['id'].toString()).length,
+          commentCount: comments.where((x) => x['event_id'].toString() == r['id'].toString()).length,
+        );
+      }).toList();
+      if (mounted) setState(() { events = loaded; loading = false; loadError = null; });
+    } catch (e) {
+      if (mounted) setState(() { loading = false; loadError = '$e'; });
+    }
+  }
+
+  List<CommunityEvent> _demoEvents() => [
+    CommunityEvent(id:'demo-1', title:'राष्ट्रीय संस्कृत संगोष्ठी', organizer:'भारतीय संस्कृत अध्ययन परिषद्', category:'सम्मेलन', date:'15 जनवरी 2027', location:'नई दिल्ली / Hybrid', description:'संस्कृत भाषा, साहित्य और समकालीन शोध पर विद्वानों का संवाद।', organizerId:''),
+    CommunityEvent(id:'demo-2', title:'संस्कृत सम्भाषण प्रतियोगिता', organizer:'संस्कृत भारती – युवा प्रकोष्ठ', category:'प्रतियोगिता', date:'22 जनवरी 2027', location:'Online', description:'विद्यालय, महाविद्यालय और सामान्य प्रतिभागियों के लिए खुली प्रतियोगिता।', organizerId:''),
+    CommunityEvent(id:'demo-3', title:'पाण्डुलिपि अध्ययन कार्यशाला', organizer:'शोध एवं पाण्डुलिपि केंद्र', category:'कार्यशाला', date:'02 फरवरी 2027', location:'वाराणसी', description:'पाण्डुलिपि पढ़ने, लिप्यंतरण और संदर्भ-सूची बनाने का परिचय।', organizerId:''),
   ];
-  final Set<String> interested = {};
+
+  Future<void> _createEvent() async {
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('कार्यक्रम प्रकाशित करने के लिए login करें।')));
+      return;
+    }
+    final title = TextEditingController(), category = TextEditingController(text:'सम्मेलन');
+    final date = TextEditingController(), location = TextEditingController(), description = TextEditingController();
+    await showDialog(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('नया Event / Competition'),
+      content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(controller:title, decoration:const InputDecoration(labelText:'Title')),
+        TextField(controller:category, decoration:const InputDecoration(labelText:'Category')),
+        TextField(controller:date, decoration:const InputDecoration(labelText:'Date (YYYY-MM-DD)')),
+        TextField(controller:location, decoration:const InputDecoration(labelText:'Location / Online')),
+        TextField(controller:description, minLines:3, maxLines:5, decoration:const InputDecoration(labelText:'Description')),
+      ])),
+      actions:[
+        TextButton(onPressed:()=>Navigator.pop(ctx), child:const Text('Cancel')),
+        FilledButton(onPressed:() async {
+          if(title.text.trim().isEmpty || description.text.trim().isEmpty || DateTime.tryParse(date.text.trim()) == null) {
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Title, description aur valid date bharein.'))); return;
+          }
+          try {
+            await Supabase.instance.client.from('community_events_v289').insert({
+              'organizer_id':user.id, 'title':title.text.trim(), 'category':category.text.trim(),
+              'event_date':date.text.trim(), 'location':location.text.trim(),
+              'description':description.text.trim(), 'status':'published',
+            });
+            if(ctx.mounted) Navigator.pop(ctx);
+            await _loadEvents();
+          } catch(e) {
+            if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Event publish nahi hua: $e')));
+          }
+        }, child:const Text('Publish')),
+      ],
+    ));
+    title.dispose(); category.dispose(); date.dispose(); location.dispose(); description.dispose();
+  }
+
   @override Widget build(BuildContext context) {
     final visible = events.where((e) => filter == 'सभी' || e.category == filter).toList();
     return Scaffold(
-      appBar: AppBar(title: LocalizedText('Events & Competitions', style: TextStyle(fontWeight: FontWeight.bold))),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        Container(padding: const EdgeInsets.all(17), decoration: BoxDecoration(gradient: const LinearGradient(colors: [navy, blue]), borderRadius: BorderRadius.circular(16)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [LocalizedText('संस्कृत जगत के कार्यक्रमों से जुड़ें', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)), SizedBox(height: 5), LocalizedText('सम्मेलन, संगोष्ठी, कार्यशालाएँ, व्याख्यान और प्रतियोगिताएँ एक ही जगह।', style: TextStyle(color: Colors.white70))])),
-        SizedBox(height: 14),
-        Wrap(spacing: 8, children: ['सभी', 'सम्मेलन', 'प्रतियोगिता', 'कार्यशाला', 'व्याख्यान'].map((v) => ChoiceChip(label: Text(v), selected: filter == v, selectedColor: gold.withOpacity(.35), onSelected: (_) => setState(() => filter = v))).toList()),
-        SizedBox(height: 12),
-        ...visible.map((e) => Card(color: Colors.white, margin: const EdgeInsets.only(bottom: 11), child: Padding(padding: const EdgeInsets.all(15), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [Chip(label: Text(e.category), backgroundColor: gold.withOpacity(.20)), const Spacer(), const Icon(Icons.event, color: navy, size: 18), SizedBox(width: 5), Text(e.date, style: const TextStyle(fontSize: 11, color: navy, fontWeight: FontWeight.w600))]),
-          Text(e.title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: navy)),
-          SizedBox(height: 4), Text(e.organizer, style: const TextStyle(color: Colors.black54)),
-          SizedBox(height: 8), Text(e.description),
-          SizedBox(height: 8), Row(children: [const Icon(Icons.location_on_outlined, size: 16, color: blue), SizedBox(width: 4), Expanded(child: Text(e.location, style: const TextStyle(fontSize: 12, color: Colors.black54))), FilledButton.tonal(onPressed: () => setState(() { if (interested.contains(e.title)) { interested.remove(e.title); } else { interested.add(e.title); } }), child: Text(interested.contains(e.title) ? 'Interested ✓' : 'I’m Interested'))]),
-        ])))),
-        Padding(padding: EdgeInsets.only(top: 6), child: LocalizedText('नोट: ये नमूना कार्यक्रम हैं। वास्तविक आयोजनों, पंजीकरण और अपडेट के लिए backend/event publisher integration आवश्यक होगा।', style: TextStyle(fontSize: 11, color: Colors.black54))),
-      ]),
+      appBar: AppBar(title: const LocalizedText('Events & Competitions', style: TextStyle(fontWeight: FontWeight.bold)),
+        actions:[IconButton(onPressed:_loadEvents, icon:const Icon(Icons.refresh)), IconButton(onPressed:_createEvent, icon:const Icon(Icons.add_circle_outline))]),
+      body: loading ? const Center(child:CircularProgressIndicator(color:gold))
+      : loadError != null ? Center(child:Padding(padding:const EdgeInsets.all(20), child:Text('Events load nahi hue: $loadError')))
+      : RefreshIndicator(onRefresh:_loadEvents, child:ListView(padding:const EdgeInsets.all(16), children:[
+        Container(padding:const EdgeInsets.all(17), decoration:BoxDecoration(gradient:const LinearGradient(colors:[navy,blue]), borderRadius:BorderRadius.circular(16)),
+          child:const Column(crossAxisAlignment:CrossAxisAlignment.start, children:[
+            Text('संस्कृत जगत के कार्यक्रमों से जुड़ें', style:TextStyle(color:Colors.white,fontSize:18,fontWeight:FontWeight.bold)),
+            SizedBox(height:5), Text('सम्मेलन, संगोष्ठी, कार्यशालाएँ और प्रतियोगिताएँ।',style:TextStyle(color:Colors.white70)),
+          ])),
+        const SizedBox(height:14),
+        Wrap(spacing:8, children:['सभी','सम्मेलन','प्रतियोगिता','कार्यशाला','व्याख्यान'].map((v)=>ChoiceChip(label:Text(v),selected:filter==v,selectedColor:gold.withOpacity(.35),onSelected:(_)=>setState(()=>filter=v))).toList()),
+        const SizedBox(height:12),
+        if(visible.isEmpty) const Padding(padding:EdgeInsets.all(24), child:Center(child:Text('अभी कोई प्रकाशित कार्यक्रम नहीं है। + दबाकर नया कार्यक्रम जोड़ें।',textAlign:TextAlign.center))),
+        ...visible.map((e)=>Card(color:Colors.white, margin:const EdgeInsets.only(bottom:12), clipBehavior:Clip.antiAlias,
+          child:InkWell(onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>CommunityEventDetailScreen(event:e))).then((_)=>_loadEvents()),
+            child:Column(crossAxisAlignment:CrossAxisAlignment.start, children:[
+              if(e.bannerUrl!=null) Image.network(e.bannerUrl!,height:145,width:double.infinity,fit:BoxFit.cover,
+                errorBuilder:(_,__,___)=>const SizedBox.shrink()),
+              Padding(padding:const EdgeInsets.all(15), child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                Row(children:[Chip(label:Text(e.category),backgroundColor:gold.withOpacity(.2)),const Spacer(),const Icon(Icons.event,color:navy,size:18),const SizedBox(width:5),Text(e.date,style:const TextStyle(fontSize:11,color:navy,fontWeight:FontWeight.w600))]),
+                Text(e.title,style:const TextStyle(fontSize:17,fontWeight:FontWeight.bold,color:navy)),
+                const SizedBox(height:4),Text(e.organizer,style:const TextStyle(color:Colors.black54)),
+                const SizedBox(height:8),Text(e.description,maxLines:3,overflow:TextOverflow.ellipsis),
+                const SizedBox(height:8),Row(children:[const Icon(Icons.location_on_outlined,size:16,color:blue),const SizedBox(width:4),Expanded(child:Text(e.location,style:const TextStyle(fontSize:12,color:Colors.black54))),Text('${e.interestCount} interested  •  ${e.commentCount} comments',style:const TextStyle(fontSize:11,color:blue))]),
+              ])),
+            ])),
+        )),
+      ])),
     );
   }
 }
+
+class CommunityEventDetailScreen extends StatefulWidget {
+  final CommunityEvent event;
+  const CommunityEventDetailScreen({super.key,required this.event});
+  @override State<CommunityEventDetailScreen> createState()=>_CommunityEventDetailScreenState();
+}
+class _CommunityEventDetailScreenState extends State<CommunityEventDetailScreen> {
+  final commentController=TextEditingController();
+  List<Map<String,dynamic>> comments=[];
+  bool loading=true, sending=false, interested=false;
+  String organizerHeadline='';
+  @override void initState(){super.initState();_load();}
+  @override void dispose(){commentController.dispose();super.dispose();}
+  Future<void> _load() async {
+    if(widget.event.id.startsWith('demo-')) { if(mounted)setState(()=>loading=false); return; }
+    try {
+      final c=Supabase.instance.client, uid=c.auth.currentUser?.id;
+      final rows=await c.from('community_event_comments_v289').select('id,author_id,body,created_at')
+        .eq('event_id',widget.event.id).order('created_at');
+      final ps=await c.from('profiles').select('user_id,full_name,headline,institution')
+        .inFilter('user_id',List<Map<String,dynamic>>.from(rows).map((r)=>r['author_id'].toString()).toSet().toList().isEmpty
+          ? ['00000000-0000-0000-0000-000000000000']
+          : List<Map<String,dynamic>>.from(rows).map((r)=>r['author_id'].toString()).toSet().toList());
+      final pm={for(final p in List<Map<String,dynamic>>.from(ps))p['user_id'].toString():p};
+      final organizer=await c.from('profiles').select('full_name,headline,institution')
+        .eq('user_id',widget.event.organizerId).maybeSingle();
+      final interestRows=await c.from('community_event_interests_v289').select('user_id')
+        .eq('event_id',widget.event.id);
+      if(!mounted)return;
+      setState((){
+        comments=List<Map<String,dynamic>>.from(rows).map((r){
+          final p=pm[r['author_id'].toString()]??{};
+          return {...r,'display_name':p['full_name']??'Member','display_headline':p['headline']??p['institution']??''};
+        }).toList();
+        organizerHeadline='${organizer?['headline']??organizer?['institution']??''}';
+        interested=uid!=null && interestRows.any((r)=>r['user_id']==uid);
+        loading=false;
+      });
+    } catch(e){if(mounted)setState(()=>loading=false);}
+  }
+  Future<void> _postComment() async {
+    final body=commentController.text.trim(); final uid=Supabase.instance.client.auth.currentUser?.id;
+    if(body.isEmpty)return;
+    if(uid==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Comment karne ke liye login karein.')));return;}
+    setState(()=>sending=true);
+    try {
+      await Supabase.instance.client.from('community_event_comments_v289').insert({'event_id':widget.event.id,'author_id':uid,'body':body});
+      commentController.clear(); await _load();
+    }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Comment post nahi hua: $e')));}
+    finally{if(mounted)setState(()=>sending=false);}
+  }
+  Future<void> _toggleInterested() async {
+    final uid=Supabase.instance.client.auth.currentUser?.id;
+    if(uid==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Interested hone ke liye login karein.')));return;}
+    final body=TextEditingController();
+    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:Text(interested?'Interest update karein':'Aap interested kyun hain?'),
+      content:TextField(controller:body,minLines:2,maxLines:4,decoration:const InputDecoration(hintText:'Apna message / comment likhein...')),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),
+        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Post & Interested'))],
+    ));
+    if(ok!=true)return;
+    if(body.text.trim().isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Interested hone ke liye message likhna zaroori hai.')));return;}
+    try {
+      await Supabase.instance.client.from('community_event_interests_v289').upsert({
+        'event_id':widget.event.id,'user_id':uid,'message':body.text.trim(),
+      },onConflict:'event_id,user_id');
+      await _load();
+    }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Interest save nahi hua: $e')));}
+  }
+  @override Widget build(BuildContext context){
+    final e=widget.event;
+    return Scaffold(appBar:AppBar(title:const Text('Event Details'),actions:[IconButton(onPressed:()async{
+      await SharePlus.instance.share(ShareParams(text:'${e.title}\n${e.description}\n${e.date} • ${e.location}\nOrganizer: ${e.organizer}\nSanskrit Professional Network'));
+    },icon:const Icon(Icons.share_outlined))]),
+      body:loading?const Center(child:CircularProgressIndicator(color:gold)):ListView(padding:const EdgeInsets.all(16),children:[
+        if(e.bannerUrl!=null)ClipRRect(borderRadius:BorderRadius.circular(14),child:Image.network(e.bannerUrl!,height:190,fit:BoxFit.cover)),
+        Chip(label:Text(e.category),backgroundColor:gold.withOpacity(.2)),
+        Text(e.title,style:const TextStyle(fontSize:23,fontWeight:FontWeight.bold,color:navy)),
+        const SizedBox(height:8),Text(e.description,style:const TextStyle(height:1.5)),
+        const SizedBox(height:14),_eventInfo(Icons.calendar_month,e.date),_eventInfo(Icons.location_on_outlined,e.location),
+        const SizedBox(height:16),const Text('Organizer',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold,color:navy)),
+        Card(child:ListTile(leading:const CircleAvatar(backgroundColor:gold,child:Icon(Icons.person,color:navy)),
+          title:Text(e.organizer),subtitle:Text(organizerHeadline),
+          trailing:TextButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const ProfessionalProfileScreen())),
+            child:const Text('Profile')))),
+        if(!e.id.startsWith('demo-'))FilledButton.tonal(onPressed:_toggleInterested,
+          child:Text(interested?'Update Interest & Comment':'I’m Interested — write a comment')),
+        const SizedBox(height:8),Text('${e.interestCount + (interested?1:0)} Interested',style:const TextStyle(color:blue,fontWeight:FontWeight.w600)),
+        const Divider(height:28),const Text('Discussion & Comments',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold,color:navy)),
+        if(!e.id.startsWith('demo-'))Row(children:[
+          Expanded(child:TextField(controller:commentController,minLines:1,maxLines:3,decoration:const InputDecoration(hintText:'अपना comment लिखें...'))),
+          IconButton(onPressed:sending?null:_postComment,icon:sending?const CircularProgressIndicator():const Icon(Icons.send,color:navy)),
+        ]),
+        if(comments.isEmpty)const Padding(padding:EdgeInsets.symmetric(vertical:16),child:Text('अभी कोई comment नहीं है।')),
+        ...comments.map((c)=>ListTile(contentPadding:EdgeInsets.zero,leading:const CircleAvatar(child:Icon(Icons.person)),
+          title:Text('${c['display_name']}'),subtitle:Text('${c['body']}'))),
+        if(e.id.startsWith('demo-'))const Text('Demo event: publish a real event to enable backend comments and interest.',style:TextStyle(color:Colors.black54,fontSize:12)),
+      ]),
+    );
+  }
+  Widget _eventInfo(IconData icon,String text)=>Padding(padding:const EdgeInsets.symmetric(vertical:4),child:Row(children:[Icon(icon,color:blue,size:18),const SizedBox(width:8),Expanded(child:Text(text))]));
+}
+
 class SanskritAIAssistantScreen extends StatefulWidget {
   const SanskritAIAssistantScreen({super.key});
   @override State<SanskritAIAssistantScreen> createState() => _SanskritAIAssistantScreenState();
