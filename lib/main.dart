@@ -1433,7 +1433,7 @@ class _EventsCompetitionsScreenState extends State<EventsCompetitionsScreen> {
           organizerId:'${r['organizer_id']}', category:'${r['category'] ?? 'सम्मेलन'}',
           date:d == null ? '${r['event_date']}' : MaterialLocalizations.of(context).formatMediumDate(d),
           location:'${r['location'] ?? 'Online'}', description:'${r['description'] ?? ''}',
-          bannerUrl:r['banner_url']?.toString(), rawDate:'${r['event_date']}', rawDate:'${r['event_date']}',
+          bannerUrl:r['banner_url']?.toString(),
           interestCount:interests.where((x)=>'${x['event_id']}'=='${r['id']}').length,
           commentCount:comments.where((x)=>'${x['event_id']}'=='${r['id']}').length,
         );
@@ -1677,7 +1677,7 @@ class _CommunityEventDetailScreenState extends State<CommunityEventDetailScreen>
         const SizedBox(height:14),_info(Icons.calendar_month,e.date),_info(Icons.location_on_outlined,e.location),
         const SizedBox(height:16),const Text('Organizer',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold,color:navy)),
         Card(child:ListTile(leading:const CircleAvatar(backgroundColor:gold,child:Icon(Icons.person,color:navy)),title:Text(e.organizer),subtitle:Text(organizerHeadline),
-          trailing:Wrap(mainAxisSize:MainAxisSize.min,children:[
+          trailing:Row(mainAxisSize:MainAxisSize.min,children:[
             if(!_demo)TextButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>EventMemberProfileScreen(userId:e.organizerId))),child:const Text('Profile')),
             if(!_owner&&!_demo)IconButton(onPressed:()=>_startChat(e.organizerId),icon:const Icon(Icons.chat_outlined))
           ]))),
