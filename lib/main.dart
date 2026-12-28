@@ -3545,6 +3545,31 @@ class _ProfessionalSearchScreenState extends State<ProfessionalSearchScreen> {
   }
 }
 
+class DemoPostData {
+  final String name, role, tags, mediaType, mediaLabel;
+  final String? id;
+  final String? authorId;
+  final String? mediaUrl;
+  final String? avatarUrl;
+  final bool isBackend;
+  String text;
+  int likes;
+  final List<String> comments;
+  final List<String?> commentIds;
+  final List<String?> commentAuthorIds;
+  bool liked;
+  bool saved;
+  DemoPostData({
+    required this.name, required this.role, required this.text, required this.tags,
+    this.mediaType = '', this.mediaLabel = '', this.likes = 0, this.liked = false, this.saved = false,
+    this.id, this.authorId, this.mediaUrl, this.avatarUrl, this.isBackend = false,
+    List<String>? comments,
+    List<String?>? commentIds,
+    List<String?>? commentAuthorIds,
+  }) : comments = comments ?? [],
+       commentIds = commentIds ?? [],
+       commentAuthorIds = commentAuthorIds ?? [];
+}
 class HomeFeedScreen extends StatefulWidget {
   const HomeFeedScreen({super.key});
   @override State<HomeFeedScreen> createState() => _HomeFeedScreenState();
