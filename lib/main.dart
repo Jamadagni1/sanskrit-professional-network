@@ -3391,7 +3391,11 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
         Expanded(child: TextButton.icon(
           onPressed: () async {
             final text = post.text.trim().isEmpty ? 'Sanskrit Professional Network पर एक पोस्ट देखें।' : post.text.trim();
-            await Share.share('$text\n\nSanskrit Professional Network');
+            await SharePlus.instance.share(
+  ShareParams(
+    text: '$text\n\nSanskrit Professional Network',
+  ),
+);
           },
           icon: const Icon(Icons.share_outlined, size: 18),
           label: LocalizedText('Share', maxLines: 1, overflow: TextOverflow.ellipsis),
