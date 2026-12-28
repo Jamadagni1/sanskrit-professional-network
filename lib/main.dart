@@ -3921,15 +3921,15 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
           onPressed: () async {
             final body = post.text.trim();
             final mediaLink = (post.mediaUrl ?? '').trim();
-            final postLink = post.id == null ? '' : 'sanskritsewa://post/${post.id}';
+            // Do not emit an unhandled custom URI: Android may route it to Chrome/search.
+            // A verified HTTPS App Link will be added after the domain is configured.
             final shareText = [
               'Sanskrit Professional Network',
               if (body.isNotEmpty) body,
               if (post.mediaType == 'video') '🎬 Video Post',
               if (post.mediaType == 'photo') '🖼 Photo Post',
               if (post.mediaType == 'document') '📄 Document Post',
-              if (postLink.isNotEmpty) 'Open in app: $postLink',
-              if (mediaLink.isNotEmpty) 'Media link: $mediaLink',
+              if (post.id != null) 'Post reference: ${post.id}',
             ].join('\n\n');
 
             // Share the actual media file along with the complete post text.
@@ -5434,9 +5434,15 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
       );
       return;
     }
-    final deepLink = 'sanskritsewa://profile/${user.id}';
+    // Keep profile sharing as readable text until a verified HTTPS App Link
+    // and Android intent handling are configured. Unhandled custom schemes
+    // were opening Chrome/search instead of the intended profile.
     await SharePlus.instance.share(ShareParams(
-      text: '$name\n$headline\n$institution\nSanskrit Professional Network par meri profile dekhein: $deepLink',
+      text: 'Sanskrit Professional Network\n'
+          '$name\n'
+          '${headline.trim().isEmpty ? '' : '$headline\n'}'
+          '${institution.trim().isEmpty ? '' : '$institution\n'}'
+          'Find this profile in the app by searching the name: $name',
     ));
   }
 
