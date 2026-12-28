@@ -4761,6 +4761,147 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
   String? _profileEmail;
   bool _profileLoading = false;
   bool _profileSaving = false;
+  String? _avatarUrl;
+  String? _coverUrl;
+  String _followersVisibility = 'everyone';
+  String _connectionsVisibility = 'everyone';
+  int _followersCount = 0;
+  int _connectionsCount = 0;
+  int _postsCount = 0;
+  bool _mediaUploading = false;
+
+  Future<void> _refreshProfileStats() async {
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) return;
+    try {
+      final client = Supabase.instance.client;
+      final followRows = await client.from('follows').select('follower_id').eq('following_id', user.id);
+      final connectionRows = await client.from('connections').select('requester_id,receiver_id').eq('status', 'accepted');
+      final postRows = await client.from('posts').select('id').eq('author_id', user.id);
+      if (!mounted) return;
+      setState(() {
+        _followersCount = followRows.length;
+        _connectionsCount = connectionRows.where((r) =>
+          r['requester_id'] == user.id || r['receiver_id'] == user.id).length;
+        _postsCount = postRows.length;
+      });
+    } catch (e) {
+      debugPrint('Profile stats load error: $e');
+    }
+  }
+
+  Future<void> _pickProfileImage({required bool cover}) async {
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Photo upload ke liye pehle login karein.')),
+      );
+      return;
+    }
+    final picker = ImagePicker();
+    final file = await picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 88,
+      maxWidth: cover ? 1800 : 1200,
+    );
+    if (file == null) return;
+    setState(() => _mediaUploading = true);
+    try {
+      final bytes = await file.readAsBytes();
+      final ext = file.name.split('.').last.toLowerCase();
+      final safeExt = ['jpg', 'jpeg', 'png', 'webp'].contains(ext) ? ext : 'jpg';
+      final path = '${user.id}/${cover ? 'cover' : 'avatar'}_${DateTime.now().millisecondsSinceEpoch}.$safeExt';
+      final client = Supabase.instance.client;
+      await client.storage.from('avatars').uploadBinary(
+        path, bytes,
+        fileOptions: FileOptions(
+          upsert: true,
+          contentType: safeExt == 'png' ? 'image/png' : (safeExt == 'webp' ? 'image/webp' : 'image/jpeg'),
+        ),
+      );
+      final url = client.storage.from('avatars').getPublicUrl(path);
+      await client.from('profiles').update({
+        (cover ? 'cover_url' : 'avatar_url'): url,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      }).eq('user_id', user.id);
+      if (!mounted) return;
+      setState(() {
+        if (cover) { _coverUrl = url; } else { _avatarUrl = url; }
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(cover ? 'Cover photo save ho gayi.' : 'Profile photo save ho gayi.')),
+      );
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Photo upload nahi hui: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _mediaUploading = false);
+    }
+  }
+
+  Future<void> _shareMyProfile() async {
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Profile share karne ke liye login karein.')),
+      );
+      return;
+    }
+    final deepLink = 'sanskritsewa://profile/${user.id}';
+    await SharePlus.instance.share(ShareParams(
+      text: '$name\n$headline\n$institution\nSanskrit Professional Network par meri profile dekhein: $deepLink',
+    ));
+  }
+
+  Future<void> _saveProfilePrivacy(String kind, String value) async {
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) return;
+    final column = kind == 'followers' ? 'followers_visibility' : 'connections_visibility';
+    try {
+      await Supabase.instance.client.from('profiles').update({column: value})
+        .eq('user_id', user.id);
+      if (!mounted) return;
+      setState(() {
+        if (kind == 'followers') { _followersVisibility = value; }
+        else { _connectionsVisibility = value; }
+      });
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Privacy setting save nahi hui: $e')),
+      );
+    }
+  }
+
+  void _showProfilePrivacy() {
+    showModalBottomSheet(context: context, isScrollControlled: true, builder: (ctx) =>
+      StatefulBuilder(builder: (ctx, setSheet) => Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Profile Count Privacy', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: navy)),
+          const SizedBox(height: 12),
+          _privacyDropdown('Followers count', _followersVisibility, (v) async {
+            await _saveProfilePrivacy('followers', v);
+            setSheet(() {});
+          }),
+          _privacyDropdown('Connections count', _connectionsVisibility, (v) async {
+            await _saveProfilePrivacy('connections', v);
+            setSheet(() {});
+          }),
+          const SizedBox(height: 10),
+        ]),
+      )));
+  }
+
+  Widget _privacyDropdown(String title, String value, ValueChanged<String> onChanged) =>
+    Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Row(children: [
+      Expanded(child: Text(title)),
+      DropdownButton<String>(value: value, items: const [
+        DropdownMenuItem(value: 'everyone', child: Text('Everyone')),
+        DropdownMenuItem(value: 'connections', child: Text('Connections')),
+        DropdownMenuItem(value: 'only_me', child: Text('Only me')),
+      ], onChanged: (v) { if (v != null) onChanged(v); }),
+    ]));
 
   @override
   void initState() {
@@ -4779,7 +4920,7 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
 
       final row = await Supabase.instance.client
           .from('profiles')
-          .select('full_name,headline,institution,location,about')
+          .select('full_name,headline,institution,location,about,avatar_url,cover_url,followers_visibility,connections_visibility')
           .eq('user_id', user.id)
           .maybeSingle();
 
@@ -4791,6 +4932,10 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
 
       setState(() {
         _profileEmail = user.email;
+        _avatarUrl = row?['avatar_url']?.toString();
+        _coverUrl = row?['cover_url']?.toString();
+        _followersVisibility = (row?['followers_visibility'] ?? 'everyone').toString();
+        _connectionsVisibility = (row?['connections_visibility'] ?? 'everyone').toString();
         if (savedName.isNotEmpty) {
           name = savedName;
         } else if (metadataName.trim().isNotEmpty) {
@@ -4815,6 +4960,7 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
         profileData.location = location;
         profileData.about = about;
       });
+      await _refreshProfileStats();
     } catch (e) {
       debugPrint('Profile load error: $e');
     } finally {
@@ -5055,19 +5201,40 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
   @override Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(leading: IconButton(tooltip: tr('Menu'), onPressed: () => mainNavigationScaffoldKey.currentState?.openDrawer(), icon: const Icon(Icons.menu)),
       title: LocalizedText('मम परिचयः', style: TextStyle(fontWeight: FontWeight.bold)),
-      actions: [IconButton(tooltip: tr('Edit Profile'), onPressed: _showEdit, icon: const Icon(Icons.edit_outlined)), IconButton(tooltip: tr('Share Profile'), onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: LocalizedText('Profile link copied (Demo).'))), icon: const Icon(Icons.share_outlined))]),
+      actions: [IconButton(tooltip: tr('Edit Profile'), onPressed: _showEdit, icon: const Icon(Icons.edit_outlined)), IconButton(tooltip: tr('Share Profile'), onPressed: _shareMyProfile, icon: const Icon(Icons.share_outlined))]),
     body: ListView(children: [
+      if (_mediaUploading) const LinearProgressIndicator(color: gold, minHeight: 3),
       Stack(clipBehavior: Clip.none, children: [
-        Container(height: 145, decoration: const BoxDecoration(gradient: LinearGradient(colors: [navy, blue]), borderRadius: BorderRadius.vertical(bottom: Radius.circular(22)))),
-        Positioned(
-          left: 20,
-          bottom: -42,
-          child: GestureDetector(
-            onTap: () => _showAvatarPreview(name),
-            child: CircleAvatar(radius: 48, backgroundColor: gold, child: CircleAvatar(radius: 44, backgroundColor: Colors.white, child: Icon(Icons.person, size: 54, color: navy))),
+        GestureDetector(
+          onTap: _mediaUploading ? null : () => _pickProfileImage(cover: true),
+          child: Container(
+            height: 145,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: [navy, blue]),
+              image: _coverUrl == null ? null : DecorationImage(image: NetworkImage(_coverUrl!), fit: BoxFit.cover),
+              borderRadius: const BorderRadius.vertical(bottom: Radius.circular(22)),
+            ),
+            alignment: Alignment.topRight,
+            padding: const EdgeInsets.all(12),
+            child: const Icon(Icons.photo_camera_outlined, color: Colors.white, size: 22),
           ),
         ),
-        Positioned(right: 18, bottom: 12, child: Icon(Icons.account_circle_outlined, color: gold, size: 25)),
+        Positioned(
+          left: 20, bottom: -42,
+          child: GestureDetector(
+            onTap: () => _pickProfileImage(cover: false),
+            onLongPress: () => _showAvatarPreview(name),
+            child: CircleAvatar(
+              radius: 48, backgroundColor: gold,
+              child: CircleAvatar(
+                radius: 44, backgroundColor: Colors.white,
+                backgroundImage: _avatarUrl == null ? null : NetworkImage(_avatarUrl!),
+                child: _avatarUrl == null ? const Icon(Icons.add_a_photo_outlined, size: 34, color: navy) : null,
+              ),
+            ),
+          ),
+        ),
+        Positioned(right: 18, bottom: 12, child: const Icon(Icons.photo_camera_outlined, color: gold, size: 25)),
       ]),
       SizedBox(height: 52),
       Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -5103,7 +5270,7 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
         SizedBox(height: 15),
         Row(children: [
           Expanded(child: FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: navy), onPressed: _showEdit, icon: const Icon(Icons.edit, size: 17), label: LocalizedText('Edit Profile'))),
-          SizedBox(width: 10), OutlinedButton(onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: LocalizedText('Profile link copied (Demo).'))), child: LocalizedText('Share')),
+          SizedBox(width: 10), OutlinedButton(onPressed: _shareMyProfile, child: LocalizedText('Share')),
         ]),
         SizedBox(height: 14),
         Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(15), border: Border.all(color: Colors.black12)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -5112,7 +5279,15 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
           SizedBox(height: 7), LocalizedText('अपनी शिक्षा, कौशल, प्रमाणपत्र और portfolio जोड़कर profile पूरी करें।', style: TextStyle(fontSize: 11, color: Colors.black54)),
         ])),
         SizedBox(height: 15),
-        Row(children: [_stat('12', 'Connections'), SizedBox(width: 28), _stat('38', 'Followers'), SizedBox(width: 28), _stat('6', 'Posts')]),
+        Row(children: [
+          _stat('$_connectionsCount', 'Connections'),
+          const SizedBox(width: 28),
+          _stat('$_followersCount', 'Followers'),
+          const SizedBox(width: 28),
+          _stat('$_postsCount', 'Posts'),
+          const Spacer(),
+          IconButton(tooltip: 'Count privacy', onPressed: _showProfilePrivacy, icon: const Icon(Icons.lock_outline, color: navy)),
+        ]),
         _section('परिचय | About', Icons.info_outline, Text(about, style: const TextStyle(height: 1.45)), onAdd: _showEdit),
         _section('विशेषज्ञता | Specialization', Icons.workspace_premium_outlined, Text(specialization, style: const TextStyle(height: 1.4)), onAdd: _showEdit),
         _section('शिक्षा एवं योग्यताएँ | Education', Icons.school_outlined, _itemList(education), onAdd: () => _addItem('Add Education / Qualification', education)),
