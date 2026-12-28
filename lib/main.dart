@@ -1,4 +1,4 @@
-// V31.3 — public profile, relationship, notification and demo-fallback hardening
+// V31.4 — post timestamp display across Feed, Saved Posts and Public Profiles
 import 'dart:async';
 import 'dart:typed_data';
 import 'dart:io' as io;
@@ -3562,12 +3562,41 @@ class _ProfessionalSearchScreenState extends State<ProfessionalSearchScreen> {
   }
 }
 
+String postTimeLabel(DateTime? value) {
+  if (value == null) return '';
+  final local = value.toLocal();
+  final now = DateTime.now();
+  final difference = now.difference(local);
+  final hindi = appLanguage.value == 'हिन्दी' || appLanguage.value == 'संस्कृतम्';
+  if (difference.isNegative || difference.inSeconds < 60) {
+    return hindi ? 'अभी-अभी' : 'Just now';
+  }
+  if (difference.inMinutes < 60) {
+    final n = difference.inMinutes;
+    return hindi ? '$n मिनट पहले' : '$n min ago';
+  }
+  if (difference.inHours < 24 && now.day == local.day) {
+    final n = difference.inHours;
+    return hindi ? '$n घंटे पहले' : '$n hr ago';
+  }
+  final yesterday = DateTime(now.year, now.month, now.day)
+      .difference(DateTime(local.year, local.month, local.day)).inDays == 1;
+  if (yesterday) return hindi ? 'कल' : 'Yesterday';
+  const monthsEn = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const monthsHi = ['जनवरी', 'फ़रवरी', 'मार्च', 'अप्रैल', 'मई', 'जून',
+    'जुलाई', 'अगस्त', 'सितंबर', 'अक्टूबर', 'नवंबर', 'दिसंबर'];
+  final month = hindi ? monthsHi[local.month - 1] : monthsEn[local.month - 1];
+  return '${local.day} $month ${local.year}';
+}
+
 class DemoPostData {
   final String name, role, tags, mediaType, mediaLabel;
   final String? id;
   final String? authorId;
   final String? mediaUrl;
   final String? avatarUrl;
+  final DateTime? createdAt;
   final bool isBackend;
   String text;
   int likes;
@@ -3579,7 +3608,7 @@ class DemoPostData {
   DemoPostData({
     required this.name, required this.role, required this.text, required this.tags,
     this.mediaType = '', this.mediaLabel = '', this.likes = 0, this.liked = false, this.saved = false,
-    this.id, this.authorId, this.mediaUrl, this.avatarUrl, this.isBackend = false,
+    this.id, this.authorId, this.mediaUrl, this.avatarUrl, this.createdAt, this.isBackend = false,
     List<String>? comments,
     List<String?>? commentIds,
     List<String?>? commentAuthorIds,
@@ -3700,7 +3729,9 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
         final mediaUrls = List<String>.from(row['media_urls'] ?? const []);
         final postType = (row['post_type'] ?? 'text').toString();
         loaded.add(DemoPostData(
-          id: id, authorId: authorId, mediaUrl: mediaUrls.isNotEmpty ? mediaUrls.first : null, isBackend: true,
+          id: id, authorId: authorId, mediaUrl: mediaUrls.isNotEmpty ? mediaUrls.first : null,
+          createdAt: DateTime.tryParse(row['created_at']?.toString() ?? '')?.toLocal(),
+          isBackend: true,
           name: (profile['full_name'] ?? 'Sanskrit Member').toString(),
           role: (profile['headline'] ?? profile['institution'] ?? profile['role'] ?? 'Community Member').toString(),
           avatarUrl: profile['avatar_url']?.toString(),
@@ -4235,6 +4266,9 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(post.name, style: const TextStyle(fontWeight: FontWeight.bold, color: navy)),
             Text(post.role, style: const TextStyle(fontSize: 12, color: Colors.black54)),
+            if (postTimeLabel(post.createdAt).isNotEmpty)
+              Text(postTimeLabel(post.createdAt),
+                style: const TextStyle(fontSize: 11, color: Colors.black45)),
           ]),
         )), PopupMenuButton<String>(
           onSelected: (value) {
@@ -4566,6 +4600,9 @@ class _SavedPostsScreenState extends State<SavedPostsScreen> {
                       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text(post.name, style: const TextStyle(fontWeight: FontWeight.bold, color: navy)),
                         Text(post.role, style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                        if (postTimeLabel(post.createdAt).isNotEmpty)
+                          Text(postTimeLabel(post.createdAt),
+                            style: const TextStyle(fontSize: 11, color: Colors.black45)),
                       ])),
                       const Icon(Icons.open_in_new, color: blue),
                     ]),
@@ -4600,6 +4637,10 @@ class SavedOriginalPostScreen extends StatelessWidget {
     body: ListView(padding: const EdgeInsets.all(16), children: [
       Text(post.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: navy)),
       Text(post.role, style: const TextStyle(color: Colors.black54)),
+      if (postTimeLabel(post.createdAt).isNotEmpty)
+        Padding(padding: const EdgeInsets.only(top: 3),
+          child: Text(postTimeLabel(post.createdAt),
+            style: const TextStyle(fontSize: 12, color: Colors.black45))),
       const SizedBox(height: 16),
       SelectableText(post.text, style: const TextStyle(height: 1.5)),
       if (post.mediaUrl != null && post.mediaType == 'photo')
@@ -6041,6 +6082,11 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
               ..._memberPosts.map((post) {
                 final media = (post['media_urls'] as List?)?.whereType<String>().toList() ?? <String>[];
                 return Card(color: Colors.white, margin: const EdgeInsets.only(bottom: 10), child: Padding(padding: const EdgeInsets.all(13), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  if (postTimeLabel(DateTime.tryParse(post['created_at']?.toString() ?? '')?.toLocal()).isNotEmpty)
+                    Padding(padding: const EdgeInsets.only(bottom: 6),
+                      child: Text(
+                        postTimeLabel(DateTime.tryParse(post['created_at']?.toString() ?? '')?.toLocal()),
+                        style: const TextStyle(fontSize: 11, color: Colors.black45))),
                   Text('${post['body'] ?? ''}', style: const TextStyle(height: 1.4)),
                   if (media.isNotEmpty && '${post['post_type']}' == 'video') NetworkVideoPreview(url: media.first),
                   if (media.isNotEmpty && '${post['post_type']}' != 'video') ...media.map((url) => Padding(padding: const EdgeInsets.only(top: 8), child: ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.network(url, width: double.infinity, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink())))),
