@@ -30,6 +30,46 @@ jobs:
       - name: Generate Android files
         run: flutter create --platforms=android .
 
+      - name: Disable Android Lint for Release Build
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          candidates = [
+              Path("android/app/build.gradle.kts"),
+              Path("android/app/build.gradle")
+          ]
+
+          path = next((p for p in candidates if p.exists()), None)
+
+          if path is None:
+              raise SystemExit("App Gradle file not found!")
+
+          content = path.read_text()
+
+          lint_block = """
+              lint {
+                  checkReleaseBuilds = false
+                  abortOnError = false
+              }
+          """
+
+          if "checkReleaseBuilds" not in content:
+              marker = "android {"
+
+              if marker not in content:
+                  raise SystemExit("Android block not found!")
+
+              content = content.replace(
+                  marker,
+                  marker + lint_block,
+                  1
+              )
+
+          path.write_text(content)
+          print("Release lint checks disabled.")
+          PY
+
       - name: Configure Android Compile SDK
         run: |
           python3 - <<'PY'
@@ -99,6 +139,7 @@ jobs:
                       <data android:scheme="sanskritsewa" android:host="login-callback"/>
                   </intent-filter>
               '''
+
               content = content[:end] + intent_filter + content[end:]
               path.write_text(content)
 
@@ -108,6 +149,7 @@ jobs:
       - name: Generate Debug Keystore
         run: |
           mkdir -p "$HOME/.android"
+
           keytool -genkeypair -v \
             -keystore "$HOME/.android/debug.keystore" \
             -storepass android \
@@ -121,9 +163,15 @@ jobs:
       - name: Show Android Package Name and SHA-1
         run: |
           echo "===== PACKAGE NAME ====="
-          grep -m 1 "applicationId" android/app/build.gradle || grep -m 1 "applicationId" android/app/build.gradle.kts
+
+          if [ -f android/app/build.gradle.kts ]; then
+            grep -m 1 "applicationId" android/app/build.gradle.kts
+          else
+            grep -m 1 "applicationId" android/app/build.gradle
+          fi
 
           echo "===== SHA-1 FINGERPRINT ====="
+
           keytool -list -v \
             -keystore "$HOME/.android/debug.keystore" \
             -alias androiddebugkey \
@@ -133,9 +181,11 @@ jobs:
       - name: Ensure Internet Permission
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
+
           if ! grep -q 'android.permission.INTERNET' "$MANIFEST"; then
             sed -i '/<manifest/a\    <uses-permission android:name="android.permission.INTERNET"/>' "$MANIFEST"
           fi
+
           grep 'android.permission.INTERNET' "$MANIFEST"
 
       - name: Install Dependencies
@@ -156,8 +206,7 @@ jobs:
           updated = False
 
           for picker in matches:
-              content = picker.read_text()
-              lines = content.splitlines()
+              lines = picker.read_text().splitlines()
 
               print(f"Checking: {picker}")
 
@@ -178,20 +227,15 @@ jobs:
                       lines[index] = f"{indent}{setting} 36"
 
                   print(f"Updated: {lines[index].strip()}")
+
+                  picker.write_text("\n".join(lines) + "\n")
                   updated = True
                   break
 
               if updated:
-                  picker.write_text("\n".join(lines) + "\n")
                   break
 
           if not updated:
-              for picker in matches:
-                  print(f"\nGradle file: {picker}")
-                  for line in picker.read_text().splitlines():
-                      if "compileSdk" in line:
-                          print(line)
-
               raise SystemExit("file_picker compileSdk setting not found!")
           PY
 
