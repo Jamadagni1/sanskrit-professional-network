@@ -1303,6 +1303,31 @@ class MainNavigation extends StatefulWidget {
 }
 class _MainNavigationState extends State<MainNavigation> {
   int index = 0;
+  Timer? _appPresenceTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _updateAppPresence();
+    _appPresenceTimer = Timer.periodic(const Duration(seconds: 30), (_) => _updateAppPresence());
+  }
+
+  Future<void> _updateAppPresence() async {
+    if (!SupabaseConfig.isConfigured) return;
+    try {
+      final user = Supabase.instance.client.auth.currentUser;
+      if (user == null) return;
+      await Supabase.instance.client.from('profiles').update({
+        'last_seen_at': DateTime.now().toUtc().toIso8601String(),
+      }).eq('user_id', user.id);
+    } catch (e) { debugPrint('Presence heartbeat failed: $e'); }
+  }
+
+  @override
+  void dispose() {
+    _appPresenceTimer?.cancel();
+    super.dispose();
+  }
   late final pages = [
     const HomeFeedScreen(),
     const ConnectionsScreen(),
@@ -1958,7 +1983,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
           debugPrint('Delivered receipt update failed: $e');
         }
         final members = await client.from('conversation_members')
-            .select('user_id, profiles(full_name,headline,institution)')
+            .select('user_id, profiles(full_name,headline,institution,last_seen_at)')
             .eq('conversation_id', conversationId);
         final other = members.firstWhere(
           (m) => m['user_id'] != user.id,
@@ -1979,10 +2004,13 @@ class _MessagesScreenState extends State<MessagesScreen> {
         final last = messageRows.isEmpty ? null : messageRows.first;
         final lastText = last == null ? 'नई बातचीत शुरू करें' : (last['attachment_type'] == 'audio' ? '🎤 Voice message' : (last['attachment_type'] != null ? '📎 ${last['attachment_name'] ?? 'Attachment'}' : (last['body'] as String? ?? '')));
         final time = last == null ? '' : _chatTime(last['created_at'] as String?);
+        final lastSeen = DateTime.tryParse(profile['last_seen_at']?.toString() ?? '')?.toUtc();
+        final online = lastSeen != null && DateTime.now().toUtc().difference(lastSeen).inSeconds <= 65;
         loaded.add(DemoChat(
           name?.isNotEmpty == true ? name! : 'Sanskrit Network Member',
           role.isEmpty ? 'सदस्य' : role,
           lastText, time, 0, const Color(0xFF315A86),
+          isOnline: online,
           conversationId: conversationId,
           otherUserId: other['user_id'] as String?,
         ));
@@ -2133,8 +2161,11 @@ class _MessagesScreenState extends State<MessagesScreen> {
                 final chat = visible[index];
                 return ListTile(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
-                  leading: CircleAvatar(radius: 26, backgroundColor: chat.avatarColor,
-                    child: Text(chat.name.substring(0, 1), style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.bold))),
+                  leading: Stack(clipBehavior: Clip.none, children: [
+                    CircleAvatar(radius: 26, backgroundColor: chat.avatarColor,
+                      child: Text(chat.name.isEmpty ? '?' : chat.name.substring(0, 1), style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.bold))),
+                    if (chat.isOnline) Positioned(right: -1, bottom: -1, child: Container(width: 13, height: 13, decoration: BoxDecoration(color: Colors.green, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)))),
+                  ]),
                   title: Text(chat.name, style: const TextStyle(fontWeight: FontWeight.bold, color: navy)),
                   subtitle: Padding(padding: const EdgeInsets.only(top: 4),
                     child: Text(chat.lastMessage, maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -2173,6 +2204,8 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
   bool loading = true;
   bool sending = false;
   bool recording = false;
+  bool _otherOnline = false;
+  Timer? _presenceTimer;
   String? error;
   final AudioRecorder _recorder = AudioRecorder();
   final AudioPlayer _audioPlayer = AudioPlayer();
@@ -2185,6 +2218,9 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
   void initState() {
     super.initState();
     _loadMessages();
+    _refreshOtherPresence();
+    _presenceTimer = Timer.periodic(const Duration(seconds: 20), (_) { _sendPresenceHeartbeat(); _refreshOtherPresence(); });
+    _sendPresenceHeartbeat();
     channel = _client.channel('chat-$_conversationId')
       ..onPostgresChanges(
         event: PostgresChangeEvent.insert,
@@ -2209,6 +2245,23 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
         callback: (payload) => _updateReceipt(payload.newRecord),
       )
       ..subscribe();
+  }
+
+  Future<void> _sendPresenceHeartbeat() async {
+    final id = _client.auth.currentUser?.id;
+    if (id == null) return;
+    try { await _client.from('profiles').update({'last_seen_at': DateTime.now().toUtc().toIso8601String()}).eq('user_id', id); } catch (_) {}
+  }
+
+  Future<void> _refreshOtherPresence() async {
+    final id = widget.chat.otherUserId;
+    if (id == null || id.isEmpty) return;
+    try {
+      final row = await _client.from('profiles').select('last_seen_at').eq('user_id', id).maybeSingle();
+      final seen = DateTime.tryParse(row?['last_seen_at']?.toString() ?? '')?.toUtc();
+      final online = seen != null && DateTime.now().toUtc().difference(seen).inSeconds <= 65;
+      if (mounted && online != _otherOnline) setState(() => _otherOnline = online);
+    } catch (_) {}
   }
 
   Future<void> _addRow(Map<String, dynamic> row) async {
@@ -2243,6 +2296,7 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
       attachmentUrl: playableUrl,
       attachmentType: row['attachment_type']?.toString(),
       attachmentName: row['attachment_name']?.toString(),
+      deletedForEveryone: row['body']?.toString() == 'यह संदेश हटा दिया गया',
     );
     setState(() {
       if (index >= 0) {
@@ -2281,6 +2335,7 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
     setState(() {
       messages[index].delivered = row['delivered_at'] != null;
       messages[index].read = row['read_at'] != null;
+      if (row['body'] != null) { messages[index].text = row['body'].toString(); messages[index].deletedForEveryone = row['body'].toString() == 'यह संदेश हटा दिया गया'; }
     });
   }
 
@@ -2309,6 +2364,49 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
       // Keep the conversation usable if receipt RPC has not been installed yet.
       debugPrint('Message receipt update failed: $e');
     }
+  }
+
+  Future<void> _editSupabaseMessage(ChatMessage message) async {
+    if (!message.mine || message.id == null || message.attachmentType != null) return;
+    final editController = TextEditingController(text: message.text);
+    final updated = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Edit message'),
+      content: TextField(controller: editController, autofocus: true, minLines: 1, maxLines: 5),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, editController.text.trim()), child: const Text('Save'))],
+    ));
+    editController.dispose();
+    if (updated == null || updated.isEmpty || updated == message.text) return;
+    try {
+      await _client.from('messages').update({'body': updated}).eq('id', message.id!).eq('sender_id', _client.auth.currentUser!.id);
+      if (mounted) setState(() => message.text = updated);
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Message edit nahi hua: $e')));
+    }
+  }
+
+  Future<void> _deleteSupabaseMessage(ChatMessage message) async {
+    if (!message.mine || message.id == null) return;
+    final confirm = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Delete message?'), content: const Text('यह संदेश बातचीत से सभी के लिए हट जाएगा।'),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete'))],
+    ));
+    if (confirm != true) return;
+    try {
+      await _client.from('messages').update({'body': 'यह संदेश हटा दिया गया', 'attachment_url': null, 'attachment_type': null, 'attachment_name': null}).eq('id', message.id!).eq('sender_id', _client.auth.currentUser!.id);
+      if (mounted) setState(() { message.text = 'यह संदेश हटा दिया गया'; message.deletedForEveryone = true; });
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Message delete nahi hua: $e')));
+    }
+  }
+
+  void _showSupabaseMessageActions(ChatMessage message) {
+    showModalBottomSheet(context: context, showDragHandle: true, builder: (sheet) => SafeArea(child: Wrap(children: [
+      if (message.mine && message.attachmentType == null) ListTile(leading: const Icon(Icons.edit_outlined), title: const Text('Edit message'), onTap: () { Navigator.pop(sheet); _editSupabaseMessage(message); }),
+      if (message.mine) ListTile(leading: const Icon(Icons.delete_outline, color: Colors.red), title: const Text('Delete for everyone'), onTap: () { Navigator.pop(sheet); _deleteSupabaseMessage(message); }),
+      ListTile(leading: const Icon(Icons.close), title: const Text('Cancel'), onTap: () => Navigator.pop(sheet)),
+    ])));
   }
 
   Future<void> _sendMessage() async {
@@ -2453,6 +2551,7 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
   }
 
   Widget _attachmentView(ChatMessage message) {
+    if (message.deletedForEveryone) return const SizedBox.shrink();
     final url = message.attachmentUrl;
     final type = message.attachmentType;
     if (url == null || type == null) return const SizedBox.shrink();
@@ -2531,6 +2630,7 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
   }
 
   @override void dispose() {
+    _presenceTimer?.cancel();
     if (channel != null) _client.removeChannel(channel!);
     controller.dispose();
     scrollController.dispose();
@@ -2540,9 +2640,12 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
   }
 
   @override Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(widget.chat.name, style: const TextStyle(fontSize: 16, color: navy, fontWeight: FontWeight.bold)),
-      Text(widget.chat.role, style: const TextStyle(fontSize: 10, color: Colors.black54)),
+    appBar: AppBar(title: Row(children: [
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(widget.chat.name, style: const TextStyle(fontSize: 16, color: navy, fontWeight: FontWeight.bold)),
+        Text(_otherOnline ? 'Online' : widget.chat.role, style: TextStyle(fontSize: 10, color: _otherOnline ? Colors.green.shade700 : Colors.black54)),
+      ])),
+      Container(width: 11, height: 11, decoration: BoxDecoration(color: _otherOnline ? Colors.green : Colors.grey, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 1.5))),
     ])),
     body: Column(children: [
       Container(width: double.infinity, padding: const EdgeInsets.all(8),
@@ -2559,7 +2662,7 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
           itemCount: messages.length, itemBuilder: (context, index) {
             final m = messages[index];
             return Align(alignment: m.mine ? Alignment.centerRight : Alignment.centerLeft,
-              child: Container(
+              child: GestureDetector(onLongPress: () => _showSupabaseMessageActions(m), child: Container(
                 constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .78),
                 margin: const EdgeInsets.only(bottom: 10),
                 padding: const EdgeInsets.fromLTRB(13, 10, 13, 7),
@@ -2578,7 +2681,7 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
                     if (m.mine) _receipt(m),
                   ]),
                 ]),
-              ));
+              )));
           })),
       SafeArea(top: false, child: Padding(padding: const EdgeInsets.fromLTRB(8, 7, 8, 9),
         child: Row(children: [
@@ -2845,6 +2948,8 @@ class NetworkPerson {
   final String badgeType;
   /// Set only for profiles loaded from Supabase.
   final String? userId;
+  final String? avatarUrl;
+  final String? coverUrl;
   String? connectionId;
   String connectionStatus; // none, pending_outgoing, pending_incoming, accepted
   bool connected;
@@ -2988,7 +3093,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
       if (current == null) return; // Guest Login stays in local Demo Mode.
       if (mounted) setState(() => _loading = true);
       final rows = await client.from('profiles')
-          .select('user_id,full_name,headline,institution,location,about')
+          .select('user_id,full_name,headline,institution,location,about,avatar_url,cover_url')
           .neq('user_id', current.id).order('full_name');
       final connectionRows = await client.from('connections')
           .select('id,requester_id,receiver_id,status')
@@ -3017,6 +3122,8 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
           (row['about'] ?? row['headline'] ?? 'संस्कृत एवं भारतीय ज्ञान परम्परा').toString(),
           (row['location'] ?? '').toString(),
           userId: id,
+          avatarUrl: row['avatar_url']?.toString(),
+          coverUrl: row['cover_url']?.toString(),
           connectionId: relation?['id']?.toString(),
           connectionStatus: connectionStatus,
           connected: connectionStatus == 'accepted',
@@ -4190,6 +4297,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
               if (post.mediaType == 'photo') '🖼 Photo Post',
               if (post.mediaType == 'document') '📄 Document Post',
               if (post.id != null) 'Post reference: ${post.id}',
+              if (mediaLink.startsWith('https://')) 'Open media: $mediaLink',
             ].join('\n\n');
 
             // Share the actual media file along with the complete post text.
@@ -4261,10 +4369,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       );
       if (isVideo) return Padding(
         padding: const EdgeInsets.only(top: 10),
-        child: GestureDetector(
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => FullscreenVideoScreen(url: url))),
-          child: NetworkVideoPreview(url: url),
-        ),
+        child: NetworkVideoPreview(url: url),
       );
       if (isDocument) return Container(
         margin: const EdgeInsets.only(top: 10), padding: const EdgeInsets.all(14),
@@ -4626,7 +4731,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
     Future<void> openProfile(String profileId) async {
       final rows = await client.from('profiles')
-          .select('user_id,full_name,headline,institution,location,about')
+          .select('user_id,full_name,headline,institution,location,about,avatar_url,cover_url')
           .eq('user_id', profileId).limit(1);
       if (rows.isEmpty) throw Exception('संबंधित Profile नहीं मिली।');
       final row = Map<String, dynamic>.from(rows.first);
@@ -4638,6 +4743,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         row['about']?.toString() ?? '',
         row['location']?.toString() ?? '',
         userId: row['user_id']?.toString(),
+        avatarUrl: row['avatar_url']?.toString(),
+        coverUrl: row['cover_url']?.toString(),
       );
       if (!mounted) return;
       await Navigator.push(context, MaterialPageRoute(
@@ -4851,6 +4958,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 class DemoJob {
   final String title, organization, location, type, salary, description;
   final String? id, ownerId;
+  final String? mediaUrl, mediaType;
   String? applicationId;
   String applicationStatus;
   int applicants;
@@ -4860,7 +4968,7 @@ class DemoJob {
   DemoJob(
     this.title, this.organization, this.location, this.type, this.salary,
     this.description, {
-    this.id, this.ownerId, this.applicationId, this.applicationStatus = 'submitted',
+    this.id, this.ownerId, this.mediaUrl, this.mediaType, this.applicationId, this.applicationStatus = 'submitted',
     this.applicants = 0, this.applied = false, this.saved = false,
     this.isBackend = false,
   });
@@ -4909,12 +5017,12 @@ class _JobsScreenState extends State<JobsScreen> {
     setState(() { _loadingJobs = true; _jobsError = null; });
     try {
       final publicRows = await client.from('jobs').select(
-        'id,owner_id,title,institution,location,employment_type,description,status,moderation_status'
+        'id,owner_id,title,institution,location,employment_type,description,media_url,media_type,status,moderation_status'
       ).eq('status', 'open').eq('moderation_status', 'approved')
        .order('created_at', ascending: false);
 
       final ownRows = await client.from('jobs').select(
-        'id,owner_id,title,institution,location,employment_type,description,status,moderation_status'
+        'id,owner_id,title,institution,location,employment_type,description,media_url,media_type,status,moderation_status'
       ).eq('owner_id', user.id).order('created_at', ascending: false);
 
       final byId = <String, Map<String, dynamic>>{};
@@ -4943,6 +5051,8 @@ class _JobsScreenState extends State<JobsScreen> {
           (row['description'] ?? '').toString(),
           id: jobId,
           ownerId: row['owner_id']?.toString(),
+          mediaUrl: row['media_url']?.toString(),
+          mediaType: row['media_type']?.toString(),
           applicationId: application?['id']?.toString(),
           applicationStatus: (application?['status'] ?? 'submitted').toString(),
           applied: application != null && application['status'] != 'withdrawn',
@@ -4998,6 +5108,8 @@ class _JobsScreenState extends State<JobsScreen> {
     final org = TextEditingController();
     final desc = TextEditingController();
     final location = TextEditingController(text: 'भारत / Remote');
+    XFile? jobMedia;
+    String jobMediaType = '';
     String type = 'Full-time';
     await showModalBottomSheet(
       context: context,
@@ -5022,6 +5134,13 @@ class _JobsScreenState extends State<JobsScreen> {
           ),
           SizedBox(height: 9),
           TextField(controller: desc, maxLines: 3, decoration: InputDecoration(labelText: tr('Job description'))),
+          const SizedBox(height: 10),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            OutlinedButton.icon(onPressed: () async { final f = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 85, maxWidth: 1800); if (f != null) setSheetState(() { jobMedia = f; jobMediaType = 'image'; }); }, icon: const Icon(Icons.image_outlined), label: const Text('Add Photo')),
+            OutlinedButton.icon(onPressed: () async { final f = await ImagePicker().pickVideo(source: ImageSource.gallery, maxDuration: const Duration(minutes: 3)); if (f != null) setSheetState(() { jobMedia = f; jobMediaType = 'video'; }); }, icon: const Icon(Icons.videocam_outlined), label: const Text('Add Video')),
+            OutlinedButton.icon(onPressed: () async { final r = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['pdf','doc','docx'], withData: false); if (r != null && r.files.single.path != null) setSheetState(() { jobMedia = XFile(r.files.single.path!, name: r.files.single.name); jobMediaType = 'document'; }); }, icon: const Icon(Icons.attach_file), label: const Text('Document')),
+          ]),
+          if (jobMedia != null) Row(children: [const Icon(Icons.attachment, color: blue), Expanded(child: Text(jobMedia!.name, maxLines: 1, overflow: TextOverflow.ellipsis)), IconButton(onPressed: () => setSheetState(() { jobMedia = null; jobMediaType = ''; }), icon: const Icon(Icons.close))]),
           SizedBox(height: 13),
           SizedBox(width: double.infinity, child: FilledButton(
             onPressed: () async {
@@ -5033,6 +5152,16 @@ class _JobsScreenState extends State<JobsScreen> {
               final user = _user;
               try {
                 if (client != null && user != null) {
+                  String? uploadedMediaUrl;
+                  if (jobMedia != null) {
+                    final ext = jobMedia!.name.split('.').last.toLowerCase();
+                    final mediaFile = io.File(jobMedia!.path);
+                    if (await mediaFile.length() > 50 * 1024 * 1024) throw Exception('Attachment 50 MB se chhota hona chahiye.');
+                    final safeName = jobMedia!.name.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+                    final mediaPath = '${user.id}/${DateTime.now().microsecondsSinceEpoch}_$safeName';
+                    await client.storage.from('job-media').upload(mediaPath, mediaFile, fileOptions: FileOptions(contentType: jobMediaType == 'image' ? (ext == 'jpg' || ext == 'jpeg' ? 'image/jpeg' : 'image/$ext') : (jobMediaType == 'video' ? (ext == 'mov' ? 'video/quicktime' : 'video/mp4') : (ext == 'doc' ? 'application/msword' : (ext == 'docx' ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' : 'application/pdf'))), upsert: false));
+                    uploadedMediaUrl = mediaPath;
+                  }
                   final row = await client.from('jobs').insert({
                     'owner_id': user.id,
                     'title': title.text.trim(),
@@ -5040,12 +5169,14 @@ class _JobsScreenState extends State<JobsScreen> {
                     'location': location.text.trim(),
                     'employment_type': type,
                     'description': desc.text.trim(),
-                  }).select('id,owner_id,title,institution,location,employment_type,description,status,moderation_status').single();
+                    'media_url': uploadedMediaUrl,
+                    'media_type': jobMediaType.isEmpty ? null : jobMediaType,
+                  }).select('id,owner_id,title,institution,location,employment_type,description,media_url,media_type,status,moderation_status').single();
                   final job = DemoJob(
                     row['title'].toString(), row['institution'].toString(),
                     row['location'].toString(), row['employment_type'].toString(),
                     'वेतन चर्चा योग्य', row['description'].toString(),
-                    id: row['id'].toString(), ownerId: user.id, isBackend: true,
+                    id: row['id'].toString(), ownerId: user.id, mediaUrl: row['media_url']?.toString(), mediaType: row['media_type']?.toString(), isBackend: true,
                   );
                   if (mounted) setState(() => jobs.insert(0, job));
                   if (ctx.mounted) Navigator.pop(ctx);
@@ -5141,6 +5272,17 @@ class _JobsScreenState extends State<JobsScreen> {
     coverNote.dispose();
   }
 
+  Widget _jobMediaPreview(DemoJob job) {
+    final client = _client;
+    if (client == null || job.mediaUrl == null || job.mediaUrl!.isEmpty) return const SizedBox.shrink();
+    final url = client.storage.from('job-media').getPublicUrl(job.mediaUrl!);
+    if (job.mediaType == 'image') {
+      return GestureDetector(onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => FullscreenPhotoScreen(url: url))), child: ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.network(url, height: 190, width: double.infinity, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Text('Attachment load nahi hua'))));
+    }
+    if (job.mediaType == 'video') return NetworkVideoPreview(url: url);
+    return ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.picture_as_pdf, color: navy), title: const Text('Job attachment'), onTap: () async { await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication); });
+  }
+
   Widget _jobCard(DemoJob job) => Card(
     color: Colors.white,
     margin: const EdgeInsets.only(bottom: 11),
@@ -5165,6 +5307,7 @@ class _JobsScreenState extends State<JobsScreen> {
         ]),
         SizedBox(height: 8),
         Text(job.description, style: const TextStyle(height: 1.35)),
+        if (job.mediaUrl != null && job.mediaUrl!.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: _jobMediaPreview(job)),
         SizedBox(height: 9),
         Wrap(spacing: 12, runSpacing: 5, children: [
           _jobInfo(Icons.location_on_outlined, job.location),
@@ -5326,6 +5469,7 @@ class _JobCollectionScreenState extends State<JobCollectionScreen> {
                       SizedBox(height: 8),
                       LocalizedText('${job.location} • ${job.type}'),
                       Text(job.salary, style: const TextStyle(color: blue, fontWeight: FontWeight.w600)),
+                      if (job.mediaUrl != null && job.mediaUrl!.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: _jobMediaPreview(job)),
                       if (job.isBackend && !widget.showSaved)
                         Text('Application: ${job.applicationStatus}', style: const TextStyle(color: blue)),
                       if (!widget.showOwned)
@@ -5461,37 +5605,15 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
   }
 
   void _showAvatarPreview() {
-    showDialog(
-      context: context,
-      builder: (ctx) => Dialog(
-        backgroundColor: Colors.transparent,
-        child: GestureDetector(
-          onTap: () => Navigator.pop(ctx),
-          child: Container(
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22)),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              CircleAvatar(
-                radius: 82,
-                backgroundColor: gold,
-                child: CircleAvatar(
-                  radius: 76,
-                  backgroundColor: navy,
-                  child: Text(widget.person.name.substring(0, 1),
-                      style: const TextStyle(fontSize: 68, color: gold, fontWeight: FontWeight.bold)),
-                ),
-              ),
-              SizedBox(height: 14),
-              Text(widget.person.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: navy)),
-              SizedBox(height: 4),
-              LocalizedText('Demo profile image', style: TextStyle(color: Colors.black54, fontSize: 12)),
-              SizedBox(height: 8),
-              LocalizedText('बंद करने के लिए टैप करें', style: TextStyle(color: Colors.black45, fontSize: 11)),
-            ]),
-          ),
-        ),
-      ),
-    );
+    showDialog(context: context, builder: (ctx) => Dialog(
+      backgroundColor: Colors.black, insetPadding: const EdgeInsets.all(18),
+      child: Stack(children: [
+        InteractiveViewer(child: widget.person.avatarUrl != null && widget.person.avatarUrl!.isNotEmpty
+          ? Image.network(widget.person.avatarUrl!, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.person, color: gold, size: 100))
+          : Center(child: Text(widget.person.name.isEmpty ? '?' : widget.person.name.substring(0, 1), style: const TextStyle(fontSize: 90, color: gold)))),
+        Positioned(right: 0, top: 0, child: IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.close, color: Colors.white))),
+      ]),
+    ));
   }
   @override
   Widget build(BuildContext context) {
@@ -5512,13 +5634,14 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
       body: ListView(
         children: [
           Stack(clipBehavior: Clip.none, children: [
-            Container(
+            GestureDetector(onTap: p.coverUrl == null || p.coverUrl!.isEmpty ? null : () => showDialog(context: context, builder: (_) => Dialog(backgroundColor: Colors.black, child: InteractiveViewer(child: Image.network(p.coverUrl!, fit: BoxFit.contain)))), child: Container(
               height: 138,
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(colors: [navy, blue]),
-                borderRadius: BorderRadius.vertical(bottom: Radius.circular(22)),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(colors: [navy, blue]),
+                image: p.coverUrl == null || p.coverUrl!.isEmpty ? null : DecorationImage(image: NetworkImage(p.coverUrl!), fit: BoxFit.cover),
+                borderRadius: const BorderRadius.vertical(bottom: Radius.circular(22)),
               ),
-            ),
+            )),
             Positioned(
               left: 20,
               bottom: -43,
@@ -5530,8 +5653,9 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
                   child: CircleAvatar(
                     radius: 45,
                     backgroundColor: navy,
-                    child: Text(p.name.substring(0, 1),
-                        style: const TextStyle(fontSize: 38, color: gold, fontWeight: FontWeight.bold)),
+                    backgroundImage: p.avatarUrl == null || p.avatarUrl!.isEmpty ? null : NetworkImage(p.avatarUrl!),
+                    child: p.avatarUrl == null || p.avatarUrl!.isEmpty ? Text(p.name.isEmpty ? '?' : p.name.substring(0, 1),
+                        style: const TextStyle(fontSize: 38, color: gold, fontWeight: FontWeight.bold)) : null,
                   ),
                 ),
               ),
@@ -5742,6 +5866,7 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
           '$name\n'
           '${headline.trim().isEmpty ? '' : '$headline\n'}'
           '${institution.trim().isEmpty ? '' : '$institution\n'}'
+          'Profile ID: ${user.id}',
           'Find this profile in the app by searching the name: $name',
     ));
   }
@@ -6067,28 +6192,18 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
     ));
   }
   void _showAvatarPreview(String displayName) {
-    showDialog(
-      context: context,
-      builder: (ctx) => Dialog(
-        backgroundColor: Colors.transparent,
-        child: GestureDetector(
-          onTap: () => Navigator.pop(ctx),
-          child: Container(
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22)),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              CircleAvatar(radius: 82, backgroundColor: gold, child: CircleAvatar(radius: 76, backgroundColor: cream, child: Icon(Icons.person, size: 92, color: navy))),
-              SizedBox(height: 14),
-              Text(displayName, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: navy)),
-              SizedBox(height: 4),
-              LocalizedText('Demo profile image', style: TextStyle(color: Colors.black54, fontSize: 12)),
-              SizedBox(height: 8),
-              LocalizedText('बंद करने के लिए टैप करें', style: TextStyle(color: Colors.black45, fontSize: 11)),
-            ]),
-          ),
-        ),
-      ),
-    );
+    showDialog(context: context, builder: (ctx) => Dialog(backgroundColor: Colors.black, insetPadding: const EdgeInsets.all(18), child: Stack(children: [
+      InteractiveViewer(child: _avatarUrl != null && _avatarUrl!.isNotEmpty ? Image.network(_avatarUrl!, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.person, color: gold, size: 100)) : Center(child: Text(displayName.isEmpty ? '?' : displayName.substring(0, 1), style: const TextStyle(fontSize: 90, color: gold)))),
+      Positioned(right: 0, top: 0, child: IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.close, color: Colors.white))),
+    ])));
+  }
+
+  void _showCoverPreview() {
+    if (_coverUrl == null || _coverUrl!.isEmpty) return;
+    showDialog(context: context, builder: (ctx) => Dialog(backgroundColor: Colors.black, insetPadding: const EdgeInsets.all(12), child: Stack(children: [
+      InteractiveViewer(child: Image.network(_coverUrl!, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Center(child: Text('Cover photo load nahi hui', style: TextStyle(color: Colors.white))))),
+      Positioned(right: 0, top: 0, child: IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.close, color: Colors.white))),
+    ])));
   }
   @override Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(leading: IconButton(tooltip: tr('Menu'), onPressed: () => mainNavigationScaffoldKey.currentState?.openDrawer(), icon: const Icon(Icons.menu)),
@@ -6098,7 +6213,7 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
       if (_mediaUploading) const LinearProgressIndicator(color: gold, minHeight: 3),
       Stack(clipBehavior: Clip.none, children: [
         GestureDetector(
-          onTap: _mediaUploading ? null : () => _pickProfileImage(cover: true),
+          onTap: _showCoverPreview,
           child: Container(
             height: 145,
             decoration: BoxDecoration(
@@ -6108,14 +6223,14 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
             ),
             alignment: Alignment.topRight,
             padding: const EdgeInsets.all(12),
-            child: const Icon(Icons.photo_camera_outlined, color: Colors.white, size: 22),
+            child: IconButton(onPressed: _mediaUploading ? null : () => _pickProfileImage(cover: true), icon: const Icon(Icons.photo_camera_outlined, color: Colors.white, size: 22)),
           ),
         ),
         Positioned(
           left: 20, bottom: -42,
           child: GestureDetector(
-            onTap: () => _pickProfileImage(cover: false),
-            onLongPress: () => _showAvatarPreview(name),
+            onTap: () => _showAvatarPreview(name),
+            onLongPress: _mediaUploading ? null : () => _pickProfileImage(cover: false),
             child: CircleAvatar(
               radius: 48, backgroundColor: gold,
               child: CircleAvatar(
@@ -6126,6 +6241,7 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
             ),
           ),
         ),
+        Positioned(left: 82, bottom: -38, child: Material(color: gold, shape: const CircleBorder(), child: InkWell(customBorder: const CircleBorder(), onTap: _mediaUploading ? null : () => _pickProfileImage(cover: false), child: const Padding(padding: EdgeInsets.all(6), child: Icon(Icons.camera_alt, size: 15, color: navy))))),
       ]),
       SizedBox(height: 52),
       Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -6836,7 +6952,9 @@ class _NetworkVideoPreviewState extends State<NetworkVideoPreview> {
       child: Stack(alignment: Alignment.center, children: [
         GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: _showControlsTemporarily,
+          onTap: () {
+            Navigator.push(context, MaterialPageRoute(builder: (_) => FullscreenVideoScreen(url: widget.url)));
+          },
           child: SizedBox.expand(child: VideoPlayer(_controller)),
         ),
         if (_controlsVisible)
