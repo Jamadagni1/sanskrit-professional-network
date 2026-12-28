@@ -7248,6 +7248,58 @@ class _VerificationAdminScreenState extends State<VerificationAdminScreen> {
     );
   }
 }
+
+// V30.0.1: Settings destinations referenced by SettingsScreen.
+class PrivacySecurityScreen extends StatefulWidget {
+  const PrivacySecurityScreen({super.key});
+  @override State<PrivacySecurityScreen> createState() => _PrivacySecurityScreenState();
+}
+class _PrivacySecurityScreenState extends State<PrivacySecurityScreen> {
+  bool profileVisible = true;
+  bool activityVisible = true;
+  bool allowMessages = true;
+  @override Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const LocalizedText('Privacy & Security')),
+    body: ListView(padding: const EdgeInsets.all(16), children: [
+      const LocalizedText('Manage how other members can see and contact you.'),
+      SwitchListTile(title: const LocalizedText('Public Profile'), subtitle: const LocalizedText('Allow members to view your profile'), value: profileVisible, onChanged: (v) => setState(() => profileVisible = v)),
+      SwitchListTile(title: const LocalizedText('Show Activity'), subtitle: const LocalizedText('Show your recent activity'), value: activityVisible, onChanged: (v) => setState(() => activityVisible = v)),
+      SwitchListTile(title: const LocalizedText('Allow Messages'), subtitle: const LocalizedText('Allow other members to message you'), value: allowMessages, onChanged: (v) => setState(() => allowMessages = v)),
+      const Padding(padding: EdgeInsets.only(top: 12), child: LocalizedText('These controls are currently local to this app session; server-side privacy enforcement is not enabled by these switches.')),
+    ]),
+  );
+}
+
+class PasswordSecurityScreen extends StatefulWidget {
+  const PasswordSecurityScreen({super.key});
+  @override State<PasswordSecurityScreen> createState() => _PasswordSecurityScreenState();
+}
+class _PasswordSecurityScreenState extends State<PasswordSecurityScreen> {
+  final emailController = TextEditingController();
+  bool sending = false;
+  @override void initState() { super.initState(); emailController.text = SupabaseConfig.isConfigured ? (Supabase.instance.client.auth.currentUser?.email ?? '') : ''; }
+  @override void dispose() { emailController.dispose(); super.dispose(); }
+  Future<void> _sendReset() async {
+    final email = emailController.text.trim();
+    if (email.isEmpty) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please enter your account email.'))); return; }
+    if (!SupabaseConfig.isConfigured) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Password reset requires a Supabase connection.'))); return; }
+    setState(() => sending = true);
+    try { await SupabaseAuthService.instance.sendPasswordReset(email); if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Password reset email sent. Check your inbox.'))); }
+    catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not send reset email: $e'))); }
+    finally { if (mounted) setState(() => sending = false); }
+  }
+  @override Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const LocalizedText('Password & Security')),
+    body: ListView(padding: const EdgeInsets.all(20), children: [
+      const LocalizedText('Reset your account password using a secure email link.'),
+      const SizedBox(height: 16),
+      TextField(controller: emailController, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Account email', border: OutlineInputBorder())),
+      const SizedBox(height: 16),
+      FilledButton(onPressed: sending ? null : _sendReset, child: sending ? const CircularProgressIndicator() : const LocalizedText('Send password reset email')),
+    ]),
+  );
+}
+
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
   @override State<SettingsScreen> createState() => _SettingsScreenState();
