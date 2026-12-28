@@ -4319,6 +4319,100 @@ class PublicProfessionalProfileScreen extends StatefulWidget {
   State<PublicProfessionalProfileScreen> createState() => _PublicProfessionalProfileScreenState();
 }
 class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProfileScreen> {
+  bool _startingChat = false;
+
+  Future<void> _startChat() async {
+    final person = widget.person;
+    final client = Supabase.instance.client;
+    final currentUser = client.auth.currentUser;
+
+    if (currentUser == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Chat शुरू करने के लिए पहले Login करें।')),
+      );
+      return;
+    }
+    if (person.userId == null || person.userId!.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('यह Demo profile है। वास्तविक सदस्य से Chat उपलब्ध नहीं है।')),
+      );
+      return;
+    }
+    if (person.userId == currentUser.id) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('आप अपनी ही Profile से Chat शुरू नहीं कर सकते।')),
+      );
+      return;
+    }
+
+    setState(() => _startingChat = true);
+    try {
+      String? conversationId;
+
+      // Reuse an existing one-to-one conversation when one already exists.
+      final myMemberships = await client
+          .from('conversation_members')
+          .select('conversation_id')
+          .eq('user_id', currentUser.id);
+
+      final myConversationIds = myMemberships
+          .map((row) => row['conversation_id'].toString())
+          .toSet()
+          .toList();
+
+      if (myConversationIds.isNotEmpty) {
+        final matchingMemberships = await client
+            .from('conversation_members')
+            .select('conversation_id')
+            .eq('user_id', person.userId!)
+            .inFilter('conversation_id', myConversationIds)
+            .limit(1);
+        if (matchingMemberships.isNotEmpty) {
+          conversationId = matchingMemberships.first['conversation_id'].toString();
+        }
+      }
+
+      // Otherwise create a conversation and add both participants.
+      if (conversationId == null) {
+        final created = await client
+            .from('conversations')
+            .insert({'created_by': currentUser.id})
+            .select('id')
+            .single();
+        conversationId = created['id'].toString();
+
+        await client.from('conversation_members').insert([
+          {'conversation_id': conversationId, 'user_id': currentUser.id},
+          {'conversation_id': conversationId, 'user_id': person.userId},
+        ]);
+      }
+
+      if (!mounted) return;
+      final chat = DemoChat(
+        person.name,
+        person.role,
+        '',
+        'अब',
+        0,
+        navy,
+        conversationId: conversationId,
+        otherUserId: person.userId,
+      );
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => SupabaseChatScreen(chat: chat)),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Chat शुरू नहीं हो पाई: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _startingChat = false);
+    }
+  }
+
   void _showAvatarPreview() {
     showDialog(
       context: context,
@@ -4424,6 +4518,20 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
               SizedBox(height: 12),
               Text(p.expertise, style: const TextStyle(color: blue, fontWeight: FontWeight.w600)),
               SizedBox(height: 16),
+              if (p.userId != null && p.userId != Supabase.instance.client.auth.currentUser?.id) ...[
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: navy),
+                    onPressed: _startingChat ? null : _startChat,
+                    icon: _startingChat
+                        ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                        : Icon(Icons.chat_bubble_outline_rounded),
+                    label: Text(_startingChat ? 'Opening Chat…' : 'Chat'),
+                  ),
+                ),
+                SizedBox(height: 10),
+              ],
               Row(children: [
                 Expanded(
                   child: OutlinedButton.icon(
