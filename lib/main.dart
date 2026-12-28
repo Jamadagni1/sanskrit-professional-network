@@ -1,4 +1,5 @@
-// V31.3 — public profile, relationship, notification and demo-fallback hardening\nimport 'dart:async';
+// V31.3 — public profile, relationship, notification and demo-fallback hardening
+import 'dart:async';
 import 'dart:typed_data';
 import 'dart:io' as io;
 import 'package:cross_file/cross_file.dart';
