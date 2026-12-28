@@ -1,3 +1,5 @@
+?:::
+```yaml
 name: Build Sanskrit Professional Network APK
 
 'on':
@@ -27,8 +29,47 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Generate Android files
-        run: flutter create --platforms=android .
+      - name: Generate Fresh Android Project
+        run: |
+          rm -rf android
+          flutter create --platforms=android --org com.example .
+
+      - name: Verify Android Package ID
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          expected = "com.example.sanskrit_professional_network"
+          candidates = [
+              Path("android/app/build.gradle.kts"),
+              Path("android/app/build.gradle")
+          ]
+
+          path = next((p for p in candidates if p.exists()), None)
+
+          if path is None:
+              raise SystemExit("Android app Gradle file not found!")
+
+          content = path.read_text()
+          match = re.search(
+              r'applicationId\s*(?:=\s*)?["\']([^"\']+)["\']',
+              content
+          )
+
+          if not match:
+              raise SystemExit("applicationId not found!")
+
+          actual = match.group(1)
+          print("Detected Package ID:", actual)
+
+          if actual != expected:
+              raise SystemExit(
+                  f"Package ID mismatch! Expected {expected}, got {actual}"
+              )
+
+          print("Package ID verified successfully.")
+          PY
 
       - name: Disable Android Lint for Release Build
         run: |
@@ -107,11 +148,7 @@ jobs:
               raise SystemExit("App compileSdk declaration not found!")
 
           path.write_text(updated)
-
-          print("App compileSdk configured:")
-          for line in updated.splitlines():
-              if "compileSdk" in line:
-                  print(line.strip())
+          print("Android Compile SDK configured to 36.")
           PY
 
       - name: Configure Google Login Deep Link
@@ -120,6 +157,10 @@ jobs:
           from pathlib import Path
 
           path = Path("android/app/src/main/AndroidManifest.xml")
+
+          if not path.exists():
+              raise SystemExit("AndroidManifest.xml not found!")
+
           content = path.read_text()
 
           start = content.find("<activity")
@@ -250,3 +291,4 @@ jobs:
         with:
           name: sanskrit-professional-network-apk
           path: build/app/outputs/flutter-apk/app-release.apk
+```
