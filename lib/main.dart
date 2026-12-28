@@ -1,4 +1,4 @@
-import 'dart:async';
+// V31.3 — public profile, relationship, notification and demo-fallback hardening\nimport 'dart:async';
 import 'dart:typed_data';
 import 'dart:io' as io;
 import 'package:cross_file/cross_file.dart';
@@ -3271,7 +3271,15 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
   }
 
   Future<void> _followAction(NetworkPerson p) async {
-    if (!_usingSupabase || p.userId == null) {
+    if (p.userId == null) {
+      _showConnectionMessage('यह demo profile है; इस पर Follow उपलब्ध नहीं है।');
+      return;
+    }
+    if (!_usingSupabase && SupabaseConfig.isConfigured) {
+      _showConnectionMessage('Members data अभी load नहीं हुआ। कृपया refresh करके दोबारा प्रयास करें।');
+      return;
+    }
+    if (!_usingSupabase) {
       setState(() => p.following = !p.following);
       return;
     }
@@ -3292,7 +3300,15 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
   }
 
   Future<void> _connectionAction(NetworkPerson p) async {
-    if (!_usingSupabase || p.userId == null) {
+    if (p.userId == null) {
+      _showConnectionMessage('यह demo profile है; वास्तविक connection उपलब्ध नहीं है।');
+      return;
+    }
+    if (!_usingSupabase && SupabaseConfig.isConfigured) {
+      _showConnectionMessage('Members data अभी load नहीं हुआ। कृपया refresh करके दोबारा प्रयास करें।');
+      return;
+    }
+    if (!_usingSupabase) {
       setState(() {
         p.connected = !p.connected;
         p.connectionStatus = p.connected ? 'accepted' : 'none';
@@ -4662,9 +4678,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   String? loadError;
   RealtimeChannel? _channel;
 
-  List<DemoNotificationData> get items => usingSupabase
-      ? liveItems
-      : _notificationItems().reversed.toList();
+  List<DemoNotificationData> get items {
+    if (usingSupabase) return liveItems;
+    if (SupabaseConfig.isConfigured &&
+        Supabase.instance.client.auth.currentUser == null) return const [];
+    return _notificationItems().reversed.toList();
+  }
 
   @override
   void initState() {
@@ -5598,19 +5617,23 @@ class PublicProfessionalProfileScreen extends StatefulWidget {
   State<PublicProfessionalProfileScreen> createState() => _PublicProfessionalProfileScreenState();
 }
 class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProfileScreen> {
+  late NetworkPerson _profilePerson;
   bool _startingChat = false;
   bool _postsLoading = false;
+  bool _followUpdating = false;
+  bool _connectionUpdating = false;
   int _followersCount = 0, _connectionsCount = 0, _postsCount = 0;
   List<Map<String, dynamic>> _memberPosts = [];
 
   @override
   void initState() {
     super.initState();
+    _profilePerson = widget.person;
     _loadMemberPosts();
   }
 
   Future<void> _loadMemberPosts() async {
-    final id = widget.person.userId;
+    final id = _profilePerson.userId;
     if (id == null || id.isEmpty || !SupabaseConfig.isConfigured) return;
     setState(() => _postsLoading = true);
     try {
@@ -5621,6 +5644,9 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
         catch (e) { debugPrint('Profile stats RPC not available: $e'); return <Map<String, dynamic>>[]; }
       }
       final results = await Future.wait([
+        client.from('profiles')
+          .select('user_id,full_name,role,headline,institution,location,about,avatar_url,cover_url')
+          .eq('user_id', id).maybeSingle(),
         client.from('posts').select('id,body,post_type,media_urls,created_at')
           .eq('author_id', id).eq('moderation_status', 'published')
           .order('created_at', ascending: false).limit(1000),
@@ -5630,18 +5656,42 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
         viewerId == null ? Future.value(null) : client.from('connections').select('id,status,requester_id,receiver_id')
           .or('and(requester_id.eq.$viewerId,receiver_id.eq.$id),and(requester_id.eq.$id,receiver_id.eq.$viewerId)').limit(1).maybeSingle(),
       ]);
-      final statsRows = List<Map<String, dynamic>>.from(results[1] as List);
+      final profile = results[0] as Map<String, dynamic>?;
+      final statsRows = List<Map<String, dynamic>>.from(results[2] as List);
       final stats = statsRows.isNotEmpty ? statsRows.first : <String, dynamic>{};
       if (mounted) setState(() {
-        _memberPosts = List<Map<String, dynamic>>.from(results[0]);
+        if (profile != null) {
+          final name = profile['full_name']?.toString().trim();
+          final headline = profile['headline']?.toString().trim();
+          final role = profile['role']?.toString().trim();
+          _profilePerson = NetworkPerson(
+            name != null && name.isNotEmpty ? name : _profilePerson.name,
+            headline != null && headline.isNotEmpty
+                ? headline
+                : (role != null && role.isNotEmpty ? role : _profilePerson.role),
+            profile['institution']?.toString() ?? _profilePerson.institution,
+            profile['about']?.toString() ?? _profilePerson.expertise,
+            profile['location']?.toString() ?? _profilePerson.location,
+            userId: _profilePerson.userId,
+            badgeType: _profilePerson.badgeType,
+            avatarUrl: profile['avatar_url']?.toString(),
+            coverUrl: profile['cover_url']?.toString(),
+            connectionId: _profilePerson.connectionId,
+            connectionStatus: _profilePerson.connectionStatus,
+            connected: _profilePerson.connected,
+            following: _profilePerson.following,
+            followsMe: _profilePerson.followsMe,
+          );
+        }
+        _memberPosts = List<Map<String, dynamic>>.from(results[1]);
         _followersCount = (stats['followers_count'] as num?)?.toInt() ?? 0;
         _connectionsCount = (stats['connections_count'] as num?)?.toInt() ?? 0;
         _postsCount = (stats['posts_count'] as num?)?.toInt() ?? _memberPosts.length;
-        widget.person.following = results[2] != null;
-        final relation = results[3] as Map<String, dynamic>?;
-        widget.person.connectionId = relation?['id']?.toString();
-        widget.person.connectionStatus = relation?['status']?.toString() ?? 'none';
-        widget.person.connected = widget.person.connectionStatus == 'accepted';
+        _profilePerson.following = results[3] != null;
+        final relation = results[4] as Map<String, dynamic>?;
+        _profilePerson.connectionId = relation?['id']?.toString();
+        _profilePerson.connectionStatus = relation?['status']?.toString() ?? 'none';
+        _profilePerson.connected = _profilePerson.connectionStatus == 'accepted';
       });
     } catch (e) {
       debugPrint('Public profile posts load error: $e');
@@ -5651,49 +5701,112 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
   }
 
   Future<void> _togglePublicFollow() async {
-    final p = widget.person;
-    final uid = SupabaseConfig.isConfigured ? Supabase.instance.client.auth.currentUser?.id : null;
-    if (uid == null || p.userId == null) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Follow karne ke liye login karein.')));
+    if (_followUpdating) return;
+    final p = _profilePerson;
+    final client = SupabaseConfig.isConfigured ? Supabase.instance.client : null;
+    final uid = client?.auth.currentUser?.id;
+    if (client == null || uid == null || p.userId == null || p.userId == uid) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Follow करने के लिए अपने account में login करें।')));
       return;
     }
+    setState(() => _followUpdating = true);
     try {
-      final c = Supabase.instance.client;
-      if (p.following) {
-        await c.from('follows').delete().eq('follower_id', uid).eq('following_id', p.userId!);
+      // Read the live relation first; this avoids duplicate inserts from stale UI state.
+      final existing = await client.from('follows').select('id')
+          .eq('follower_id', uid).eq('following_id', p.userId!).maybeSingle();
+      if (existing != null) {
+        await client.from('follows').delete()
+            .eq('follower_id', uid).eq('following_id', p.userId!);
+        p.following = false;
       } else {
-        await c.from('follows').insert({'follower_id': uid, 'following_id': p.userId});
+        await client.from('follows').upsert(
+          {'follower_id': uid, 'following_id': p.userId},
+          onConflict: 'follower_id,following_id', ignoreDuplicates: true);
+        p.following = true;
       }
-      if (mounted) setState(() => p.following = !p.following);
+      if (mounted) setState(() {});
       await _loadMemberPosts();
-    } catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Follow update nahi hua: $e'))); }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Follow update nahi hua: $e')));
+    } finally {
+      if (mounted) setState(() => _followUpdating = false);
+    }
   }
 
   Future<void> _togglePublicConnection() async {
-    final p = widget.person;
+    if (_connectionUpdating) return;
+    final p = _profilePerson;
     final client = SupabaseConfig.isConfigured ? Supabase.instance.client : null;
     final uid = client?.auth.currentUser?.id;
-    if (client == null || uid == null || p.userId == null) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Connection ke liye login karein.')));
+    if (client == null || uid == null || p.userId == null || p.userId == uid) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Connection के लिए अपने account में login करें।')));
       return;
     }
-    if (p.connectionStatus == 'accepted') return;
+    setState(() => _connectionUpdating = true);
     try {
-      if (p.connectionStatus == 'pending_incoming' && p.connectionId != null) {
-        await client.from('connections').update({'status': 'accepted', 'updated_at': DateTime.now().toUtc().toIso8601String()})
-          .eq('id', p.connectionId!).eq('receiver_id', uid);
-      } else if (p.connectionStatus == 'pending_outgoing' && p.connectionId != null) {
-        await client.from('connections').delete().eq('id', p.connectionId!).eq('requester_id', uid);
+      // Re-read both directions to handle stale cards and reciprocal requests.
+      final outgoing = await client.from('connections').select('id,status')
+          .eq('requester_id', uid).eq('receiver_id', p.userId!).maybeSingle();
+      final incoming = await client.from('connections').select('id,status')
+          .eq('requester_id', p.userId!).eq('receiver_id', uid).maybeSingle();
+
+      if (outgoing != null) {
+        final id = outgoing['id'].toString();
+        final status = outgoing['status']?.toString();
+        if (status == 'accepted' || status == 'pending') {
+          p.connectionId = id;
+          p.connectionStatus = status == 'accepted' ? 'accepted' : 'pending_outgoing';
+          p.connected = status == 'accepted';
+        } else {
+          await client.from('connections').update({
+            'status': 'pending',
+            'updated_at': DateTime.now().toUtc().toIso8601String(),
+          }).eq('id', id).eq('requester_id', uid);
+          p.connectionId = id;
+          p.connectionStatus = 'pending_outgoing';
+          p.connected = false;
+        }
+      } else if (incoming != null) {
+        final id = incoming['id'].toString();
+        final status = incoming['status']?.toString();
+        if (status == 'pending') {
+          await client.from('connections').update({
+            'status': 'accepted',
+            'updated_at': DateTime.now().toUtc().toIso8601String(),
+          }).eq('id', id).eq('receiver_id', uid);
+          p.connectionId = id;
+          p.connectionStatus = 'accepted';
+          p.connected = true;
+        } else {
+          p.connectionId = id;
+          p.connectionStatus = status == 'accepted' ? 'accepted' : 'none';
+          p.connected = status == 'accepted';
+        }
       } else {
-        final row = await client.from('connections').insert({'requester_id': uid, 'receiver_id': p.userId, 'status': 'pending'}).select('id').single();
+        final row = await client.from('connections').insert({
+          'requester_id': uid,
+          'receiver_id': p.userId,
+          'status': 'pending',
+        }).select('id').single();
         p.connectionId = row['id'].toString();
+        p.connectionStatus = 'pending_outgoing';
+        p.connected = false;
       }
+      if (mounted) setState(() {});
       await _loadMemberPosts();
-    } catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Connection update nahi hua: $e'))); }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Connection update nahi hua: $e')));
+    } finally {
+      if (mounted) setState(() => _connectionUpdating = false);
+    }
   }
 
   Future<void> _startChat() async {
-    final person = widget.person;
+    final person = _profilePerson;
     final client = Supabase.instance.client;
     final currentUser = client.auth.currentUser;
 
@@ -5793,16 +5906,16 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
     showDialog(context: context, builder: (ctx) => Dialog(
       backgroundColor: Colors.black, insetPadding: const EdgeInsets.all(18),
       child: Stack(children: [
-        InteractiveViewer(child: widget.person.avatarUrl != null && widget.person.avatarUrl!.isNotEmpty
-          ? Image.network(widget.person.avatarUrl!, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.person, color: gold, size: 100))
-          : Center(child: Text(widget.person.name.isEmpty ? '?' : widget.person.name.substring(0, 1), style: const TextStyle(fontSize: 90, color: gold)))),
+        InteractiveViewer(child: _profilePerson.avatarUrl != null && _profilePerson.avatarUrl!.isNotEmpty
+          ? Image.network(_profilePerson.avatarUrl!, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.person, color: gold, size: 100))
+          : Center(child: Text(_profilePerson.name.isEmpty ? '?' : _profilePerson.name.substring(0, 1), style: const TextStyle(fontSize: 90, color: gold)))),
         Positioned(right: 0, top: 0, child: IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.close, color: Colors.white))),
       ]),
     ));
   }
   @override
   Widget build(BuildContext context) {
-    final p = widget.person;
+    final p = _profilePerson;
     return Scaffold(
       appBar: AppBar(
         title: LocalizedText('Professional Profile'),
@@ -5819,7 +5932,8 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
       body: ListView(
         children: [
           Stack(clipBehavior: Clip.none, children: [
-            GestureDetector(onTap: p.coverUrl == null || p.coverUrl!.isEmpty ? null : () => showDialog(context: context, builder: (_) => Dialog(backgroundColor: Colors.black, child: InteractiveViewer(child: Image.network(p.coverUrl!, fit: BoxFit.contain)))), child: Container(
+            GestureDetector(onTap: p.coverUrl == null || p.coverUrl!.isEmpty ? null : () => showDialog(context: context, builder: (_) => Dialog(backgroundColor: Colors.black, child: InteractiveViewer(child: Image.network(p.coverUrl!, fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.broken_image_outlined, color: Colors.white, size: 48)))))), child: Container(
               height: 138,
               decoration: BoxDecoration(
                 gradient: const LinearGradient(colors: [navy, blue]),
