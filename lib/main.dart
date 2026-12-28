@@ -3423,6 +3423,8 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
   String feedFilter = 'सभी';
   bool _feedLoading = false;
   String? _feedError;
+  String? _composerAvatarUrl;
+  bool _composerAvatarLoading = false;
   SupabaseClient? get _feedClient =>
       SupabaseConfig.isConfigured ? Supabase.instance.client : null;
   User? get _feedUser => _feedClient?.auth.currentUser;
@@ -3431,8 +3433,30 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
   @override
   void initState() {
     super.initState();
+    _loadComposerProfilePhoto();
     if (_backendFeedEnabled) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _loadBackendFeed());
+    }
+  }
+
+  Future<void> _loadComposerProfilePhoto() async {
+    final client = _feedClient;
+    final user = _feedUser;
+    if (client == null || user == null) return;
+    if (mounted) setState(() => _composerAvatarLoading = true);
+    try {
+      final row = await client.from('profiles')
+          .select('avatar_url')
+          .eq('user_id', user.id)
+          .maybeSingle();
+      if (!mounted) return;
+      setState(() {
+        _composerAvatarUrl = row?['avatar_url']?.toString();
+        _composerAvatarLoading = false;
+      });
+    } catch (e) {
+      debugPrint('Composer profile photo load error: $e');
+      if (mounted) setState(() => _composerAvatarLoading = false);
     }
   }
 
@@ -3976,7 +4000,16 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       SizedBox(height: 13),
       Card(color: Colors.white, child: Padding(padding: const EdgeInsets.all(13), child: Column(children: [
         InkWell(onTap: () => _showCreatePost('Post'), child: Row(children: [
-          CircleAvatar(backgroundColor: navy, child: Icon(Icons.person, color: gold)),
+          CircleAvatar(
+            radius: 22,
+            backgroundColor: navy,
+            backgroundImage: (_composerAvatarUrl != null && _composerAvatarUrl!.isNotEmpty)
+                ? NetworkImage(_composerAvatarUrl!)
+                : null,
+            child: (_composerAvatarUrl == null || _composerAvatarUrl!.isEmpty)
+                ? Icon(_composerAvatarLoading ? Icons.hourglass_empty : Icons.person, color: gold)
+                : null,
+          ),
           SizedBox(width: 10), Expanded(child: LocalizedText('आज आप क्या साझा करना चाहेंगे?', style: TextStyle(color: Colors.black54))),
           Icon(Icons.edit_outlined, color: blue),
         ])),
@@ -6113,18 +6146,6 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
           LinearProgressIndicator(minHeight: 2, color: gold, backgroundColor: gold.withOpacity(.15)),
         ],
         SizedBox(height: 13),
-        Container(padding: const EdgeInsets.all(13), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(15), border: Border.all(color: Colors.black12)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          LocalizedText('Verified Badge Preview • Demo', style: TextStyle(fontWeight: FontWeight.bold, color: navy)),
-          SizedBox(height: 10),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            VerifiedBadge(type: VerifiedBadgeStyle.authority, showLabel: true),
-            VerifiedBadge(type: VerifiedBadgeStyle.academic, showLabel: true),
-            VerifiedBadge(type: VerifiedBadgeStyle.phd, showLabel: true),
-            VerifiedBadge(type: VerifiedBadgeStyle.student, showLabel: true),
-          ]),
-          SizedBox(height: 8),
-          LocalizedText('सभी उदाहरण केवल design preview हैं; कोई वास्तविक सदस्य verified नहीं है।', style: TextStyle(fontSize: 11, color: Colors.black54)),
-        ])),
         SizedBox(height: 15),
         Row(children: [
           Expanded(child: FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: navy), onPressed: _showEdit, icon: const Icon(Icons.edit, size: 17), label: LocalizedText('Edit Profile'))),
@@ -6669,13 +6690,60 @@ class FullscreenVideoScreen extends StatefulWidget {
 class _FullscreenVideoScreenState extends State<FullscreenVideoScreen> {
   late final VideoPlayerController _controller;
   bool _failed = false;
+  bool _controlsVisible = true;
+  Timer? _controlsTimer;
+
   @override void initState() {
     super.initState();
     _controller = VideoPlayerController.networkUrl(Uri.parse(widget.url))
-      ..initialize().then((_) { if (mounted) setState(() {}); _controller.play(); })
-      .catchError((_) { if (mounted) setState(() => _failed = true); });
+      ..initialize().then((_) {
+        if (mounted) setState(() {});
+        _controller.play();
+        _scheduleHideControls();
+      }).catchError((_) { if (mounted) setState(() => _failed = true); });
+    _controller.addListener(_videoStateChanged);
   }
-  @override void dispose() { _controller.dispose(); super.dispose(); }
+
+  void _videoStateChanged() {
+    if (!mounted) return;
+    if (!_controller.value.isPlaying && !_controlsVisible) {
+      setState(() => _controlsVisible = true);
+    }
+  }
+
+  void _scheduleHideControls() {
+    _controlsTimer?.cancel();
+    _controlsTimer = Timer(const Duration(seconds: 2), () {
+      if (mounted && _controller.value.isPlaying) {
+        setState(() => _controlsVisible = false);
+      }
+    });
+  }
+
+  void _togglePlayback() {
+    if (_controller.value.isPlaying) {
+      _controller.pause();
+      _controlsTimer?.cancel();
+      setState(() => _controlsVisible = true);
+    } else {
+      _controller.play();
+      setState(() => _controlsVisible = true);
+      _scheduleHideControls();
+    }
+  }
+
+  void _revealControls() {
+    if (!_controlsVisible) setState(() => _controlsVisible = true);
+    if (_controller.value.isPlaying) _scheduleHideControls();
+  }
+
+  @override void dispose() {
+    _controlsTimer?.cancel();
+    _controller.removeListener(_videoStateChanged);
+    _controller.dispose();
+    super.dispose();
+  }
+
   @override Widget build(BuildContext context) => Scaffold(
     backgroundColor: Colors.black,
     appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white),
@@ -6683,12 +6751,22 @@ class _FullscreenVideoScreenState extends State<FullscreenVideoScreen> {
       ? const Text('Video load nahi hua', style: TextStyle(color: Colors.white))
       : !_controller.value.isInitialized
         ? const CircularProgressIndicator(color: gold)
-        : AspectRatio(aspectRatio: _controller.value.aspectRatio, child: Stack(alignment: Alignment.center, children: [
-            VideoPlayer(_controller),
-            IconButton.filledTonal(onPressed: () => setState(() => _controller.value.isPlaying ? _controller.pause() : _controller.play()),
-              iconSize: 54, icon: Icon(_controller.value.isPlaying ? Icons.pause : Icons.play_arrow)),
-            Positioned(bottom: 8, left: 12, right: 12, child: VideoProgressIndicator(_controller, allowScrubbing: true, colors: const VideoProgressColors(playedColor: gold, bufferedColor: Colors.white54, backgroundColor: Colors.white24))),
-          ]))),
+        : AspectRatio(aspectRatio: _controller.value.aspectRatio, child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: _revealControls,
+            child: Stack(alignment: Alignment.center, children: [
+              VideoPlayer(_controller),
+              if (_controlsVisible)
+                Center(child: IconButton.filledTonal(
+                  onPressed: _togglePlayback,
+                  iconSize: 54,
+                  icon: Icon(_controller.value.isPlaying ? Icons.pause : Icons.play_arrow))),
+              if (_controlsVisible)
+                Positioned(bottom: 8, left: 12, right: 12,
+                  child: VideoProgressIndicator(_controller, allowScrubbing: true,
+                    colors: const VideoProgressColors(playedColor: gold, bufferedColor: Colors.white54, backgroundColor: Colors.white24))),
+            ]),
+          ))),
   );
 }
 
@@ -6700,25 +6778,77 @@ class NetworkVideoPreview extends StatefulWidget {
 class _NetworkVideoPreviewState extends State<NetworkVideoPreview> {
   late final VideoPlayerController _controller;
   bool _failed = false;
+  bool _controlsVisible = true;
+  Timer? _controlsTimer;
+
   @override void initState() {
     super.initState();
     _controller = VideoPlayerController.networkUrl(Uri.parse(widget.url))
       ..initialize().then((_) { if (mounted) setState(() {}); })
       .catchError((_) { if (mounted) setState(() => _failed = true); });
+    _controller.addListener(_videoStateChanged);
   }
-  @override void dispose() { _controller.dispose(); super.dispose(); }
+
+  void _videoStateChanged() {
+    if (!mounted) return;
+    if (!_controller.value.isPlaying) {
+      _controlsTimer?.cancel();
+      if (!_controlsVisible) setState(() => _controlsVisible = true);
+    }
+  }
+
+  void _showControlsTemporarily() {
+    _controlsTimer?.cancel();
+    if (!_controlsVisible) setState(() => _controlsVisible = true);
+    if (_controller.value.isPlaying) {
+      _controlsTimer = Timer(const Duration(seconds: 2), () {
+        if (mounted && _controller.value.isPlaying) {
+          setState(() => _controlsVisible = false);
+        }
+      });
+    }
+  }
+
+  void _togglePlayback() {
+    if (_controller.value.isPlaying) {
+      _controller.pause();
+      _controlsTimer?.cancel();
+      setState(() => _controlsVisible = true);
+    } else {
+      _controller.play();
+      setState(() => _controlsVisible = true);
+      _showControlsTemporarily();
+    }
+  }
+
+  @override void dispose() {
+    _controlsTimer?.cancel();
+    _controller.removeListener(_videoStateChanged);
+    _controller.dispose();
+    super.dispose();
+  }
+
   @override Widget build(BuildContext context) {
     if (_failed) return const _MediaLoadError('Video load nahi hua');
     if (!_controller.value.isInitialized) return const SizedBox(height: 190, child: Center(child: CircularProgressIndicator()));
     return ClipRRect(borderRadius: BorderRadius.circular(12), child: AspectRatio(
       aspectRatio: _controller.value.aspectRatio,
       child: Stack(alignment: Alignment.center, children: [
-        VideoPlayer(_controller),
-        IconButton.filledTonal(
-          onPressed: () => setState(() { _controller.value.isPlaying ? _controller.pause() : _controller.play(); }),
-          iconSize: 38,
-          icon: Icon(_controller.value.isPlaying ? Icons.pause : Icons.play_arrow),
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: _showControlsTemporarily,
+          child: SizedBox.expand(child: VideoPlayer(_controller)),
         ),
+        if (_controlsVisible)
+          Center(child: AnimatedOpacity(
+            opacity: 1,
+            duration: const Duration(milliseconds: 160),
+            child: IconButton.filledTonal(
+              onPressed: _togglePlayback,
+              iconSize: 38,
+              icon: Icon(_controller.value.isPlaying ? Icons.pause : Icons.play_arrow),
+            ),
+          )),
       ]),
     ));
   }
