@@ -1378,16 +1378,17 @@ class _MainNavigationState extends State<MainNavigation> {
   );
 }
 
+
 class CommunityEvent {
   final String id, title, organizer, category, date, location, description;
   final String organizerId;
-  final String? bannerUrl;
+  final String? bannerUrl, rawDate;
   final int interestCount, commentCount;
   CommunityEvent({
     required this.id, required this.title, required this.organizer,
     required this.category, required this.date, required this.location,
     required this.description, required this.organizerId,
-    this.bannerUrl, this.interestCount = 0, this.commentCount = 0,
+    this.bannerUrl, this.rawDate, this.interestCount = 0, this.commentCount = 0,
   });
 }
 
@@ -1403,10 +1404,7 @@ class _EventsCompetitionsScreenState extends State<EventsCompetitionsScreen> {
   List<CommunityEvent> events = [];
 
   @override
-  void initState() {
-    super.initState();
-    _loadEvents();
-  }
+  void initState() { super.initState(); _loadEvents(); }
 
   Future<void> _loadEvents() async {
     if (!SupabaseConfig.isConfigured || Supabase.instance.client.auth.currentUser == null) {
@@ -1414,122 +1412,129 @@ class _EventsCompetitionsScreenState extends State<EventsCompetitionsScreen> {
       return;
     }
     try {
-      final client = Supabase.instance.client;
-      final rows = List<Map<String, dynamic>>.from(await client
-        .from('community_events_v289').select().eq('status', 'published')
-        .order('event_date', ascending: true));
-      final ids = rows.map((r) => r['id'].toString()).toList();
-      final organizers = rows.map((r) => r['organizer_id'].toString()).toSet().toList();
-      final profiles = organizers.isEmpty ? <Map<String, dynamic>>[] :
-        List<Map<String, dynamic>>.from(await client.from('profiles')
-          .select('user_id,full_name,headline,institution').inFilter('user_id', organizers));
-      final profileMap = {for (final p in profiles) p['user_id'].toString(): p};
-      final interests = ids.isEmpty ? <Map<String, dynamic>>[] :
-        List<Map<String, dynamic>>.from(await client.from('community_event_interests_v289')
-          .select('event_id').inFilter('event_id', ids));
-      final comments = ids.isEmpty ? <Map<String, dynamic>>[] :
-        List<Map<String, dynamic>>.from(await client.from('community_event_comments_v289')
-          .select('event_id').inFilter('event_id', ids));
-      final loaded = rows.map((r) {
-        final uid = r['organizer_id'].toString();
-        final profile = profileMap[uid] ?? {};
-        final date = DateTime.tryParse('${r['event_date']}');
+      final c = Supabase.instance.client;
+      final rows = List<Map<String,dynamic>>.from(await c.from('community_events_v289')
+          .select().eq('status','published').order('event_date'));
+      final ids = rows.map((r)=>r['id'].toString()).toList();
+      final organizers = rows.map((r)=>r['organizer_id'].toString()).toSet().toList();
+      final profiles = organizers.isEmpty ? <Map<String,dynamic>>[] :
+        List<Map<String,dynamic>>.from(await c.from('profiles')
+          .select('user_id,full_name,headline,institution').inFilter('user_id',organizers));
+      final pm = {for(final p in profiles) p['user_id'].toString():p};
+      final interests = ids.isEmpty ? <Map<String,dynamic>>[] :
+        List<Map<String,dynamic>>.from(await c.from('community_event_interests_v289').select('event_id').inFilter('event_id',ids));
+      final comments = ids.isEmpty ? <Map<String,dynamic>>[] :
+        List<Map<String,dynamic>>.from(await c.from('community_event_comments_v289').select('event_id').inFilter('event_id',ids));
+      final result = rows.map((r) {
+        final p = pm[r['organizer_id'].toString()] ?? {};
+        final d = DateTime.tryParse('${r['event_date']}');
         return CommunityEvent(
-          id: r['id'].toString(), title: '${r['title'] ?? ''}',
-          organizer: '${profile['full_name'] ?? 'Sanskrit Member'}',
-          category: '${r['category'] ?? 'कार्यक्रम'}',
-          date: date == null ? '${r['event_date'] ?? ''}' : MaterialLocalizations.of(context).formatMediumDate(date),
-          location: '${r['location'] ?? 'Online'}',
-          description: '${r['description'] ?? ''}', organizerId: uid,
-          bannerUrl: r['banner_url']?.toString(),
-          interestCount: interests.where((x) => x['event_id'].toString() == r['id'].toString()).length,
-          commentCount: comments.where((x) => x['event_id'].toString() == r['id'].toString()).length,
+          id:'${r['id']}', title:'${r['title']}', organizer:'${p['full_name'] ?? 'Sanskrit Member'}',
+          organizerId:'${r['organizer_id']}', category:'${r['category'] ?? 'सम्मेलन'}',
+          date:d == null ? '${r['event_date']}' : MaterialLocalizations.of(context).formatMediumDate(d),
+          location:'${r['location'] ?? 'Online'}', description:'${r['description'] ?? ''}',
+          bannerUrl:r['banner_url']?.toString(), rawDate:'${r['event_date']}', rawDate:'${r['event_date']}',
+          interestCount:interests.where((x)=>'${x['event_id']}'=='${r['id']}').length,
+          commentCount:comments.where((x)=>'${x['event_id']}'=='${r['id']}').length,
         );
       }).toList();
-      if (mounted) setState(() { events = loaded; loading = false; loadError = null; });
-    } catch (e) {
-      if (mounted) setState(() { loading = false; loadError = '$e'; });
-    }
+      if(mounted) setState(() { events=result; loading=false; loadError=null; });
+    } catch(e) { if(mounted) setState(() { loading=false; loadError='$e'; }); }
   }
 
-  List<CommunityEvent> _demoEvents() => [
-    CommunityEvent(id:'demo-1', title:'राष्ट्रीय संस्कृत संगोष्ठी', organizer:'भारतीय संस्कृत अध्ययन परिषद्', category:'सम्मेलन', date:'15 जनवरी 2027', location:'नई दिल्ली / Hybrid', description:'संस्कृत भाषा, साहित्य और समकालीन शोध पर विद्वानों का संवाद।', organizerId:''),
-    CommunityEvent(id:'demo-2', title:'संस्कृत सम्भाषण प्रतियोगिता', organizer:'संस्कृत भारती – युवा प्रकोष्ठ', category:'प्रतियोगिता', date:'22 जनवरी 2027', location:'Online', description:'विद्यालय, महाविद्यालय और सामान्य प्रतिभागियों के लिए खुली प्रतियोगिता।', organizerId:''),
-    CommunityEvent(id:'demo-3', title:'पाण्डुलिपि अध्ययन कार्यशाला', organizer:'शोध एवं पाण्डुलिपि केंद्र', category:'कार्यशाला', date:'02 फरवरी 2027', location:'वाराणसी', description:'पाण्डुलिपि पढ़ने, लिप्यंतरण और संदर्भ-सूची बनाने का परिचय।', organizerId:''),
+  List<CommunityEvent> _demoEvents()=>[
+    CommunityEvent(id:'demo-1',title:'राष्ट्रीय संस्कृत संगोष्ठी',organizer:'भारतीय संस्कृत अध्ययन परिषद्',category:'सम्मेलन',date:'15 जनवरी 2027',location:'नई दिल्ली / Hybrid',description:'संस्कृत भाषा, साहित्य और समकालीन शोध पर विद्वानों का संवाद।',organizerId:''),
+    CommunityEvent(id:'demo-2',title:'संस्कृत सम्भाषण प्रतियोगिता',organizer:'संस्कृत भारती – युवा प्रकोष्ठ',category:'प्रतियोगिता',date:'22 जनवरी 2027',location:'Online',description:'विद्यालय, महाविद्यालय और सामान्य प्रतिभागियों के लिए खुली प्रतियोगिता।',organizerId:''),
+    CommunityEvent(id:'demo-3',title:'पाण्डुलिपि अध्ययन कार्यशाला',organizer:'शोध एवं पाण्डुलिपि केंद्र',category:'कार्यशाला',date:'02 फरवरी 2027',location:'वाराणसी',description:'पाण्डुलिपि पढ़ने, लिप्यंतरण और संदर्भ-सूची बनाने का परिचय।',organizerId:''),
   ];
 
-  Future<void> _createEvent() async {
-    final user = Supabase.instance.client.auth.currentUser;
-    if (user == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('कार्यक्रम प्रकाशित करने के लिए login करें।')));
-      return;
-    }
-    final title = TextEditingController(), category = TextEditingController(text:'सम्मेलन');
-    final date = TextEditingController(), location = TextEditingController(), description = TextEditingController();
-    await showDialog(context: context, builder: (ctx) => AlertDialog(
-      title: const Text('नया Event / Competition'),
-      content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        TextField(controller:title, decoration:const InputDecoration(labelText:'Title')),
-        TextField(controller:category, decoration:const InputDecoration(labelText:'Category')),
-        TextField(controller:date, decoration:const InputDecoration(labelText:'Date (YYYY-MM-DD)')),
-        TextField(controller:location, decoration:const InputDecoration(labelText:'Location / Online')),
-        TextField(controller:description, minLines:3, maxLines:5, decoration:const InputDecoration(labelText:'Description')),
-      ])),
+  Future<void> _eventForm({CommunityEvent? event}) async {
+    final user=Supabase.instance.client.auth.currentUser;
+    if(user==null){_notice('Event publish karne ke liye login karein.');return;}
+    final title=TextEditingController(text:event?.title??'');
+    final category=TextEditingController(text:event?.category??'सम्मेलन');
+    final date=TextEditingController(text:event==null?'':'${DateTime.tryParse(event.date)?.toIso8601String().substring(0,10)??event.date}');
+    final location=TextEditingController(text:event?.location??'Online');
+    final description=TextEditingController(text:event?.description??'');
+    String? banner=event?.bannerUrl;
+    bool busy=false;
+    await showDialog(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(
+      title:Text(event==null?'नया Event / Competition':'Edit Event'),
+      content:SizedBox(width:420,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+        TextField(controller:title,decoration:const InputDecoration(labelText:'Title')),
+        TextField(controller:category,decoration:const InputDecoration(labelText:'Category')),
+        TextField(controller:date,decoration:const InputDecoration(labelText:'Date (YYYY-MM-DD)')),
+        TextField(controller:location,decoration:const InputDecoration(labelText:'Location / Online')),
+        TextField(controller:description,minLines:3,maxLines:5,decoration:const InputDecoration(labelText:'Description')),
+        const SizedBox(height:10),
+        if(banner!=null) ClipRRect(borderRadius:BorderRadius.circular(8),child:Image.network(banner!,height:100,width:double.infinity,fit:BoxFit.cover)),
+        OutlinedButton.icon(onPressed:busy?null:()async{
+          final picked=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:85,maxWidth:1600);
+          if(picked==null)return;
+          setDialog(()=>busy=true);
+          try{
+            final bytes=await picked.readAsBytes();
+            final ext=picked.name.split('.').last.toLowerCase();
+            final safe=['jpg','jpeg','png','webp'].contains(ext)?ext:'jpg';
+            final path='${user.id}/events/${DateTime.now().microsecondsSinceEpoch}_banner.$safe';
+            await Supabase.instance.client.storage.from('post-media').uploadBinary(path,bytes,
+              fileOptions:FileOptions(contentType:safe=='png'?'image/png':safe=='webp'?'image/webp':'image/jpeg',upsert:false));
+            banner=Supabase.instance.client.storage.from('post-media').getPublicUrl(path);
+          }catch(e){if(ctx.mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Banner upload failed: $e')));}
+          if(ctx.mounted)setDialog(()=>busy=false);
+        },icon:const Icon(Icons.image_outlined),label:const Text('Upload / Change Banner')),
+      ]))),
       actions:[
-        TextButton(onPressed:()=>Navigator.pop(ctx), child:const Text('Cancel')),
-        FilledButton(onPressed:() async {
-          if(title.text.trim().isEmpty || description.text.trim().isEmpty || DateTime.tryParse(date.text.trim()) == null) {
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Title, description aur valid date bharein.'))); return;
-          }
-          try {
-            await Supabase.instance.client.from('community_events_v289').insert({
-              'organizer_id':user.id, 'title':title.text.trim(), 'category':category.text.trim(),
-              'event_date':date.text.trim(), 'location':location.text.trim(),
-              'description':description.text.trim(), 'status':'published',
-            });
-            if(ctx.mounted) Navigator.pop(ctx);
+        TextButton(onPressed:busy?null:()=>Navigator.pop(ctx),child:const Text('Cancel')),
+        FilledButton(onPressed:busy?null:()async{
+          final parsed=DateTime.tryParse(date.text.trim());
+          if(title.text.trim().isEmpty||description.text.trim().isEmpty||parsed==null){_notice('Title, description aur valid date bharein.');return;}
+          setDialog(()=>busy=true);
+          try{
+            final payload={'title':title.text.trim(),'category':category.text.trim(),'event_date':date.text.trim(),'location':location.text.trim(),'description':description.text.trim(),'banner_url':banner,'updated_at':DateTime.now().toUtc().toIso8601String()};
+            final c=Supabase.instance.client;
+            if(event==null){await c.from('community_events_v289').insert({...payload,'organizer_id':user.id,'status':'published'});}
+            else{await c.from('community_events_v289').update(payload).eq('id',event.id).eq('organizer_id',user.id);}
+            if(ctx.mounted)Navigator.pop(ctx);
             await _loadEvents();
-          } catch(e) {
-            if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Event publish nahi hua: $e')));
-          }
-        }, child:const Text('Publish')),
+          }catch(e){if(ctx.mounted){setDialog(()=>busy=false);ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Save nahi hua: $e')));}}
+        },child:Text(event==null?'Publish':'Save Changes')),
       ],
-    ));
-    title.dispose(); category.dispose(); date.dispose(); location.dispose(); description.dispose();
+    )));
+    title.dispose();category.dispose();date.dispose();location.dispose();description.dispose();
   }
 
-  @override Widget build(BuildContext context) {
-    final visible = events.where((e) => filter == 'सभी' || e.category == filter).toList();
+  void _notice(String value){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(value)));}
+
+  @override Widget build(BuildContext context){
+    final visible=events.where((e)=>filter=='सभी'||e.category==filter).toList();
     return Scaffold(
-      appBar: AppBar(title: const LocalizedText('Events & Competitions', style: TextStyle(fontWeight: FontWeight.bold)),
-        actions:[IconButton(onPressed:_loadEvents, icon:const Icon(Icons.refresh)), IconButton(onPressed:_createEvent, icon:const Icon(Icons.add_circle_outline))]),
-      body: loading ? const Center(child:CircularProgressIndicator(color:gold))
-      : loadError != null ? Center(child:Padding(padding:const EdgeInsets.all(20), child:Text('Events load nahi hue: $loadError')))
-      : RefreshIndicator(onRefresh:_loadEvents, child:ListView(padding:const EdgeInsets.all(16), children:[
-        Container(padding:const EdgeInsets.all(17), decoration:BoxDecoration(gradient:const LinearGradient(colors:[navy,blue]), borderRadius:BorderRadius.circular(16)),
-          child:const Column(crossAxisAlignment:CrossAxisAlignment.start, children:[
-            Text('संस्कृत जगत के कार्यक्रमों से जुड़ें', style:TextStyle(color:Colors.white,fontSize:18,fontWeight:FontWeight.bold)),
-            SizedBox(height:5), Text('सम्मेलन, संगोष्ठी, कार्यशालाएँ और प्रतियोगिताएँ।',style:TextStyle(color:Colors.white70)),
-          ])),
-        const SizedBox(height:14),
-        Wrap(spacing:8, children:['सभी','सम्मेलन','प्रतियोगिता','कार्यशाला','व्याख्यान'].map((v)=>ChoiceChip(label:Text(v),selected:filter==v,selectedColor:gold.withOpacity(.35),onSelected:(_)=>setState(()=>filter=v))).toList()),
-        const SizedBox(height:12),
-        if(visible.isEmpty) const Padding(padding:EdgeInsets.all(24), child:Center(child:Text('अभी कोई प्रकाशित कार्यक्रम नहीं है। + दबाकर नया कार्यक्रम जोड़ें।',textAlign:TextAlign.center))),
-        ...visible.map((e)=>Card(color:Colors.white, margin:const EdgeInsets.only(bottom:12), clipBehavior:Clip.antiAlias,
-          child:InkWell(onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>CommunityEventDetailScreen(event:e))).then((_)=>_loadEvents()),
-            child:Column(crossAxisAlignment:CrossAxisAlignment.start, children:[
-              if(e.bannerUrl!=null) Image.network(e.bannerUrl!,height:145,width:double.infinity,fit:BoxFit.cover,
-                errorBuilder:(_,__,___)=>const SizedBox.shrink()),
-              Padding(padding:const EdgeInsets.all(15), child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-                Row(children:[Chip(label:Text(e.category),backgroundColor:gold.withOpacity(.2)),const Spacer(),const Icon(Icons.event,color:navy,size:18),const SizedBox(width:5),Text(e.date,style:const TextStyle(fontSize:11,color:navy,fontWeight:FontWeight.w600))]),
-                Text(e.title,style:const TextStyle(fontSize:17,fontWeight:FontWeight.bold,color:navy)),
-                const SizedBox(height:4),Text(e.organizer,style:const TextStyle(color:Colors.black54)),
-                const SizedBox(height:8),Text(e.description,maxLines:3,overflow:TextOverflow.ellipsis),
-                const SizedBox(height:8),Row(children:[const Icon(Icons.location_on_outlined,size:16,color:blue),const SizedBox(width:4),Expanded(child:Text(e.location,style:const TextStyle(fontSize:12,color:Colors.black54))),Text('${e.interestCount} interested  •  ${e.commentCount} comments',style:const TextStyle(fontSize:11,color:blue))]),
-              ])),
-            ])),
-        )),
-      ])),
+      appBar:AppBar(title:const LocalizedText('Events & Competitions',style:TextStyle(fontWeight:FontWeight.bold)),
+        actions:[IconButton(onPressed:_loadEvents,icon:const Icon(Icons.refresh)),IconButton(onPressed:()=>_eventForm(),icon:const Icon(Icons.add_circle_outline))]),
+      body:loading?const Center(child:CircularProgressIndicator(color:gold)):
+        loadError!=null?Center(child:Padding(padding:const EdgeInsets.all(20),child:Text('Events load nahi hue: $loadError'))):
+        RefreshIndicator(onRefresh:_loadEvents,child:ListView(padding:const EdgeInsets.all(16),children:[
+          Container(padding:const EdgeInsets.all(17),decoration:BoxDecoration(gradient:const LinearGradient(colors:[navy,blue]),borderRadius:BorderRadius.circular(16)),
+            child:const Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Text('संस्कृत जगत के कार्यक्रमों से जुड़ें',style:TextStyle(color:Colors.white,fontSize:18,fontWeight:FontWeight.bold)),
+              SizedBox(height:5),Text('सम्मेलन, संगोष्ठी, कार्यशालाएँ और प्रतियोगिताएँ।',style:TextStyle(color:Colors.white70))])),
+          const SizedBox(height:14),
+          Wrap(spacing:8,children:['सभी','सम्मेलन','प्रतियोगिता','कार्यशाला','व्याख्यान'].map((v)=>ChoiceChip(label:Text(v),selected:filter==v,selectedColor:gold.withOpacity(.35),onSelected:(_)=>setState(()=>filter=v))).toList()),
+          const SizedBox(height:12),
+          if(visible.isEmpty)const Padding(padding:EdgeInsets.all(24),child:Center(child:Text('अभी कोई प्रकाशित कार्यक्रम नहीं है। + दबाकर नया कार्यक्रम जोड़ें।',textAlign:TextAlign.center))),
+          ...visible.map((e)=>Card(color:Colors.white,margin:const EdgeInsets.only(bottom:12),clipBehavior:Clip.antiAlias,
+            child:InkWell(onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>CommunityEventDetailScreen(event:e))).then((_)=>_loadEvents()),
+              child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                if(e.bannerUrl!=null)Image.network(e.bannerUrl!,height:145,width:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const SizedBox.shrink()),
+                Padding(padding:const EdgeInsets.all(15),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                  Row(children:[Chip(label:Text(e.category),backgroundColor:gold.withOpacity(.2)),const Spacer(),const Icon(Icons.event,color:navy,size:18),const SizedBox(width:5),Text(e.date,style:const TextStyle(fontSize:11,color:navy,fontWeight:FontWeight.w600))]),
+                  Text(e.title,style:const TextStyle(fontSize:17,fontWeight:FontWeight.bold,color:navy)),
+                  Text(e.organizer,style:const TextStyle(color:Colors.black54)),
+                  const SizedBox(height:8),Text(e.description,maxLines:3,overflow:TextOverflow.ellipsis),
+                  const SizedBox(height:8),Row(children:[const Icon(Icons.location_on_outlined,size:16,color:blue),const SizedBox(width:4),Expanded(child:Text(e.location,style:const TextStyle(fontSize:12,color:Colors.black54))),Text('${e.interestCount} interested • ${e.commentCount} comments',style:const TextStyle(fontSize:11,color:blue))]),
+                ]))
+              ]))))
+        ])),
     );
   }
 }
@@ -1539,102 +1544,225 @@ class CommunityEventDetailScreen extends StatefulWidget {
   const CommunityEventDetailScreen({super.key,required this.event});
   @override State<CommunityEventDetailScreen> createState()=>_CommunityEventDetailScreenState();
 }
-class _CommunityEventDetailScreenState extends State<CommunityEventDetailScreen> {
+class _CommunityEventDetailScreenState extends State<CommunityEventDetailScreen>{
   final commentController=TextEditingController();
-  List<Map<String,dynamic>> comments=[];
-  bool loading=true, sending=false, interested=false;
+  List<Map<String,dynamic>> comments=[],interestedMembers=[];
+  bool loading=true,sending=false,interested=false,saved=false;
   String organizerHeadline='';
+  String? get _uid=>Supabase.instance.client.auth.currentUser?.id;
+  bool get _demo=>widget.event.id.startsWith('demo-');
+  bool get _owner=>_uid!=null&&_uid==widget.event.organizerId;
   @override void initState(){super.initState();_load();}
   @override void dispose(){commentController.dispose();super.dispose();}
-  Future<void> _load() async {
-    if(widget.event.id.startsWith('demo-')) { if(mounted)setState(()=>loading=false); return; }
-    try {
-      final c=Supabase.instance.client, uid=c.auth.currentUser?.id;
-      final rows=await c.from('community_event_comments_v289').select('id,author_id,body,created_at')
-        .eq('event_id',widget.event.id).order('created_at');
-      final ps=await c.from('profiles').select('user_id,full_name,headline,institution')
-        .inFilter('user_id',List<Map<String,dynamic>>.from(rows).map((r)=>r['author_id'].toString()).toSet().toList().isEmpty
-          ? ['00000000-0000-0000-0000-000000000000']
-          : List<Map<String,dynamic>>.from(rows).map((r)=>r['author_id'].toString()).toSet().toList());
-      final pm={for(final p in List<Map<String,dynamic>>.from(ps))p['user_id'].toString():p};
-      final organizer=await c.from('profiles').select('full_name,headline,institution')
-        .eq('user_id',widget.event.organizerId).maybeSingle();
-      final interestRows=await c.from('community_event_interests_v289').select('user_id')
-        .eq('event_id',widget.event.id);
+  void _notice(String s){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));}
+  Future<void> _load()async{
+    if(_demo){if(mounted)setState(()=>loading=false);return;}
+    try{
+      final c=Supabase.instance.client;final uid=_uid;
+      final rows=List<Map<String,dynamic>>.from(await c.from('community_event_comments_v289').select('id,author_id,body,created_at').eq('event_id',widget.event.id).order('created_at'));
+      final ids=rows.map((r)=>r['author_id'].toString()).toSet().toList();
+      final ps=ids.isEmpty?<Map<String,dynamic>>[]:List<Map<String,dynamic>>.from(await c.from('profiles').select('user_id,full_name,headline,institution').inFilter('user_id',ids));
+      final pm={for(final p in ps)p['user_id'].toString():p};
+      final organizer=await c.from('profiles').select('full_name,headline,institution').eq('user_id',widget.event.organizerId).maybeSingle();
+      final ir=List<Map<String,dynamic>>.from(await c.from('community_event_interests_v289').select('user_id,message,created_at').eq('event_id',widget.event.id));
+      final memberIds=ir.map((r)=>r['user_id'].toString()).toSet().toList();
+      final memberProfiles=memberIds.isEmpty?<Map<String,dynamic>>[]:List<Map<String,dynamic>>.from(await c.from('profiles').select('user_id,full_name,headline,institution').inFilter('user_id',memberIds));
+      final mp={for(final p in memberProfiles)p['user_id'].toString():p};
+      final isSaved=uid==null?false:(await c.from('saved_community_events_v289').select('event_id').eq('event_id',widget.event.id).eq('user_id',uid).maybeSingle())!=null;
       if(!mounted)return;
       setState((){
-        comments=List<Map<String,dynamic>>.from(rows).map((r){
-          final p=pm[r['author_id'].toString()]??{};
-          return {...r,'display_name':p['full_name']??'Member','display_headline':p['headline']??p['institution']??''};
-        }).toList();
+        comments=rows.map((r){final p=pm[r['author_id'].toString()]??{};return {...r,'display_name':p['full_name']??'Member','display_headline':p['headline']??p['institution']??''};}).toList();
+        interestedMembers=ir.map((r){final p=mp[r['user_id'].toString()]??{};return {...r,'display_name':p['full_name']??'Member','display_headline':p['headline']??p['institution']??''};}).toList();
         organizerHeadline='${organizer?['headline']??organizer?['institution']??''}';
-        interested=uid!=null && interestRows.any((r)=>r['user_id']==uid);
-        loading=false;
+        interested=uid!=null&&ir.any((r)=>r['user_id']==uid);saved=isSaved;loading=false;
       });
-    } catch(e){if(mounted)setState(()=>loading=false);}
+    }catch(e){if(mounted)setState(()=>loading=false);debugPrint('Event detail load: $e');}
   }
-  Future<void> _postComment() async {
-    final body=commentController.text.trim(); final uid=Supabase.instance.client.auth.currentUser?.id;
-    if(body.isEmpty)return;
-    if(uid==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Comment karne ke liye login karein.')));return;}
+  Future<void> _postComment()async{
+    final body=commentController.text.trim();if(body.isEmpty)return;
+    final uid=_uid;if(uid==null){_notice('Comment karne ke liye login karein.');return;}
     setState(()=>sending=true);
-    try {
-      await Supabase.instance.client.from('community_event_comments_v289').insert({'event_id':widget.event.id,'author_id':uid,'body':body});
-      commentController.clear(); await _load();
-    }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Comment post nahi hua: $e')));}
-    finally{if(mounted)setState(()=>sending=false);}
+    try{await Supabase.instance.client.from('community_event_comments_v289').insert({'event_id':widget.event.id,'author_id':uid,'body':body});commentController.clear();await _load();}
+    catch(e){_notice('Comment post nahi hua: $e');}finally{if(mounted)setState(()=>sending=false);}
   }
-  Future<void> _toggleInterested() async {
-    final uid=Supabase.instance.client.auth.currentUser?.id;
-    if(uid==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Interested hone ke liye login karein.')));return;}
-    final body=TextEditingController();
-    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
-      title:Text(interested?'Interest update karein':'Aap interested kyun hain?'),
-      content:TextField(controller:body,minLines:2,maxLines:4,decoration:const InputDecoration(hintText:'Apna message / comment likhein...')),
-      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),
-        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Post & Interested'))],
-    ));
+  Future<void> _editComment(Map<String,dynamic> item)async{
+    final ctl=TextEditingController(text:'${item['body']}');
+    final value=await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Edit Comment'),content:TextField(controller:ctl,minLines:2,maxLines:5),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,ctl.text.trim()),child:const Text('Save'))]));
+    if(value==null||value.isEmpty)return;
+    try{await Supabase.instance.client.from('community_event_comments_v289').update({'body':value,'updated_at':DateTime.now().toUtc().toIso8601String()}).eq('id',item['id']).eq('author_id',_uid!);await _load();}
+    catch(e){_notice('Comment update nahi hua: $e');}
+    ctl.dispose();
+  }
+  Future<void> _deleteComment(Map<String,dynamic> item)async{
+    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Delete comment?'),content:const Text('Yeh comment permanently delete ho jayega.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Delete'))]));
     if(ok!=true)return;
-    if(body.text.trim().isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Interested hone ke liye message likhna zaroori hai.')));return;}
-    try {
-      await Supabase.instance.client.from('community_event_interests_v289').upsert({
-        'event_id':widget.event.id,'user_id':uid,'message':body.text.trim(),
-      },onConflict:'event_id,user_id');
-      await _load();
-    }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Interest save nahi hua: $e')));}
+    try{await Supabase.instance.client.from('community_event_comments_v289').delete().eq('id',item['id']).eq('author_id',_uid!);await _load();}
+    catch(e){_notice('Comment delete nahi hua: $e');}
+  }
+  Future<void> _toggleInterest()async{
+    final uid=_uid;if(uid==null){_notice('Interested hone ke liye login karein.');return;}
+    final ctl=TextEditingController();
+    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:Text(interested?'Interest update karein':'Aap interested kyun hain?'),content:TextField(controller:ctl,minLines:2,maxLines:4,decoration:const InputDecoration(hintText:'Apna message likhein...')),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Submit'))]));
+    if(ok!=true)return;if(ctl.text.trim().isEmpty){_notice('Message likhna zaroori hai.');return;}
+    try{await Supabase.instance.client.from('community_event_interests_v289').upsert({'event_id':widget.event.id,'user_id':uid,'message':ctl.text.trim()},onConflict:'event_id,user_id');await _load();}
+    catch(e){_notice('Interest save nahi hua: $e');}
+    ctl.dispose();
+  }
+  Future<void> _toggleSaved()async{
+    final uid=_uid;if(uid==null){_notice('Event save karne ke liye login karein.');return;}
+    try{
+      final c=Supabase.instance.client;
+      if(saved){await c.from('saved_community_events_v289').delete().eq('event_id',widget.event.id).eq('user_id',uid);}
+      else{await c.from('saved_community_events_v289').insert({'event_id':widget.event.id,'user_id':uid});}
+      if(mounted)setState(()=>saved=!saved);
+    }catch(e){_notice('Save status update nahi hua: $e');}
+  }
+  Future<void> _showInterested()async{
+    await showModalBottomSheet(context:context,isScrollControlled:true,showDragHandle:true,builder:(ctx)=>SizedBox(height:MediaQuery.of(ctx).size.height*.65,child:Column(children:[
+      const Padding(padding:EdgeInsets.all(16),child:Text('Interested Members',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold,color:navy))),
+      Expanded(child:interestedMembers.isEmpty?const Center(child:Text('Abhi koi interested member nahi.')):ListView.builder(itemCount:interestedMembers.length,itemBuilder:(_,i){
+        final m=interestedMembers[i];return ListTile(
+          leading:const CircleAvatar(child:Icon(Icons.person)),
+          title:Text('${m['display_name']}'),
+          subtitle:Text('${m['display_headline']}\n${m['message']}',maxLines:3,overflow:TextOverflow.ellipsis),
+          onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>EventMemberProfileScreen(userId:m['user_id'].toString()))),
+          trailing:IconButton(icon:const Icon(Icons.chat_bubble_outline),onPressed:()=>_startChat(m['user_id'].toString())));
+      }))
+    ])));
+  }
+  Future<void> _startChat(String otherId)async{
+    final uid=_uid;if(uid==null){_notice('Message karne ke liye login karein.');return;}
+    if(uid==otherId){_notice('Yeh aapki hi profile hai.');return;}
+    try{
+      final c=Supabase.instance.client;
+      final mine=List<Map<String,dynamic>>.from(await c.from('conversation_members').select('conversation_id').eq('user_id',uid));
+      final theirs=List<Map<String,dynamic>>.from(await c.from('conversation_members').select('conversation_id').eq('user_id',otherId));
+      final theirIds=theirs.map((r)=>r['conversation_id'].toString()).toSet();
+      String? cid;
+      for(final r in mine){final id=r['conversation_id'].toString();if(theirIds.contains(id)){
+        final members=await c.from('conversation_members').select('user_id').eq('conversation_id',id);
+        if(members.length==2){cid=id;break;}
+      }}
+      if(cid==null){
+        final row=await c.from('conversations').insert({'created_by':uid}).select('id').single();
+        cid=row['id'].toString();
+        await c.from('conversation_members').insert([{'conversation_id':cid,'user_id':uid},{'conversation_id':cid,'user_id':otherId}]);
+      }
+      final profile=await c.from('profiles').select('full_name,headline,institution').eq('user_id',otherId).maybeSingle()??{};
+      final name='${profile['full_name']??'Member'}';
+      final role=['${profile['headline']??''}','${profile['institution']??''}'].where((x)=>x.trim().isNotEmpty).join(' • ');
+      final chat=DemoChat(name,role.isEmpty?'सदस्य':role,'नई बातचीत शुरू करें','',0,const Color(0xFF315A86),conversationId:cid,otherUserId:otherId);
+      if(mounted)Navigator.push(context,MaterialPageRoute(builder:(_)=>SupabaseChatScreen(chat:chat)));
+    }catch(e){_notice('Chat open nahi ho saka: $e');}
+  }
+  Future<void> _deleteEvent()async{
+    if(!_owner)return;
+    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Delete Event?'),content:const Text('Event, interests aur comments delete ho jayenge.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Delete'))]));
+    if(ok!=true)return;
+    try{await Supabase.instance.client.from('community_events_v289').delete().eq('id',widget.event.id).eq('organizer_id',_uid!);if(mounted)Navigator.pop(context);}
+    catch(e){_notice('Event delete nahi hua: $e');}
   }
   @override Widget build(BuildContext context){
     final e=widget.event;
-    return Scaffold(appBar:AppBar(title:const Text('Event Details'),actions:[IconButton(onPressed:()async{
-      await SharePlus.instance.share(ShareParams(text:'${e.title}\n${e.description}\n${e.date} • ${e.location}\nOrganizer: ${e.organizer}\nSanskrit Professional Network'));
-    },icon:const Icon(Icons.share_outlined))]),
+    return Scaffold(appBar:AppBar(title:const Text('Event Details'),actions:[
+      IconButton(onPressed:_demo?null:_toggleSaved,tooltip:saved?'Unsave Event':'Save Event',icon:Icon(saved?Icons.bookmark:Icons.bookmark_border)),
+      IconButton(onPressed:()=>SharePlus.instance.share(ShareParams(text:'${e.title}\n${e.description}\n${e.date} • ${e.location}\nOrganizer: ${e.organizer}\nSanskrit Professional Network')),icon:const Icon(Icons.share_outlined)),
+      if(_owner)PopupMenuButton<String>(onSelected:(v){if(v=='edit')_editEventFromDetail();if(v=='delete')_deleteEvent();},itemBuilder:(_)=>const [PopupMenuItem(value:'edit',child:Text('Edit Event')),PopupMenuItem(value:'delete',child:Text('Delete Event'))])
+    ]),
       body:loading?const Center(child:CircularProgressIndicator(color:gold)):ListView(padding:const EdgeInsets.all(16),children:[
-        if(e.bannerUrl!=null)ClipRRect(borderRadius:BorderRadius.circular(14),child:Image.network(e.bannerUrl!,height:190,fit:BoxFit.cover)),
+        if(e.bannerUrl!=null)ClipRRect(borderRadius:BorderRadius.circular(14),child:Image.network(e.bannerUrl!,height:190,width:double.infinity,fit:BoxFit.cover)),
         Chip(label:Text(e.category),backgroundColor:gold.withOpacity(.2)),
         Text(e.title,style:const TextStyle(fontSize:23,fontWeight:FontWeight.bold,color:navy)),
         const SizedBox(height:8),Text(e.description,style:const TextStyle(height:1.5)),
-        const SizedBox(height:14),_eventInfo(Icons.calendar_month,e.date),_eventInfo(Icons.location_on_outlined,e.location),
+        const SizedBox(height:14),_info(Icons.calendar_month,e.date),_info(Icons.location_on_outlined,e.location),
         const SizedBox(height:16),const Text('Organizer',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold,color:navy)),
-        Card(child:ListTile(leading:const CircleAvatar(backgroundColor:gold,child:Icon(Icons.person,color:navy)),
-          title:Text(e.organizer),subtitle:Text(organizerHeadline),
-          trailing:TextButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const ProfessionalProfileScreen())),
-            child:const Text('Profile')))),
-        if(!e.id.startsWith('demo-'))FilledButton.tonal(onPressed:_toggleInterested,
-          child:Text(interested?'Update Interest & Comment':'I’m Interested — write a comment')),
-        const SizedBox(height:8),Text('${e.interestCount + (interested?1:0)} Interested',style:const TextStyle(color:blue,fontWeight:FontWeight.w600)),
+        Card(child:ListTile(leading:const CircleAvatar(backgroundColor:gold,child:Icon(Icons.person,color:navy)),title:Text(e.organizer),subtitle:Text(organizerHeadline),
+          trailing:Wrap(mainAxisSize:MainAxisSize.min,children:[
+            if(!_demo)TextButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>EventMemberProfileScreen(userId:e.organizerId))),child:const Text('Profile')),
+            if(!_owner&&!_demo)IconButton(onPressed:()=>_startChat(e.organizerId),icon:const Icon(Icons.chat_outlined))
+          ]))),
+        if(!_demo)FilledButton.tonal(onPressed:_toggleInterest,child:Text(interested?'Update Interest & Comment':'I’m Interested — write a comment')),
+        if(!_demo)TextButton.icon(onPressed:_showInterested,icon:const Icon(Icons.people_outline),label:Text('${interestedMembers.length} Interested Members')),
         const Divider(height:28),const Text('Discussion & Comments',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold,color:navy)),
-        if(!e.id.startsWith('demo-'))Row(children:[
-          Expanded(child:TextField(controller:commentController,minLines:1,maxLines:3,decoration:const InputDecoration(hintText:'अपना comment लिखें...'))),
-          IconButton(onPressed:sending?null:_postComment,icon:sending?const CircularProgressIndicator():const Icon(Icons.send,color:navy)),
-        ]),
+        if(!_demo)Row(children:[Expanded(child:TextField(controller:commentController,minLines:1,maxLines:3,decoration:const InputDecoration(hintText:'अपना comment लिखें...'))),IconButton(onPressed:sending?null:_postComment,icon:sending?const CircularProgressIndicator():const Icon(Icons.send,color:navy))]),
         if(comments.isEmpty)const Padding(padding:EdgeInsets.symmetric(vertical:16),child:Text('अभी कोई comment नहीं है।')),
-        ...comments.map((c)=>ListTile(contentPadding:EdgeInsets.zero,leading:const CircleAvatar(child:Icon(Icons.person)),
-          title:Text('${c['display_name']}'),subtitle:Text('${c['body']}'))),
-        if(e.id.startsWith('demo-'))const Text('Demo event: publish a real event to enable backend comments and interest.',style:TextStyle(color:Colors.black54,fontSize:12)),
-      ]),
-    );
+        ...comments.map((c)=>ListTile(contentPadding:EdgeInsets.zero,leading:const CircleAvatar(child:Icon(Icons.person)),title:Text('${c['display_name']}'),subtitle:Text('${c['body']}'),
+          trailing:c['author_id']==_uid?PopupMenuButton<String>(onSelected:(v){if(v=='edit')_editComment(c);if(v=='delete')_deleteComment(c);},itemBuilder:(_)=>const [PopupMenuItem(value:'edit',child:Text('Edit')),PopupMenuItem(value:'delete',child:Text('Delete'))]):null)),
+        if(_demo)const Text('Demo event: publish a real event to enable backend actions.',style:TextStyle(color:Colors.black54,fontSize:12)),
+      ]));
   }
-  Widget _eventInfo(IconData icon,String text)=>Padding(padding:const EdgeInsets.symmetric(vertical:4),child:Row(children:[Icon(icon,color:blue,size:18),const SizedBox(width:8),Expanded(child:Text(text))]));
+  Future<void> _editEventFromDetail()async{
+    final e=widget.event;
+    final title=TextEditingController(text:e.title),category=TextEditingController(text:e.category),date=TextEditingController(text:e.rawDate??e.date),location=TextEditingController(text:e.location),description=TextEditingController(text:e.description);
+    String? banner=e.bannerUrl;
+    await showDialog(context:context,builder:(ctx)=>AlertDialog(title:const Text('Edit Event'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+      TextField(controller:title,decoration:const InputDecoration(labelText:'Title')),TextField(controller:category,decoration:const InputDecoration(labelText:'Category')),
+      TextField(controller:date,decoration:const InputDecoration(labelText:'Date (YYYY-MM-DD)')),TextField(controller:location,decoration:const InputDecoration(labelText:'Location')),
+      TextField(controller:description,minLines:3,maxLines:5,decoration:const InputDecoration(labelText:'Description')),
+      if(banner!=null)ClipRRect(borderRadius:BorderRadius.circular(8),child:Image.network(banner!,height:90,width:double.infinity,fit:BoxFit.cover)),
+      OutlinedButton.icon(onPressed:()async{
+        final picked=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:85,maxWidth:1600);
+        if(picked==null)return;
+        try{
+          final bytes=await picked.readAsBytes();final ext=picked.name.split('.').last.toLowerCase();
+          final safe=['jpg','jpeg','png','webp'].contains(ext)?ext:'jpg';
+          final path='${_uid}/events/${DateTime.now().microsecondsSinceEpoch}_banner.$safe';
+          await Supabase.instance.client.storage.from('post-media').uploadBinary(path,bytes,
+            fileOptions:FileOptions(contentType:safe=='png'?'image/png':safe=='webp'?'image/webp':'image/jpeg'));
+          banner=Supabase.instance.client.storage.from('post-media').getPublicUrl(path);
+        }catch(err){_notice('Banner upload failed: $err');}
+      },icon:const Icon(Icons.image_outlined),label:const Text('Change Banner'))
+    ])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),FilledButton(onPressed:()async{
+      if(DateTime.tryParse(date.text.trim())==null||title.text.trim().isEmpty||description.text.trim().isEmpty){_notice('Required fields aur valid date bharein.');return;}
+      try{await Supabase.instance.client.from('community_events_v289').update({'title':title.text.trim(),'category':category.text.trim(),'event_date':date.text.trim(),'location':location.text.trim(),'description':description.text.trim(),'banner_url':banner,'updated_at':DateTime.now().toUtc().toIso8601String()}).eq('id',e.id).eq('organizer_id',_uid!);if(ctx.mounted)Navigator.pop(ctx);if(mounted){Navigator.pop(context);}}
+      catch(err){_notice('Event update nahi hua: $err');}
+    },child:const Text('Save'))]));
+    title.dispose();category.dispose();date.dispose();location.dispose();description.dispose();
+  }
+  Widget _info(IconData icon,String value)=>Padding(padding:const EdgeInsets.symmetric(vertical:4),child:Row(children:[Icon(icon,color:blue,size:18),const SizedBox(width:8),Expanded(child:Text(value))]));
+}
+
+class EventMemberProfileScreen extends StatefulWidget{
+  final String userId;
+  const EventMemberProfileScreen({super.key,required this.userId});
+  @override State<EventMemberProfileScreen> createState()=>_EventMemberProfileScreenState();
+}
+class _EventMemberProfileScreenState extends State<EventMemberProfileScreen>{
+  Map<String,dynamic>? profile;bool loading=true;
+  @override void initState(){super.initState();_load();}
+  Future<void> _load()async{
+    try{final p=await Supabase.instance.client.from('profiles').select('user_id,full_name,headline,institution,location,about,avatar_url,skills,education,experience,publications').eq('user_id',widget.userId).maybeSingle();if(mounted)setState(() { profile=p; loading=false; });}
+    catch(e){if(mounted)setState(()=>loading=false);}
+  }
+  Future<void> _message()async{
+    final uid=Supabase.instance.client.auth.currentUser?.id;if(uid==null)return;
+    try{
+      final c=Supabase.instance.client;
+      final mine=await c.from('conversation_members').select('conversation_id').eq('user_id',uid);
+      final theirs=await c.from('conversation_members').select('conversation_id').eq('user_id',widget.userId);
+      final theirsIds=theirs.map((r)=>'${r['conversation_id']}').toSet();String? cid;
+      for(final r in mine){final id='${r['conversation_id']}';if(theirsIds.contains(id)){final ms=await c.from('conversation_members').select('user_id').eq('conversation_id',id);if(ms.length==2){cid=id;break;}}}
+      if(cid==null){final r=await c.from('conversations').insert({'created_by':uid}).select('id').single();cid='${r['id']}';await c.from('conversation_members').insert([{'conversation_id':cid,'user_id':uid},{'conversation_id':cid,'user_id':widget.userId}]);}
+      final p=profile??{};final chat=DemoChat('${p['full_name']??'Member'}','${p['headline']??p['institution']??'सदस्य'}','नई बातचीत शुरू करें','',0,const Color(0xFF315A86),conversationId:cid,otherUserId:widget.userId);
+      if(mounted)Navigator.push(context,MaterialPageRoute(builder:(_)=>SupabaseChatScreen(chat:chat)));
+    }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Chat open nahi ho saka: $e')));}
+  }
+  @override Widget build(BuildContext context){
+    final p=profile??{};
+    return Scaffold(appBar:AppBar(title:const Text('Professional Profile')),body:loading?const Center(child:CircularProgressIndicator(color:gold)):profile==null?const Center(child:Text('Profile available nahi hai.')):ListView(padding:const EdgeInsets.all(16),children:[
+      CircleAvatar(radius:42,backgroundColor:navy,backgroundImage:p['avatar_url']!=null?NetworkImage('${p['avatar_url']}'):null,child:p['avatar_url']==null?const Icon(Icons.person,color:gold,size:40):null),
+      const SizedBox(height:12),Center(child:Text('${p['full_name']??'Member'}',style:const TextStyle(fontSize:22,fontWeight:FontWeight.bold,color:navy))),
+      Center(child:Text('${p['headline']??''}',textAlign:TextAlign.center)),Center(child:Text('${p['institution']??''}')),
+      if('${p['location']??''}'.isNotEmpty)Center(child:Text('${p['location']}')),
+      if(Supabase.instance.client.auth.currentUser?.id!=widget.userId)Padding(padding:const EdgeInsets.symmetric(vertical:14),child:FilledButton.icon(onPressed:_message,icon:const Icon(Icons.chat),label:const Text('Message'))),
+      if('${p['about']??''}'.isNotEmpty)_section('About','${p['about']}'),
+      if(p['skills']!=null)_section('Skills','${p['skills']}'),
+      if(p['education']!=null)_section('Education','${p['education']}'),
+      if(p['experience']!=null)_section('Experience','${p['experience']}'),
+      if(p['publications']!=null)_section('Publications','${p['publications']}'),
+    ]));
+  }
+  Widget _section(String title,String value)=>Card(margin:const EdgeInsets.only(top:12),child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:const TextStyle(fontWeight:FontWeight.bold,color:navy)),const SizedBox(height:6),Text(value)])));
 }
 
 class SanskritAIAssistantScreen extends StatefulWidget {
