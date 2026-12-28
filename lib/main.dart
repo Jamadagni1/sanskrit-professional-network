@@ -970,11 +970,7 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  // GUEST / DEMO LOGIN
-  void _continueAsGuest() {
-    _showMessage('Guest Mode: Aap Demo Mode mein continue kar rahe hain.');
-    _openHome();
-  }
+  // V31: Guest access is disabled; all member actions require Supabase Auth.
 
   // GOOGLE LOGIN THROUGH SUPABASE OAUTH
   Future<void> _googleSignIn() async {
@@ -1010,9 +1006,8 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _submit() async {
     if (!SupabaseConfig.isConfigured) {
       _showMessage(
-        'Supabase connect nahi hai. Demo Login jaari rahega.',
+        'Supabase connection configure nahi hai. App owner ko publishable key configure karni hogi.',
       );
-      _openHome();
       return;
     }
 
@@ -1274,39 +1269,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
             const SizedBox(height: 18),
 
-            Row(
-              children: const [
-                Expanded(child: Divider()),
-                Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 12),
-                  child: Text(
-                    'OR',
-                    style: TextStyle(color: Colors.grey),
-                  ),
-                ),
-                Expanded(child: Divider()),
-              ],
-            ),
-
-            const SizedBox(height: 18),
-
-            SizedBox(
-              height: 52,
-              child: OutlinedButton.icon(
-                onPressed: busy ? null : _continueAsGuest,
-                icon: const Icon(Icons.person_outline),
-                label: const Text(
-                  'Continue as Guest',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: navy,
-                  side: const BorderSide(color: navy),
-                ),
-              ),
-            ),
+            const SizedBox(height: 10),
           ],
 
           const SizedBox(height: 18),
@@ -1314,7 +1277,7 @@ class _LoginScreenState extends State<LoginScreen> {
           Text(
             SupabaseConfig.isConfigured
                 ? 'Secure account powered by Supabase Auth.'
-                : 'App abhi Demo Mode mein chalega.',
+                : 'Sign in ke liye Supabase connection zaroori hai.',
             textAlign: TextAlign.center,
             style: const TextStyle(
               color: Colors.black54,
