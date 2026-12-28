@@ -4357,74 +4357,114 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   Future<void> _openNotificationDestination(DemoNotificationData item) async {
-    if (!usingSupabase || !item.type.toLowerCase().contains('message')) return;
-    final user = Supabase.instance.client.auth.currentUser;
-    final relatedId = item.relatedId;
-    if (user == null || relatedId == null || relatedId.isEmpty) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('इस notification से जुड़ी Chat जानकारी उपलब्ध नहीं है।')));
-      return;
+    if (!usingSupabase) return;
+    final client = Supabase.instance.client;
+    final user = client.auth.currentUser;
+    if (user == null) return;
+    final type = item.type.toLowerCase().replaceAll('-', '_').replaceAll(' ', '_');
+    final relatedId = item.relatedId?.trim();
+
+    Future<void> openProfile(String profileId) async {
+      final rows = await client.from('profiles')
+          .select('user_id,full_name,headline,institution,location,about')
+          .eq('user_id', profileId).limit(1);
+      if (rows.isEmpty) throw Exception('संबंधित Profile नहीं मिली।');
+      final row = Map<String, dynamic>.from(rows.first);
+      final person = NetworkPerson(
+        row['full_name']?.toString().trim().isNotEmpty == true
+            ? row['full_name'].toString().trim() : 'Network Member',
+        row['headline']?.toString() ?? '',
+        row['institution']?.toString() ?? '',
+        row['about']?.toString() ?? '',
+        row['location']?.toString() ?? '',
+        userId: row['user_id']?.toString(),
+      );
+      if (!mounted) return;
+      await Navigator.push(context, MaterialPageRoute(
+        builder: (_) => PublicProfessionalProfileScreen(person: person)));
     }
 
     try {
-      final client = Supabase.instance.client;
-      String? conversationId;
-
-      // Message notifications may store either the conversation ID or message ID.
-      final messageRows = await client.from('messages')
-          .select('conversation_id')
-          .eq('id', relatedId)
-          .limit(1);
-      if (messageRows.isNotEmpty) {
-        conversationId = messageRows.first['conversation_id'].toString();
-      } else {
-        final conversationRows = await client.from('conversations')
-            .select('id')
-            .eq('id', relatedId)
-            .limit(1);
-        if (conversationRows.isNotEmpty) conversationId = relatedId;
-      }
-
-      if (conversationId == null) {
-        throw Exception('Conversation नहीं मिली।');
-      }
-
-      final memberRows = await client.from('conversation_members')
-          .select('user_id')
-          .eq('conversation_id', conversationId)
-          .neq('user_id', user.id)
-          .limit(1);
-      final otherId = memberRows.isEmpty ? null : memberRows.first['user_id'].toString();
-
-      String name = 'Member';
-      String role = 'Sanskrit Network member';
-      if (otherId != null) {
-        final profileRows = await client.from('profiles')
-            .select('full_name,headline,institution')
-            .eq('user_id', otherId)
-            .limit(1);
-        if (profileRows.isNotEmpty) {
-          final profile = profileRows.first;
-          name = (profile['full_name']?.toString().trim().isNotEmpty == true)
-              ? profile['full_name'].toString().trim() : name;
-          role = [
-            profile['headline']?.toString() ?? '',
-            profile['institution']?.toString() ?? '',
-          ].where((value) => value.trim().isNotEmpty).join(' • ');
-          if (role.isEmpty) role = 'Sanskrit Network member';
+      // Message notifications store the conversation ID in related_id.
+      if (type.contains('message') || type.contains('chat')) {
+        if (relatedId == null || relatedId.isEmpty) throw Exception('Chat की जानकारी उपलब्ध नहीं है।');
+        String? conversationId;
+        final messageRows = await client.from('messages')
+            .select('conversation_id').eq('id', relatedId).limit(1);
+        if (messageRows.isNotEmpty) {
+          conversationId = messageRows.first['conversation_id'].toString();
+        } else {
+          final conversationRows = await client.from('conversations')
+              .select('id').eq('id', relatedId).limit(1);
+          if (conversationRows.isNotEmpty) conversationId = relatedId;
         }
+        if (conversationId == null) throw Exception('Conversation नहीं मिली।');
+        final memberRows = await client.from('conversation_members')
+            .select('user_id').eq('conversation_id', conversationId)
+            .neq('user_id', user.id).limit(1);
+        final otherId = memberRows.isEmpty ? null : memberRows.first['user_id'].toString();
+        String name = 'Member';
+        String role = 'Sanskrit Network member';
+        if (otherId != null) {
+          final profileRows = await client.from('profiles')
+              .select('full_name,headline,institution').eq('user_id', otherId).limit(1);
+          if (profileRows.isNotEmpty) {
+            final profile = profileRows.first;
+            name = profile['full_name']?.toString().trim().isNotEmpty == true
+                ? profile['full_name'].toString().trim() : name;
+            role = [profile['headline']?.toString() ?? '', profile['institution']?.toString() ?? '']
+                .where((v) => v.trim().isNotEmpty).join(' • ');
+            if (role.isEmpty) role = 'Sanskrit Network member';
+          }
+        }
+        if (!mounted) return;
+        await Navigator.push(context, MaterialPageRoute(builder: (_) => SupabaseChatScreen(
+          chat: DemoChat(name, role, item.message, '', 0, navy,
+              conversationId: conversationId, otherUserId: otherId))));
+        return;
       }
 
-      if (!mounted) return;
-      await Navigator.push(context, MaterialPageRoute(
-        builder: (_) => SupabaseChatScreen(chat: DemoChat(
-          name, role, item.message, '', 0, navy,
-          conversationId: conversationId, otherUserId: otherId,
-        )),
-      ));
+      // A profile-share notification should carry the shared member's auth UID.
+      if (type.contains('profile') || type.contains('share_profile')) {
+        if (relatedId == null || relatedId.isEmpty) throw Exception('Shared Profile की जानकारी उपलब्ध नहीं है।');
+        await openProfile(relatedId);
+        return;
+      }
+
+      // Connection request/accepted notifications reference a row in connections.
+      if (type.contains('connection')) {
+        if (relatedId != null && relatedId.isNotEmpty) {
+          final rows = await client.from('connections')
+              .select('requester_id,receiver_id,status').eq('id', relatedId).limit(1);
+          if (rows.isNotEmpty) {
+            final row = rows.first;
+            final otherId = row['requester_id'].toString() == user.id
+                ? row['receiver_id'].toString() : row['requester_id'].toString();
+            // Open the member profile for a direct, useful destination; Connections
+            // remains one tap away from the profile's network controls.
+            try { await openProfile(otherId); return; } catch (_) { /* fallback below */ }
+          }
+        }
+        if (!mounted) return;
+        await Navigator.push(context, MaterialPageRoute(builder: (_) => const ConnectionsScreen()));
+        return;
+      }
+
+      // Job application and job status notifications open the Jobs area.
+      if (type.contains('job') || type.contains('application')) {
+        if (!mounted) return;
+        await Navigator.push(context, MaterialPageRoute(builder: (_) => const JobsScreen()));
+        return;
+      }
+
+      // Post/comment/like notifications return the user to the community feed.
+      if (type.contains('post') || type.contains('comment') || type.contains('like')) {
+        if (!mounted) return;
+        await Navigator.push(context, MaterialPageRoute(builder: (_) => const HomeFeedScreen()));
+      }
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Chat नहीं खुल सकी: $e')));
+        SnackBar(content: Text('Notification नहीं खुल सकी: $e')));
     }
   }
 
