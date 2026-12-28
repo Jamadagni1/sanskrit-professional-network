@@ -142,6 +142,7 @@ class DemoNotificationData {
   final String message;
   final String type;
   final DateTime createdAt;
+  final String? relatedId;
   bool isRead;
   DemoNotificationData({
     required this.id,
@@ -149,6 +150,7 @@ class DemoNotificationData {
     required this.message,
     required this.type,
     DateTime? createdAt,
+    this.relatedId,
     this.isRead = false,
   }) : createdAt = createdAt ?? DateTime.now();
 }
@@ -1561,6 +1563,14 @@ class _MessagesScreenState extends State<MessagesScreen> {
       final loaded = <DemoChat>[];
       for (final membership in memberships) {
         final conversationId = membership['conversation_id'] as String;
+        // Opening the Messages inbox confirms that incoming messages reached this account.
+        try {
+          await client.rpc('mark_conversation_messages_delivered', params: {
+            'p_conversation_id': conversationId,
+          });
+        } catch (e) {
+          debugPrint('Delivered receipt update failed: $e');
+        }
         final members = await client.from('conversation_members')
             .select('user_id, profiles(full_name,headline,institution)')
             .eq('conversation_id', conversationId);
@@ -1768,6 +1778,7 @@ class SupabaseChatScreen extends StatefulWidget {
   const SupabaseChatScreen({super.key, required this.chat});
   @override State<SupabaseChatScreen> createState() => _SupabaseChatScreenState();
 }
+
 class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
   final controller = TextEditingController();
   final scrollController = ScrollController();
@@ -1777,38 +1788,67 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
   bool sending = false;
   String? error;
 
-  @override void initState() {
+  SupabaseClient get _client => Supabase.instance.client;
+  String get _conversationId => widget.chat.conversationId!;
+
+  @override
+  void initState() {
     super.initState();
     _loadMessages();
-    channel = Supabase.instance.client.channel('chat-${widget.chat.conversationId}')
+    channel = _client.channel('chat-$_conversationId')
       ..onPostgresChanges(
         event: PostgresChangeEvent.insert,
         schema: 'public', table: 'messages',
         filter: PostgresChangeFilter(
           type: PostgresChangeFilterType.eq,
-          column: 'conversation_id', value: widget.chat.conversationId!),
+          column: 'conversation_id', value: _conversationId),
         callback: (payload) {
           _addRow(payload.newRecord);
+          if (payload.newRecord['sender_id']?.toString() !=
+              _client.auth.currentUser?.id) {
+            _markIncomingDeliveredAndRead();
+          }
         },
+      )
+      ..onPostgresChanges(
+        event: PostgresChangeEvent.update,
+        schema: 'public', table: 'messages',
+        filter: PostgresChangeFilter(
+          type: PostgresChangeFilterType.eq,
+          column: 'conversation_id', value: _conversationId),
+        callback: (payload) => _updateReceipt(payload.newRecord),
       )
       ..subscribe();
   }
 
   void _addRow(Map<String, dynamic> row) {
     final id = row['id']?.toString();
-    if (id == null || messages.any((m) => m.id == id)) return;
+    if (id == null) return;
+    final index = messages.indexWhere((m) => m.id == id);
     final senderId = row['sender_id']?.toString();
-    final currentId = Supabase.instance.client.auth.currentUser?.id;
+    final currentId = _client.auth.currentUser?.id;
     final created = DateTime.tryParse(row['created_at']?.toString() ?? '')?.toLocal();
+    final deliveredAt = row['delivered_at']?.toString();
+    final readAt = row['read_at']?.toString();
+
+    final message = ChatMessage(
+      row['body']?.toString() ?? '',
+      created == null ? '' : TimeOfDay.fromDateTime(created).format(context),
+      senderId == currentId,
+      id: id,
+      createdAt: created,
+      delivered: deliveredAt != null,
+      read: readAt != null,
+    );
+
     if (!mounted) return;
     setState(() {
-      messages.add(ChatMessage(
-        row['body']?.toString() ?? '',
-        created == null ? '' : TimeOfDay.fromDateTime(created).format(context),
-        senderId == currentId,
-        id: id,
-        createdAt: created,
-      ));
+      if (index >= 0) {
+        messages[index].delivered = message.delivered;
+        messages[index].read = message.read;
+      } else {
+        messages.add(message);
+      }
       messages.sort((a, b) => (a.createdAt ?? DateTime(2000))
           .compareTo(b.createdAt ?? DateTime(2000)));
       if (messages.isNotEmpty) {
@@ -1817,33 +1857,62 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
       }
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (scrollController.hasClients) scrollController.animateTo(
-        scrollController.position.maxScrollExtent,
-        duration: const Duration(milliseconds: 220), curve: Curves.easeOut);
+      if (scrollController.hasClients) {
+        scrollController.animateTo(
+          scrollController.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOut,
+        );
+      }
+    });
+  }
+
+  void _updateReceipt(Map<String, dynamic> row) {
+    final id = row['id']?.toString();
+    if (id == null || !mounted) return;
+    final index = messages.indexWhere((m) => m.id == id);
+    if (index < 0) return;
+    setState(() {
+      messages[index].delivered = row['delivered_at'] != null;
+      messages[index].read = row['read_at'] != null;
     });
   }
 
   Future<void> _loadMessages() async {
     try {
-      final rows = await Supabase.instance.client.from('messages')
-        .select('id,body,sender_id,created_at')
-        .eq('conversation_id', widget.chat.conversationId!)
+      final rows = await _client.from('messages')
+        .select('id,body,sender_id,created_at,delivered_at,read_at')
+        .eq('conversation_id', _conversationId)
         .order('created_at');
-      for (final row in rows) { _addRow(Map<String, dynamic>.from(row)); }
+      for (final row in rows) {
+        _addRow(Map<String, dynamic>.from(row));
+      }
       if (mounted) setState(() { loading = false; error = null; });
+      await _markIncomingDeliveredAndRead();
     } catch (e) {
       if (mounted) setState(() { loading = false; error = e.toString(); });
     }
   }
 
+  Future<void> _markIncomingDeliveredAndRead() async {
+    try {
+      await _client.rpc('mark_conversation_messages_read', params: {
+        'p_conversation_id': _conversationId,
+      });
+    } catch (e) {
+      // Keep the conversation usable if receipt RPC has not been installed yet.
+      debugPrint('Message receipt update failed: $e');
+    }
+  }
+
   Future<void> _sendMessage() async {
     final text = controller.text.trim();
-    final user = Supabase.instance.client.auth.currentUser;
+    final user = _client.auth.currentUser;
     if (text.isEmpty || user == null || sending) return;
     setState(() => sending = true);
     try {
-      await Supabase.instance.client.from('messages').insert({
-        'conversation_id': widget.chat.conversationId,
+      await _client.from('messages').insert({
+        'conversation_id': _conversationId,
         'sender_id': user.id,
         'body': text,
       });
@@ -1856,8 +1925,19 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
     }
   }
 
+  Widget _receipt(ChatMessage message) {
+    if (!message.mine) return const SizedBox.shrink();
+    if (message.read) {
+      return const Icon(Icons.done_all, size: 15, color: Color(0xFF42A5F5));
+    }
+    if (message.delivered) {
+      return const Icon(Icons.done_all, size: 15, color: Colors.white60);
+    }
+    return const Icon(Icons.check, size: 15, color: Colors.white60);
+  }
+
   @override void dispose() {
-    if (channel != null) Supabase.instance.client.removeChannel(channel!);
+    if (channel != null) _client.removeChannel(channel!);
     controller.dispose();
     scrollController.dispose();
     super.dispose();
@@ -1894,7 +1974,11 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
                   Align(alignment: Alignment.centerLeft,
                     child: Text(m.text, style: TextStyle(color: m.mine ? Colors.white : navy, fontSize: 14))),
                   const SizedBox(height: 4),
-                  Text(m.time, style: TextStyle(color: m.mine ? Colors.white60 : Colors.black38, fontSize: 9)),
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    Text(m.time, style: TextStyle(color: m.mine ? Colors.white60 : Colors.black38, fontSize: 9)),
+                    if (m.mine) const SizedBox(width: 4),
+                    if (m.mine) _receipt(m),
+                  ]),
                 ]),
               ));
           })),
@@ -3606,7 +3690,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     setState(() => loading = true);
     try {
       final rows = await client.from('notifications')
-          .select('id,title,body,notification_type,is_read,created_at')
+          .select('id,title,body,notification_type,related_id,is_read,created_at')
           .eq('user_id', user.id)
           .order('created_at', ascending: false)
           .limit(100);
@@ -3617,6 +3701,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           title: row['title']?.toString() ?? 'सूचना',
           message: row['body']?.toString() ?? '',
           type: row['notification_type']?.toString() ?? 'general',
+          relatedId: row['related_id']?.toString(),
           createdAt: DateTime.tryParse(row['created_at']?.toString() ?? '')?.toLocal(),
           isRead: row['is_read'] == true,
         );
@@ -3648,6 +3733,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 title: row['title']?.toString() ?? 'सूचना',
                 message: row['body']?.toString() ?? '',
                 type: row['notification_type']?.toString() ?? 'general',
+                relatedId: row['related_id']?.toString(),
                 createdAt: DateTime.tryParse(row['created_at']?.toString() ?? '')?.toLocal(),
                 isRead: row['is_read'] == true,
               ));
@@ -3681,6 +3767,78 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('सूचना अपडेट नहीं हुई: $e')));
+    }
+  }
+
+  Future<void> _openNotificationDestination(DemoNotificationData item) async {
+    if (!usingSupabase || !item.type.toLowerCase().contains('message')) return;
+    final user = Supabase.instance.client.auth.currentUser;
+    final relatedId = item.relatedId;
+    if (user == null || relatedId == null || relatedId.isEmpty) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('इस notification से जुड़ी Chat जानकारी उपलब्ध नहीं है।')));
+      return;
+    }
+
+    try {
+      final client = Supabase.instance.client;
+      String? conversationId;
+
+      // Message notifications may store either the conversation ID or message ID.
+      final messageRows = await client.from('messages')
+          .select('conversation_id')
+          .eq('id', relatedId)
+          .limit(1);
+      if (messageRows.isNotEmpty) {
+        conversationId = messageRows.first['conversation_id'].toString();
+      } else {
+        final conversationRows = await client.from('conversations')
+            .select('id')
+            .eq('id', relatedId)
+            .limit(1);
+        if (conversationRows.isNotEmpty) conversationId = relatedId;
+      }
+
+      if (conversationId == null) {
+        throw Exception('Conversation नहीं मिली।');
+      }
+
+      final memberRows = await client.from('conversation_members')
+          .select('user_id')
+          .eq('conversation_id', conversationId)
+          .neq('user_id', user.id)
+          .limit(1);
+      final otherId = memberRows.isEmpty ? null : memberRows.first['user_id'].toString();
+
+      String name = 'Member';
+      String role = 'Sanskrit Network member';
+      if (otherId != null) {
+        final profileRows = await client.from('profiles')
+            .select('full_name,headline,institution')
+            .eq('user_id', otherId)
+            .limit(1);
+        if (profileRows.isNotEmpty) {
+          final profile = profileRows.first;
+          name = (profile['full_name']?.toString().trim().isNotEmpty == true)
+              ? profile['full_name'].toString().trim() : name;
+          role = [
+            profile['headline']?.toString() ?? '',
+            profile['institution']?.toString() ?? '',
+          ].where((value) => value.trim().isNotEmpty).join(' • ');
+          if (role.isEmpty) role = 'Sanskrit Network member';
+        }
+      }
+
+      if (!mounted) return;
+      await Navigator.push(context, MaterialPageRoute(
+        builder: (_) => SupabaseChatScreen(chat: DemoChat(
+          name, role, item.message, '', 0, navy,
+          conversationId: conversationId, otherUserId: otherId,
+        )),
+      ));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Chat नहीं खुल सकी: $e')));
     }
   }
 
@@ -3784,7 +3942,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                             trailing: n.isRead
                                 ? const Icon(Icons.check, color: Colors.black26)
                                 : const Icon(Icons.circle, size: 9, color: blue),
-                            onTap: () => _markRead(n),
+                            onTap: () async {
+                              await _markRead(n);
+                              await _openNotificationDestination(n);
+                            },
                           ),
                         );
                       },
