@@ -48,26 +48,30 @@ jobs:
 
           content = path.read_text()
 
-          patterns = [
-              r'(?m)^(\s*compileSdk\s*=\s*)[^\n]+',
-              r'(?m)^(\s*compileSdkVersion\s+)[^\n]+',
-              r'(?m)^(\s*compileSdk\s+)[^\n]+'
-          ]
+          pattern = r'(?m)^(\s*)compileSdk(?:Version)?\b.*$'
 
-          updated = content
-          count = 0
+          replacement = (
+              r'\1compileSdk = 36'
+              if path.suffix == ".kts"
+              else r'\1compileSdk 36'
+          )
 
-          for pattern in patterns:
-              updated, replacements = re.subn(
-                  pattern, r'\g<1>36', updated, count=1
-              )
-              count += replacements
+          updated, count = re.subn(
+              pattern,
+              replacement,
+              content,
+              count=1
+          )
 
           if count == 0:
-              raise SystemExit("App compileSdk setting not found!")
+              raise SystemExit("App compileSdk declaration not found!")
 
           path.write_text(updated)
-          print("App compileSdk set to 36.")
+
+          print("App compileSdk configured:")
+          for line in updated.splitlines():
+              if "compileSdk" in line:
+                  print(line.strip())
           PY
 
       - name: Configure Google Login Deep Link
@@ -168,7 +172,7 @@ jobs:
 
                   indent, setting, remainder = match.groups()
 
-                  if "=" in remainder:
+                  if picker.suffix == ".kts":
                       lines[index] = f"{indent}{setting} = 36"
                   else:
                       lines[index] = f"{indent}{setting} 36"
