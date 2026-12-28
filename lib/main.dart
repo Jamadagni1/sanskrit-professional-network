@@ -78,12 +78,12 @@ const cream = Color(0xFFFFF9EC);
 // -----------------------------------------------------------------------------
 // V11 DATA ARCHITECTURE
 // UI screens should depend on AppDataSource, not directly on Firebase/API code.
-// For this demo build, DemoDataSource is active. Supabase is the selected backend; switch only after connection and repository migration.
+// DemoDataSource remains the app-wide repository source. Some authenticated screens use Supabase directly; do not treat every feature as backend-persistent.
 // Existing V9/V10 screens are intentionally preserved in this version.
 // -----------------------------------------------------------------------------
 class AppConfig {
   AppConfig._();
-  // Keep true until Supabase project, SQL schema, RLS, and feature repositories are verified.
+  // Keep true until all feature repositories, SQL schema, RLS, storage and end-to-end tests are verified.
   static const bool useDemoData = true;
   static String get dataMode => useDemoData ? 'Demo Mode' : 'Backend Mode';
 }
@@ -2388,7 +2388,13 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
     editController.dispose();
     if (updated == null || updated.isEmpty || updated == message.text) return;
     try {
-      await _client.from('messages').update({'body': updated}).eq('id', message.id!).eq('sender_id', _client.auth.currentUser!.id);
+      final saved = await _client.from('messages')
+          .update({'body': updated})
+          .eq('id', message.id!)
+          .eq('sender_id', _client.auth.currentUser!.id)
+          .select('id')
+          .maybeSingle();
+      if (saved == null) throw Exception('Database permission denied or message not found.');
       if (mounted) setState(() => message.text = updated);
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Message edit nahi hua: $e')));
@@ -2404,7 +2410,18 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
     ));
     if (confirm != true) return;
     try {
-      await _client.from('messages').update({'body': 'यह संदेश हटा दिया गया', 'attachment_url': null, 'attachment_type': null, 'attachment_name': null}).eq('id', message.id!).eq('sender_id', _client.auth.currentUser!.id);
+      final saved = await _client.from('messages')
+          .update({
+            'body': 'यह संदेश हटा दिया गया',
+            'attachment_url': null,
+            'attachment_type': null,
+            'attachment_name': null,
+          })
+          .eq('id', message.id!)
+          .eq('sender_id', _client.auth.currentUser!.id)
+          .select('id')
+          .maybeSingle();
+      if (saved == null) throw Exception('Database permission denied or message not found.');
       if (mounted) setState(() { message.text = 'यह संदेश हटा दिया गया'; message.deletedForEveryone = true; });
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Message delete nahi hua: $e')));
@@ -5876,9 +5893,30 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
       );
       return;
     }
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Wrap(
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined, color: navy),
+              title: const Text('Take a photo'),
+              onTap: () => Navigator.pop(sheetContext, ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined, color: navy),
+              title: const Text('Choose from gallery'),
+              onTap: () => Navigator.pop(sheetContext, ImageSource.gallery),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (source == null) return;
     final picker = ImagePicker();
     final file = await picker.pickImage(
-      source: ImageSource.gallery,
+      source: source,
       imageQuality: 88,
       maxWidth: cover ? 1800 : 1200,
     );
@@ -6279,7 +6317,9 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
       actions: [IconButton(tooltip: tr('Share Profile'), onPressed: _shareMyProfile, icon: const Icon(Icons.share_outlined))]),
     body: ListView(children: [
       if (_mediaUploading) const LinearProgressIndicator(color: gold, minHeight: 3),
-      Stack(clipBehavior: Clip.none, children: [
+      SizedBox(
+        height: 187,
+        child: Stack(clipBehavior: Clip.none, children: [
         GestureDetector(
           onTap: _showCoverPreview,
           child: Container(
@@ -6295,7 +6335,7 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
           ),
         ),
         Positioned(
-          left: 20, bottom: -42,
+          left: 20, bottom: 0,
           child: GestureDetector(
             onTap: () => _showAvatarPreview(name),
             onLongPress: _mediaUploading ? null : () => _pickProfileImage(cover: false),
@@ -6336,8 +6376,8 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
             ),
           ),
         ),
-      ]),
-      SizedBox(height: 52),
+      ])),
+      SizedBox(height: 10),
       Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(name, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: navy)),
         SizedBox(height: 4), Text(headline, style: const TextStyle(fontSize: 14, color: Colors.black87)),
