@@ -1,4 +1,4 @@
-// V32.2 — Public profile Connections and Posts navigation fixed; V32.0 features retained
+// V33.0 — Badge trust hardening, Connections navigation and count/list consistency; V32.2 features retained
 import 'dart:async';
 import 'dart:typed_data';
 import 'dart:io' as io;
@@ -3126,7 +3126,7 @@ class NetworkPerson {
       {String badgeType = '', this.connected = false, this.following = false,
        this.followsMe = false, this.userId, this.avatarUrl, this.coverUrl,
        this.connectionId, this.connectionStatus = 'none'})
-      : badgeType = badgeType.isNotEmpty ? badgeType : badgeTypeForDesignation(role);
+      : badgeType = badgeType;
 }
 /// Opens a public profile from any feature using the shared demo directory.
 /// If the person is not yet in the directory, a lightweight demo profile is created.
@@ -3156,7 +3156,7 @@ Future<void> _openPublicProfileFromAnywhere(
         row['about']?.toString() ?? expertise,
         row['location']?.toString() ?? location,
         userId: row['user_id']?.toString(),
-        badgeType: badgeTypeForDesignation('${row['headline'] ?? ''} ${row['role'] ?? ''}'),
+        badgeType: '',
         avatarUrl: row['avatar_url']?.toString(),
         coverUrl: row['cover_url']?.toString(),
       );
@@ -3189,12 +3189,12 @@ Future<void> _openPublicProfileFromAnywhere(
   final directory = _repositoryList<NetworkPerson>(
     AppRepositories.instance.connections,
     [
-      NetworkPerson('डॉ. आर्या शर्मा', 'सहायक प्राध्यापक', 'काशी हिन्दू विश्वविद्यालय', 'संस्कृत साहित्य • काव्यशास्त्र', 'वाराणसी', badgeType: VerifiedBadgeStyle.academic, connected: true, following: true, followsMe: true),
-      NetworkPerson('आदित्य मिश्रा', 'शोधार्थी', 'दिल्ली विश्वविद्यालय', 'पाणिनीय व्याकरण • भाषा-विज्ञान', 'दिल्ली', badgeType: VerifiedBadgeStyle.phd, connected: true, followsMe: true),
-      NetworkPerson('प्रो. मीरा नायर', 'प्राध्यापक', 'केन्द्रीय संस्कृत विश्वविद्यालय', 'वेद • दर्शन • अनुसन्धान', 'नई दिल्ली', badgeType: VerifiedBadgeStyle.academic, following: true, followsMe: true),
+      NetworkPerson('डॉ. आर्या शर्मा', 'सहायक प्राध्यापक', 'काशी हिन्दू विश्वविद्यालय', 'संस्कृत साहित्य • काव्यशास्त्र', 'वाराणसी', connected: true, following: true, followsMe: true),
+      NetworkPerson('आदित्य मिश्रा', 'शोधार्थी', 'दिल्ली विश्वविद्यालय', 'पाणिनीय व्याकरण • भाषा-विज्ञान', 'दिल्ली', connected: true, followsMe: true),
+      NetworkPerson('प्रो. मीरा नायर', 'प्राध्यापक', 'केन्द्रीय संस्कृत विश्वविद्यालय', 'वेद • दर्शन • अनुसन्धान', 'नई दिल्ली', following: true, followsMe: true),
       NetworkPerson('आचार्य विवेक शास्त्री', 'आचार्य', 'गुरुकुल संस्कृत महाविद्यालय', 'वेदाध्ययन • संस्कृत संभाषण', 'हरिद्वार'),
       NetworkPerson('काव्या जोशी', 'अनुवादक एवं लेखिका', 'स्वतंत्र शोधकर्ता', 'अनुवाद • संस्कृत कम्प्यूटेशन', 'पुणे'),
-      NetworkPerson('डॉ. नितिन कुलकर्णी', 'शोधकर्ता', 'राष्ट्रीय संस्कृत संस्थान', 'न्याय दर्शन • पाण्डुलिपि अध्ययन', 'जयपुर', badgeType: VerifiedBadgeStyle.phd),
+      NetworkPerson('डॉ. नितिन कुलकर्णी', 'शोधकर्ता', 'राष्ट्रीय संस्कृत संस्थान', 'न्याय दर्शन • पाण्डुलिपि अध्ययन', 'जयपुर'),
       NetworkPerson('संस्कृत अध्ययन केंद्र', 'शैक्षणिक संस्था', 'स्वतंत्र संस्था', 'शिक्षा • ऑनलाइन पाठ्यक्रम', 'भारत'),
     ],
   );
@@ -3211,11 +3211,8 @@ Future<void> _openPublicProfileFromAnywhere(
 }
 
 String badgeTypeForDesignation(String designation) {
-  final value = designation.toLowerCase();
-  if (RegExp(r'vice chancellor|pro vice chancellor|director|registrar|dean|head of department|\bhod\b|कुलपति|प्रति-कुलपति|निदेशक|कुलसचिव|विभागाध्यक्ष').hasMatch(value)) return VerifiedBadgeStyle.authority;
-  if (RegExp(r'professor|प्राध्यापक|सहायक प्राध्यापक|associate professor|assistant professor|teacher|शिक्षक|अध्यापक|आचार्य').hasMatch(value)) return VerifiedBadgeStyle.academic;
-  if (RegExp(r'ph\.?d|doctoral|researcher|scholar|शोधार्थी|शोधकर्ता|शोध छात्र|पीएचडी|विद्वान').hasMatch(value)) return VerifiedBadgeStyle.phd;
-  if (RegExp(r'student|विद्यार्थी|छात्र|छात्रा').hasMatch(value)) return VerifiedBadgeStyle.student;
+  // A self-declared role/headline is not proof of identity or qualification.
+  // Verified badges must come only from an Admin-approved backend record.
   return '';
 }
 
@@ -3293,12 +3290,12 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
   bool _loading = false;
   bool _usingSupabase = false;
   final List<NetworkPerson> people = _repositoryList<NetworkPerson>(AppRepositories.instance.connections, [
-    NetworkPerson('डॉ. आर्या शर्मा', 'सहायक प्राध्यापक', 'काशी हिन्दू विश्वविद्यालय', 'संस्कृत साहित्य • काव्यशास्त्र', 'वाराणसी', badgeType: VerifiedBadgeStyle.academic, connected: true, following: true, followsMe: true),
-    NetworkPerson('आदित्य मिश्रा', 'शोधार्थी', 'दिल्ली विश्वविद्यालय', 'पाणिनीय व्याकरण • भाषा-विज्ञान', 'दिल्ली', badgeType: VerifiedBadgeStyle.phd, connected: true, followsMe: true),
-    NetworkPerson('प्रो. मीरा नायर', 'प्राध्यापक', 'केन्द्रीय संस्कृत विश्वविद्यालय', 'वेद • दर्शन • अनुसन्धान', 'नई दिल्ली', badgeType: VerifiedBadgeStyle.academic, following: true, followsMe: true),
+    NetworkPerson('डॉ. आर्या शर्मा', 'सहायक प्राध्यापक', 'काशी हिन्दू विश्वविद्यालय', 'संस्कृत साहित्य • काव्यशास्त्र', 'वाराणसी', connected: true, following: true, followsMe: true),
+    NetworkPerson('आदित्य मिश्रा', 'शोधार्थी', 'दिल्ली विश्वविद्यालय', 'पाणिनीय व्याकरण • भाषा-विज्ञान', 'दिल्ली', connected: true, followsMe: true),
+    NetworkPerson('प्रो. मीरा नायर', 'प्राध्यापक', 'केन्द्रीय संस्कृत विश्वविद्यालय', 'वेद • दर्शन • अनुसन्धान', 'नई दिल्ली', following: true, followsMe: true),
     NetworkPerson('आचार्य विवेक शास्त्री', 'आचार्य', 'गुरुकुल संस्कृत महाविद्यालय', 'वेदाध्ययन • संस्कृत संभाषण', 'हरिद्वार'),
     NetworkPerson('काव्या जोशी', 'अनुवादक एवं लेखिका', 'स्वतंत्र शोधकर्ता', 'अनुवाद • संस्कृत कम्प्यूटेशन', 'पुणे'),
-    NetworkPerson('डॉ. नितिन कुलकर्णी', 'शोधकर्ता', 'राष्ट्रीय संस्कृत संस्थान', 'न्याय दर्शन • पाण्डुलिपि अध्ययन', 'जयपुर', badgeType: VerifiedBadgeStyle.phd),
+    NetworkPerson('डॉ. नितिन कुलकर्णी', 'शोधकर्ता', 'राष्ट्रीय संस्कृत संस्थान', 'न्याय दर्शन • पाण्डुलिपि अध्ययन', 'जयपुर'),
     NetworkPerson('संस्कृत अध्ययन केंद्र', 'शैक्षणिक संस्था', 'स्वतंत्र संस्था', 'शिक्षा • ऑनलाइन पाठ्यक्रम', 'भारत'),
   ]);
 
@@ -3354,7 +3351,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
           (row['about'] ?? row['headline'] ?? 'संस्कृत एवं भारतीय ज्ञान परम्परा').toString(),
           (row['location'] ?? '').toString(),
           userId: id,
-          badgeType: badgeTypeForDesignation('${row['headline'] ?? ''} ${row['role'] ?? ''}'),
+          badgeType: '',
           avatarUrl: row['avatar_url']?.toString(),
           coverUrl: row['cover_url']?.toString(),
           connectionId: relation?['id']?.toString(),
@@ -3658,7 +3655,7 @@ class _ProfessionalSearchScreenState extends State<ProfessionalSearchScreen> {
         loaded.add(NetworkPerson(name, role, (row['institution'] ?? '').toString(),
           (row['about'] ?? '').toString(), (row['location'] ?? '').toString(),
           userId: id, avatarUrl: row['avatar_url']?.toString(), coverUrl: row['cover_url']?.toString(),
-          badgeType: badgeTypeForDesignation(role)));
+          badgeType: ''));
       }
       if (mounted) setState(() { _members..clear()..addAll(loaded); _loading = false; });
     } catch (e) {
@@ -5160,7 +5157,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         row['about']?.toString() ?? '',
         row['location']?.toString() ?? '',
         userId: row['user_id']?.toString(),
-        badgeType: badgeTypeForDesignation('${row['headline'] ?? ''} ${row['role'] ?? ''}'),
+        badgeType: '',
         avatarUrl: row['avatar_url']?.toString(),
         coverUrl: row['cover_url']?.toString(),
       );
@@ -6366,7 +6363,7 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
         }
         _memberPosts = List<Map<String, dynamic>>.from(results[1]);
         _followersCount = (stats['followers_count'] as num?)?.toInt() ?? 0;
-        _followersVisibility = (profile?['followers_visibility'] ?? 'connections').toString();
+        _followersVisibility = (profile?['followers_visibility'] ?? 'everyone').toString();
         _connectionsCount = (stats['connections_count'] as num?)?.toInt() ?? 0;
         _postsCount = (stats['posts_count'] as num?)?.toInt() ?? _memberPosts.length;
         _profilePerson.following = results[3] != null;
@@ -6951,28 +6948,14 @@ class _ProfileConnectionsListScreenState extends State<ProfileConnectionsListScr
   Future<void> _loadConnections() async {
     try {
       final client = Supabase.instance.client;
-      final links = await client.from('connections')
-          .select('requester_id,receiver_id')
-          .eq('status', 'accepted')
-          .or('requester_id.eq.${widget.profileId},receiver_id.eq.${widget.profileId}');
-      final ids = <String>{};
-      for (final link in links) {
-        final otherId = link['requester_id'] == widget.profileId
-            ? link['receiver_id']?.toString()
-            : link['requester_id']?.toString();
-        if (otherId != null && otherId.isNotEmpty && otherId != widget.profileId) ids.add(otherId);
-      }
-      if (ids.isEmpty) {
-        if (mounted) setState(() { _members = []; _loading = false; });
-        return;
-      }
-      final profiles = await client.from('profiles')
-          .select('user_id,full_name,role,headline,institution,about,location,avatar_url')
-          .inFilter('user_id', ids.toList())
-          .order('full_name');
+      // Use the same accepted-connection source as the profile count RPC.
+      // The server function also enforces the target profile's visibility setting.
+      final profiles = await client.rpc('get_visible_profile_connections', params: {
+        'p_profile_id': widget.profileId,
+      });
       if (!mounted) return;
       setState(() {
-        _members = List<Map<String, dynamic>>.from(profiles);
+        _members = List<Map<String, dynamic>>.from(profiles as List);
         _loading = false;
       });
     } catch (e) {
@@ -7015,7 +6998,7 @@ class _ProfileConnectionsListScreenState extends State<ProfileConnectionsListScr
                             name, role, (row['institution'] ?? '').toString(),
                             (row['about'] ?? '').toString(), (row['location'] ?? '').toString(),
                             userId: uid, avatarUrl: avatar.isEmpty ? null : avatar,
-                            badgeType: badgeTypeForDesignation(role),
+                            badgeType: '',
                           )),
                         )),
                       );
@@ -7040,7 +7023,7 @@ class ProfileFollowersListScreen extends StatelessWidget {
         return ListTile(
           leading: CircleAvatar(backgroundColor: navy, foregroundColor: gold, backgroundImage: avatar.isNotEmpty ? NetworkImage(avatar) : null, child: avatar.isEmpty ? Text(name.isEmpty ? '?' : name.characters.first) : null),
           title: Text(name, style: const TextStyle(fontWeight: FontWeight.w600, color: navy)), subtitle: Text(role), trailing: const Icon(Icons.chevron_right),
-          onTap: uid.isEmpty ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => PublicProfessionalProfileScreen(person: NetworkPerson(name, role, (row['institution'] ?? '').toString(), (row['about'] ?? '').toString(), (row['location'] ?? '').toString(), userId: uid, avatarUrl: avatar.isEmpty ? null : avatar, badgeType: badgeTypeForDesignation(role))))),
+          onTap: uid.isEmpty ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => PublicProfessionalProfileScreen(person: NetworkPerson(name, role, (row['institution'] ?? '').toString(), (row['about'] ?? '').toString(), (row['location'] ?? '').toString(), userId: uid, avatarUrl: avatar.isEmpty ? null : avatar, badgeType: '')))),
         );
       },
     ),
@@ -7071,17 +7054,17 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
     if (user == null) return;
     try {
       final client = Supabase.instance.client;
-      final results = await Future.wait([
-        client.from('follows').select('id').eq('following_id', user.id),
-        client.from('connections').select('id').eq('status', 'accepted')
-          .or('requester_id.eq.${user.id},receiver_id.eq.${user.id}'),
-        client.from('posts').select('id').eq('author_id', user.id),
-      ]);
+      final stats = await client.rpc('get_profile_network_stats', params: {
+        'p_profile_id': user.id,
+      });
+      final row = stats is List && stats.isNotEmpty
+          ? Map<String, dynamic>.from(stats.first as Map)
+          : <String, dynamic>{};
       if (!mounted) return;
       setState(() {
-        _followersCount = (results[0] as List).length;
-        _connectionsCount = (results[1] as List).length;
-        _postsCount = (results[2] as List).length;
+        _followersCount = (row['followers_count'] as num?)?.toInt() ?? 0;
+        _connectionsCount = (row['connections_count'] as num?)?.toInt() ?? 0;
+        _postsCount = (row['posts_count'] as num?)?.toInt() ?? 0;
       });
     } catch (e) {
       debugPrint('Profile stats load error: $e');
@@ -7261,8 +7244,8 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
         _avatarUrl = row?['avatar_url']?.toString();
         _coverUrl = row?['cover_url']?.toString();
         _profileRole = row?['role']?.toString() ?? '';
-        _designationBadge = badgeTypeForDesignation('$headline $_profileRole');
-        _followersVisibility = (row?['followers_visibility'] ?? 'connections').toString();
+        _designationBadge = '';
+        _followersVisibility = (row?['followers_visibility'] ?? 'everyone').toString();
         _connectionsVisibility = (row?['connections_visibility'] ?? 'everyone').toString();
         if (savedName.isNotEmpty) {
           name = savedName;
@@ -7284,7 +7267,7 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
 
         profileData.name = name;
         profileData.headline = headline;
-        _designationBadge = badgeTypeForDesignation('$headline $_profileRole');
+        _designationBadge = '';
         profileData.institution = institution;
         profileData.location = location;
         profileData.about = about;
@@ -7313,7 +7296,7 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
         about = newAbout;
         profileData.name = name;
         profileData.headline = headline;
-        _designationBadge = badgeTypeForDesignation('$headline $_profileRole');
+        _designationBadge = '';
         profileData.institution = institution;
         profileData.location = location;
         profileData.about = about;
@@ -7336,7 +7319,7 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
         about = newAbout;
         profileData.name = name;
         profileData.headline = headline;
-        _designationBadge = badgeTypeForDesignation('$headline $_profileRole');
+        _designationBadge = '';
         profileData.institution = institution;
         profileData.location = location;
         profileData.about = about;
@@ -7376,7 +7359,7 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
         about = newAbout;
         profileData.name = name;
         profileData.headline = headline;
-        _designationBadge = badgeTypeForDesignation('$headline $_profileRole');
+        _designationBadge = '';
         profileData.institution = institution;
         profileData.location = location;
         profileData.about = about;
