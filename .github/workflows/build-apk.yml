@@ -278,6 +278,9 @@ jobs:
               raise SystemExit("file_picker compileSdk setting not found!")
           PY
 
+      - name: Generate Native Splash Screen
+        run: dart run flutter_native_splash:create
+
       - name: Generate App Icons
         run: dart run flutter_launcher_icons
 
