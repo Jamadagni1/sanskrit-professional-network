@@ -185,33 +185,6 @@ jobs:
           print("Google Login Deep Link configured.")
           PY
 
-      - name: Configure Sanskrit Network content deep links
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          path = Path("android/app/src/main/AndroidManifest.xml")
-          content = path.read_text()
-          start = content.find("<activity")
-          end = content.find("</activity>", start)
-          if start < 0 or end < 0:
-              raise SystemExit("MainActivity not found in AndroidManifest.xml")
-          activity = content[start:end]
-          if 'android:scheme="sanskritnetwork"' not in activity:
-              intent_filter = """
-                  <intent-filter android:label=\"sanskrit_network_content\">
-                      <action android:name=\"android.intent.action.VIEW\"/>
-                      <category android:name=\"android.intent.category.DEFAULT\"/>
-                      <category android:name=\"android.intent.category.BROWSABLE\"/>
-                      <data android:scheme=\"sanskritnetwork\" android:host=\"profile\"/>
-                      <data android:scheme=\"sanskritnetwork\" android:host=\"post\"/>
-                      <data android:scheme=\"sanskritnetwork\" android:host=\"event\"/>
-                  </intent-filter>
-              """
-              content = content[:end] + intent_filter + content[end:]
-              path.write_text(content)
-          print("Sanskrit Network profile/post/event deep links configured.")
-          PY
-
       - name: Generate Debug Keystore
         run: |
           mkdir -p "$HOME/.android"
