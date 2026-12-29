@@ -1,4 +1,4 @@
-// V31.4 — post timestamp display across Feed, Saved Posts and Public Profiles
+// V31.6 — real member profile routing, block/unblock and disconnect actions
 import 'dart:async';
 import 'dart:typed_data';
 import 'dart:io' as io;
@@ -2931,7 +2931,7 @@ class _DemoChatScreenState extends State<DemoChatScreen> {
       titleSpacing: 0,
       title: InkWell(
         borderRadius: BorderRadius.circular(12),
-        onTap: () => _openPublicProfileFromAnywhere(context, name: widget.chat.name, role: widget.chat.role),
+        onTap: () => _openPublicProfileFromAnywhere(context, name: widget.chat.name, role: widget.chat.role, userId: widget.chat.otherUserId),
         child: Row(children: [
           Stack(clipBehavior: Clip.none, children: [
             CircleAvatar(backgroundColor: widget.chat.avatarColor,
@@ -3059,14 +3059,49 @@ class NetworkPerson {
 }
 /// Opens a public profile from any feature using the shared demo directory.
 /// If the person is not yet in the directory, a lightweight demo profile is created.
-void _openPublicProfileFromAnywhere(
+Future<void> _openPublicProfileFromAnywhere(
   BuildContext context, {
   required String name,
   required String role,
   String institution = '',
   String expertise = '',
   String location = '',
-}) {
+  String? userId,
+}) async {
+  // A real account UID always takes precedence over name-based demo lookup.
+  if (userId != null && userId.trim().isNotEmpty && SupabaseConfig.isConfigured) {
+    try {
+      final row = await Supabase.instance.client.from('profiles')
+          .select('user_id,full_name,role,headline,institution,location,about,avatar_url,cover_url')
+          .eq('user_id', userId.trim()).maybeSingle();
+      if (row == null) throw Exception('इस सदस्य की प्रोफ़ाइल उपलब्ध नहीं है।');
+      final person = NetworkPerson(
+        (row['full_name']?.toString().trim().isNotEmpty == true)
+            ? row['full_name'].toString().trim() : name,
+        (row['headline']?.toString().trim().isNotEmpty == true)
+            ? row['headline'].toString().trim()
+            : (row['role']?.toString().trim().isNotEmpty == true ? row['role'].toString() : role),
+        row['institution']?.toString() ?? institution,
+        row['about']?.toString() ?? expertise,
+        row['location']?.toString() ?? location,
+        userId: row['user_id']?.toString(),
+        badgeType: badgeTypeForDesignation('${row['headline'] ?? ''} ${row['role'] ?? ''}'),
+        avatarUrl: row['avatar_url']?.toString(),
+        coverUrl: row['cover_url']?.toString(),
+      );
+      if (!context.mounted) return;
+      await Navigator.push(context, MaterialPageRoute(
+        builder: (_) => PublicProfessionalProfileScreen(person: person)));
+      return;
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('प्रोफ़ाइल नहीं खुल सकी: $e')));
+      return;
+    }
+  }
+
+  // Name-based demo profiles are retained only for local/demo content.
   final directory = _repositoryList<NetworkPerson>(
     AppRepositories.instance.connections,
     [
@@ -3082,18 +3117,15 @@ void _openPublicProfileFromAnywhere(
   final existing = directory.where((person) => person.name == name).toList();
   final person = existing.isNotEmpty
       ? existing.first
-      : NetworkPerson(
-          name,
-          role,
+      : NetworkPerson(name, role,
           institution.isEmpty ? 'संस्कृत प्रोफेशनल नेटवर्क' : institution,
           expertise.isEmpty ? role : expertise,
-          location.isEmpty ? 'भारत' : location,
-        );
-  Navigator.push(
-    context,
-    MaterialPageRoute(builder: (_) => PublicProfessionalProfileScreen(person: person)),
-  );
+          location.isEmpty ? 'भारत' : location);
+  if (!context.mounted) return;
+  await Navigator.push(context, MaterialPageRoute(
+    builder: (_) => PublicProfessionalProfileScreen(person: person)));
 }
+
 String badgeTypeForDesignation(String designation) {
   final value = designation.toLowerCase();
   if (RegExp(r'vice chancellor|pro vice chancellor|director|registrar|dean|head of department|\bhod\b|कुलपति|प्रति-कुलपति|निदेशक|कुलसचिव|विभागाध्यक्ष').hasMatch(value)) return VerifiedBadgeStyle.authority;
@@ -3421,6 +3453,34 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
     } catch (e) { _showConnectionMessage('Request decline nahi hui: $e'); }
   }
 
+  Future<void> _disconnectConnection(NetworkPerson p) async {
+    final current = Supabase.instance.client.auth.currentUser;
+    if (current == null || p.userId == null || p.connectionStatus != 'accepted') return;
+    final confirmed = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Disconnect?'),
+      content: Text('${p.name} को Connections से हटाना चाहते हैं?'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Disconnect')),
+      ],
+    ));
+    if (confirmed != true) return;
+    try {
+      await Supabase.instance.client.from('connections').delete()
+          .or('and(requester_id.eq.${current.id},receiver_id.eq.${p.userId}),and(requester_id.eq.${p.userId},receiver_id.eq.${current.id})')
+          .eq('status', 'accepted');
+      if (!mounted) return;
+      setState(() {
+        p.connectionId = null;
+        p.connectionStatus = 'none';
+        p.connected = false;
+      });
+      _showConnectionMessage('Connection हटा दिया गया।');
+    } catch (e) {
+      _showConnectionMessage('Disconnect नहीं हो सका: $e');
+    }
+  }
+
   void _showConnectionMessage(String message) {
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
@@ -3456,7 +3516,15 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
         child: p.avatarUrl == null || p.avatarUrl!.isEmpty ? Text(p.name.isEmpty ? '?' : p.name.substring(0, 1), style: const TextStyle(color: gold, fontWeight: FontWeight.bold, fontSize: 20)) : null)),
       SizedBox(width: 11),
       Expanded(child: InkWell(onTap: () => _openMemberProfile(p), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Row(children: [Flexible(child: Text(p.name, style: const TextStyle(fontWeight: FontWeight.bold, color: navy, fontSize: 15))), if (p.badgeType.isNotEmpty) ...[SizedBox(width: 5), VerifiedBadge(type: p.badgeType)]]), Text(p.role, style: const TextStyle(color: Colors.black87, fontSize: 13)), SizedBox(height: 3), if (p.institution.isNotEmpty) Text(p.institution, style: const TextStyle(color: Colors.black54, fontSize: 12)), if (p.location.isNotEmpty) Text(p.location, style: const TextStyle(color: Colors.black45, fontSize: 11))]))),
-      const Icon(Icons.more_horiz, color: Colors.black45)
+      if (_usingSupabase && p.userId != null)
+        PopupMenuButton<String>(
+          onSelected: (value) { if (value == 'disconnect') _disconnectConnection(p); },
+          itemBuilder: (_) => [
+            if (p.connectionStatus == 'accepted') const PopupMenuItem(value: 'disconnect', child: Text('Disconnect')),
+          ],
+          icon: const Icon(Icons.more_horiz, color: Colors.black45),
+        )
+      else const Icon(Icons.more_horiz, color: Colors.black45)
     ]),
     SizedBox(height: 9), Row(children: [const Icon(Icons.auto_awesome_outlined, size: 15, color: blue), SizedBox(width: 6), Expanded(child: Text(p.expertise, style: const TextStyle(fontSize: 12, color: blue))) ]),
     Divider(height: 20),
@@ -4362,7 +4430,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
     child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
         GestureDetector(
-          onTap: () => _openPublicProfileFromAnywhere(context, name: post.name, role: post.role),
+          onTap: () => _openPublicProfileFromAnywhere(context, name: post.name, role: post.role, userId: post.authorId),
           child: CircleAvatar(
             radius: 22,
             backgroundColor: navy,
@@ -4383,7 +4451,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
         ),
         SizedBox(width: 9),
         Expanded(child: InkWell(
-          onTap: () => _openPublicProfileFromAnywhere(context, name: post.name, role: post.role),
+          onTap: () => _openPublicProfileFromAnywhere(context, name: post.name, role: post.role, userId: post.authorId),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(post.name, style: const TextStyle(fontWeight: FontWeight.bold, color: navy)),
             Text(post.role, style: const TextStyle(fontSize: 12, color: Colors.black54)),
@@ -5813,6 +5881,9 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
   bool _postsLoading = false;
   bool _followUpdating = false;
   bool _connectionUpdating = false;
+  bool _blockUpdating = false;
+  bool _isBlockedByMe = false;
+  bool _isBlockedByThem = false;
   int _followersCount = 0, _connectionsCount = 0, _postsCount = 0;
   List<Map<String, dynamic>> _memberPosts = [];
 
@@ -5821,6 +5892,7 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
     super.initState();
     _profilePerson = widget.person;
     _loadMemberPosts();
+    _refreshBlockStatus();
   }
 
   Future<void> _loadMemberPosts() async {
@@ -5996,6 +6068,120 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
     }
   }
 
+  Future<void> _refreshBlockStatus() async {
+    final client = SupabaseConfig.isConfigured ? Supabase.instance.client : null;
+    final uid = client?.auth.currentUser?.id;
+    final otherId = _profilePerson.userId;
+    if (client == null || uid == null || otherId == null || uid == otherId) return;
+    try {
+      final mine = await client.from('user_blocks').select('blocker_id')
+          .eq('blocker_id', uid).eq('blocked_id', otherId).maybeSingle();
+      final theirs = await client.from('user_blocks').select('blocker_id')
+          .eq('blocker_id', otherId).eq('blocked_id', uid).maybeSingle();
+      if (!mounted) return;
+      setState(() {
+        _isBlockedByMe = mine != null;
+        _isBlockedByThem = theirs != null;
+      });
+    } catch (e) {
+      debugPrint('Block status load failed: $e');
+    }
+  }
+
+  Future<void> _setPublicBlock(bool shouldBlock) async {
+    if (_blockUpdating) return;
+    final client = SupabaseConfig.isConfigured ? Supabase.instance.client : null;
+    final uid = client?.auth.currentUser?.id;
+    final otherId = _profilePerson.userId;
+    if (client == null || uid == null || otherId == null || uid == otherId) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(shouldBlock ? 'Block this user?' : 'Unblock this user?'),
+        content: Text(shouldBlock
+            ? 'यह सदस्य आपको connection request या message नहीं भेज पाएगा। आप दोनों के बीच नया connection भी नहीं बनेगा।'
+            : 'यह सदस्य फिर से आपसे संपर्क कर सकेगा।'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(shouldBlock ? 'Block' : 'Unblock')),
+        ],
+      ));
+    if (confirmed != true) return;
+    setState(() => _blockUpdating = true);
+    try {
+      if (shouldBlock) {
+        final existingBlock = await client.from('user_blocks').select('blocker_id')
+            .eq('blocker_id', uid).eq('blocked_id', otherId).maybeSingle();
+        if (existingBlock == null) {
+          await client.from('user_blocks').insert(
+            {'blocker_id': uid, 'blocked_id': otherId});
+        }
+        // Remove an existing relationship when the block is applied.
+        await client.from('connections').delete()
+            .or('and(requester_id.eq.$uid,receiver_id.eq.$otherId),and(requester_id.eq.$otherId,receiver_id.eq.$uid)');
+        await client.from('follows').delete()
+            .eq('follower_id', uid).eq('following_id', otherId);
+      } else {
+        await client.from('user_blocks').delete()
+            .eq('blocker_id', uid).eq('blocked_id', otherId);
+      }
+      if (!mounted) return;
+      setState(() {
+        _isBlockedByMe = shouldBlock;
+        if (shouldBlock) {
+          _profilePerson.connected = false;
+          _profilePerson.connectionId = null;
+          _profilePerson.connectionStatus = 'none';
+          _profilePerson.following = false;
+        }
+      });
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(shouldBlock ? 'यूज़र ब्लॉक कर दिया गया।' : 'यूज़र अनब्लॉक कर दिया गया।')));
+      if (!shouldBlock) await _refreshBlockStatus();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Block setting update नहीं हुई: $e')));
+    } finally {
+      if (mounted) setState(() => _blockUpdating = false);
+    }
+  }
+
+  Future<void> _disconnectPublicConnection() async {
+    final client = SupabaseConfig.isConfigured ? Supabase.instance.client : null;
+    final uid = client?.auth.currentUser?.id;
+    final otherId = _profilePerson.userId;
+    if (client == null || uid == null || otherId == null || !_profilePerson.connected) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Disconnect?'),
+        content: Text('${_profilePerson.name} को अपनी Connections list से हटाना चाहते हैं?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Disconnect')),
+        ],
+      ));
+    if (confirmed != true) return;
+    setState(() => _connectionUpdating = true);
+    try {
+      await client.from('connections').delete()
+          .or('and(requester_id.eq.$uid,receiver_id.eq.$otherId),and(requester_id.eq.$otherId,receiver_id.eq.$uid)')
+          .eq('status', 'accepted');
+      if (!mounted) return;
+      setState(() {
+        _profilePerson.connected = false;
+        _profilePerson.connectionId = null;
+        _profilePerson.connectionStatus = 'none';
+      });
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Connection हटा दिया गया।')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Disconnect नहीं हो सका: $e')));
+    } finally {
+      if (mounted) setState(() => _connectionUpdating = false);
+    }
+  }
+
   Future<void> _startChat() async {
     final person = _profilePerson;
     final client = Supabase.instance.client;
@@ -6118,6 +6304,18 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
             ),
             icon: const Icon(Icons.share_outlined),
           ),
+          if (p.userId != null && p.userId != Supabase.instance.client.auth.currentUser?.id)
+            PopupMenuButton<String>(
+              onSelected: (value) {
+                if (value == 'block') _setPublicBlock(true);
+                if (value == 'unblock') _setPublicBlock(false);
+                if (value == 'disconnect') _disconnectPublicConnection();
+              },
+              itemBuilder: (_) => [
+                if (_profilePerson.connected) const PopupMenuItem(value: 'disconnect', child: Text('Disconnect')),
+                PopupMenuItem(value: _isBlockedByMe ? 'unblock' : 'block', child: Text(_isBlockedByMe ? 'Unblock User' : 'Block User')),
+              ],
+            ),
         ],
       ),
       body: ListView(
@@ -6187,7 +6385,11 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
               SizedBox(height: 12),
               Text(p.expertise, style: const TextStyle(color: blue, fontWeight: FontWeight.w600)),
               SizedBox(height: 16),
-              if (p.userId != null && p.userId != Supabase.instance.client.auth.currentUser?.id) ...[
+              if (_isBlockedByThem)
+                Container(width: double.infinity, padding: const EdgeInsets.all(12), margin: const EdgeInsets.only(bottom: 12), decoration: BoxDecoration(color: Colors.red.withOpacity(.08), borderRadius: BorderRadius.circular(12)), child: const Text('इस सदस्य ने आपको ब्लॉक किया है।', style: TextStyle(color: Colors.red, fontWeight: FontWeight.w600))),
+              if (_isBlockedByMe)
+                Container(width: double.infinity, padding: const EdgeInsets.all(12), margin: const EdgeInsets.only(bottom: 12), decoration: BoxDecoration(color: Colors.orange.withOpacity(.10), borderRadius: BorderRadius.circular(12)), child: const Text('आपने इस सदस्य को ब्लॉक किया है। ऊपर ⋮ से Unblock कर सकते हैं।', style: TextStyle(color: navy, fontWeight: FontWeight.w600))),
+              if (p.userId != null && p.userId != Supabase.instance.client.auth.currentUser?.id && !_isBlockedByMe && !_isBlockedByThem) ...[
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton.icon(
@@ -6201,10 +6403,11 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
                 ),
                 SizedBox(height: 10),
               ],
+              if (p.userId != null && p.userId != Supabase.instance.client.auth.currentUser?.id && !_isBlockedByMe && !_isBlockedByThem)
               Row(children: [
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed: _togglePublicFollow,
+                    onPressed: _followUpdating ? null : _togglePublicFollow,
                     icon: Icon(p.following ? Icons.check : Icons.add),
                     label: Text(p.following ? 'Following' : 'Follow'),
                   ),
@@ -6213,7 +6416,7 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
                 Expanded(
                   child: FilledButton.icon(
                     style: FilledButton.styleFrom(backgroundColor: navy),
-                    onPressed: p.connected ? null : _togglePublicConnection,
+                    onPressed: _connectionUpdating || p.connected ? null : _togglePublicConnection,
                     icon: Icon(p.connected ? Icons.check : Icons.person_add_alt_1),
                     label: Text(p.connected ? 'Connected' : 'Connect'),
                   ),
