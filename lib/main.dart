@@ -7267,11 +7267,13 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
         final savedInstitution = (row?['institution'] ?? '').toString();
         final savedLocation = (row?['location'] ?? '').toString();
         final savedAbout = (row?['about'] ?? '').toString();
+        final savedExpertise = (row?['expertise'] ?? '').toString();
 
         if (savedHeadline.isNotEmpty) headline = savedHeadline;
         if (savedInstitution.isNotEmpty) institution = savedInstitution;
         if (savedLocation.isNotEmpty) location = savedLocation;
         if (savedAbout.isNotEmpty) about = savedAbout;
+        specialization = savedExpertise;
 
         profileData.name = name;
         profileData.headline = headline;
@@ -7294,6 +7296,7 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
     required String newInstitution,
     required String newLocation,
     required String newAbout,
+    required String newExpertise,
   }) async {
     if (!SupabaseConfig.isConfigured) {
       setState(() {
@@ -7302,6 +7305,7 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
         institution = newInstitution;
         location = newLocation;
         about = newAbout;
+        specialization = newExpertise;
         profileData.name = name;
         profileData.headline = headline;
         _designationBadge = '';
@@ -7325,6 +7329,7 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
         institution = newInstitution;
         location = newLocation;
         about = newAbout;
+        specialization = newExpertise;
         profileData.name = name;
         profileData.headline = headline;
         _designationBadge = '';
@@ -7347,6 +7352,7 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
             'headline': newHeadline,
             'institution': newInstitution,
             'location': newLocation,
+            'expertise': newExpertise,
             'about': newAbout,
             'updated_at': DateTime.now().toUtc().toIso8601String(),
           })
@@ -7365,6 +7371,7 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
         institution = newInstitution;
         location = newLocation;
         about = newAbout;
+        specialization = newExpertise;
         profileData.name = name;
         profileData.headline = headline;
         _designationBadge = '';
@@ -7389,38 +7396,49 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
 
   late final ProfessionalProfileData profileData = _repositoryList<ProfessionalProfileData>(
     AppRepositories.instance.profiles, [ProfessionalProfileData(
-      id: 'current-demo-user', name: 'आपका नाम',
-      headline: 'संस्कृत विद्यार्थी | शोध एवं अध्ययन में रुचि',
-      institution: 'आपकी University / Institution • भारत',
-      location: 'वाराणसी, भारत',
+      id: 'current-user-profile',
+      name: '',
+      headline: '',
+      institution: '',
+      location: '',
       about: '',
-      skills: ['संस्कृत व्याकरणम्', 'साहित्य', 'अनुवाद', 'शोध'],
-      education: ['B.A. Sanskrit • Demo University • 2022–2025'],
-      experience: ['संस्कृत अध्ययन एवं शोध • 2 वर्ष'],
-      publications: ['पाणिनीय व्याकरण पर अध्ययन (Demo)'],
+      skills: const [],
+      education: const [],
+      experience: const [],
+      publications: const [],
     )],
   ).first;
   late String name = profileData.name;
   late String headline = profileData.headline;
   late String institution = profileData.institution;
   late String about = profileData.about;
-  String specialization = 'व्याकरण एवं संस्कृत साहित्य';
+  String specialization = '';
   late String location = profileData.location;
-  String languages = 'संस्कृत, हिन्दी, English';
+  String languages = '';
   late final education = profileData.education;
   late final experience = profileData.experience;
   late final skills = profileData.skills;
   late final publications = profileData.publications;
   // These extra portfolio sections remain screen-local until their fields are added to the profile contract.
-  final achievements = <String>['संस्कृत वाद-विवाद प्रतियोगिता • प्रथम स्थान (Demo)'];
-  final certificates = <String>['संस्कृत संभाषण कार्यशाला • Demo Certificate'];
-  final videoPortfolio = <String>['संस्कृत व्याकरण परिचय • Demo Video 02:15'];
-  final interests = <String>['पाणिनीय व्याकरण', 'वेदान्त', 'संस्कृत शिक्षण'];
+  final achievements = <String>[];
+  final certificates = <String>[];
+  final videoPortfolio = <String>[];
+  final interests = <String>[];
   int get profileCompletion {
-    final checks = [name != 'आपका नाम', headline.trim().isNotEmpty, institution.trim().isNotEmpty,
-      about.trim().isNotEmpty && !about.startsWith('अपने बारे में'), specialization.trim().isNotEmpty,
-      location.trim().isNotEmpty, education.isNotEmpty, experience.isNotEmpty, skills.isNotEmpty,
-      publications.isNotEmpty, certificates.isNotEmpty, videoPortfolio.isNotEmpty];
+    final checks = [
+      name.trim().isNotEmpty,
+      headline.trim().isNotEmpty,
+      institution.trim().isNotEmpty,
+      about.trim().isNotEmpty,
+      specialization.trim().isNotEmpty,
+      location.trim().isNotEmpty,
+      education.isNotEmpty,
+      experience.isNotEmpty,
+      skills.isNotEmpty,
+      publications.isNotEmpty,
+      certificates.isNotEmpty,
+      videoPortfolio.isNotEmpty,
+    ];
     return ((checks.where((v) => v).length / checks.length) * 100).round();
   }
   void _showEdit() {
@@ -7469,6 +7487,7 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
               newInstitution: newInstitution,
               newLocation: newLocation,
               newAbout: newAbout,
+              newExpertise: sp.text.trim(),
             );
 
             if (!mounted) return;
@@ -7590,9 +7609,22 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
       SizedBox(height: 10),
       Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [Flexible(child: Text(name, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: navy))), if (_designationBadge.isNotEmpty) ...[const SizedBox(width: 8), VerifiedBadge(type: _designationBadge)]]),
-        SizedBox(height: 4), Text(headline, style: const TextStyle(fontSize: 14, color: Colors.black87)),
-        SizedBox(height: 5), Text(institution, style: const TextStyle(color: Colors.black54, fontSize: 13)),
-        SizedBox(height: 5), Row(children: [const Icon(Icons.location_on_outlined, size: 15, color: Colors.black54), SizedBox(width: 3), Text(location, style: const TextStyle(color: Colors.black54, fontSize: 12))]),
+        if (headline.trim().isNotEmpty) ...[
+          SizedBox(height: 4),
+          Text(headline.trim(), style: const TextStyle(fontSize: 14, color: Colors.black87)),
+        ],
+        if (institution.trim().isNotEmpty) ...[
+          SizedBox(height: 5),
+          Text(institution.trim(), style: const TextStyle(color: Colors.black54, fontSize: 13)),
+        ],
+        if (location.trim().isNotEmpty) ...[
+          SizedBox(height: 5),
+          Row(children: [
+            const Icon(Icons.location_on_outlined, size: 15, color: Colors.black54),
+            SizedBox(width: 3),
+            Text(location.trim(), style: const TextStyle(color: Colors.black54, fontSize: 12)),
+          ]),
+        ],
         if (_profileEmail != null && _profileEmail!.isNotEmpty) ...[
           SizedBox(height: 5),
           Row(children: [
