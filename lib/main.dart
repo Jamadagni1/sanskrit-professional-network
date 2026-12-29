@@ -53,6 +53,17 @@ class SupabaseConfig {
     return validUrl && validPublicKey;
   }
 }
+class AdminAccessService {
+  AdminAccessService._();
+  static Future<bool> isAdmin() async {
+    if (!SupabaseConfig.isConfigured) return false;
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) return false;
+    try { return await Supabase.instance.client.rpc('is_app_admin') == true; }
+    catch (e) { debugPrint('Admin access check failed: $e'); return false; }
+  }
+}
+
 class SupabaseAuthService {
   SupabaseAuthService._();
   static final SupabaseAuthService instance = SupabaseAuthService._();
@@ -674,7 +685,7 @@ const Map<String, String> _hindiExtraUi = {
   'राम शब्द का प्रथमा विभक्ति रूप बताइए':'राम शब्द का प्रथमा विभक्ति रूप बताइए',
   '“नमस्ते” का संस्कृत में प्रयोग समझाइए':'“नमस्ते” का संस्कृत में प्रयोग समझाइए',
   'इस वाक्य का हिन्दी में अनुवाद करें':'इस वाक्य का हिन्दी में अनुवाद करें',
-  'अपना संस्कृत प्रश्न लिखें...':'अपना संस्कृत प्रश्न लिखें...','Preview mode: अभी वास्तविक AI सेवा connect नहीं है। उत्तर सीमित demo examples पर आधारित हैं; शास्त्रीय/शैक्षणिक उपयोग से पहले स्रोत से जाँचें।':'Preview mode: अभी वास्तविक AI सेवा connect नहीं है। उत्तर सीमित demo examples पर आधारित हैं; शास्त्रीय/शैक्षणिक उपयोग से पहले स्रोत से जाँचें।',
+  'अपना संस्कृत प्रश्न लिखें...':'अपना संस्कृत प्रश्न लिखें...','AI उत्तरों को शास्त्रीय/शैक्षणिक उपयोग से पहले प्रमाणित स्रोतों से जाँचें।':'AI उत्तरों को शास्त्रीय/शैक्षणिक उपयोग से पहले प्रमाणित स्रोतों से जाँचें।',
 
 
 
@@ -691,7 +702,7 @@ const Map<String, String> _hindiExtraUi = {
   'यह मंच संस्कृत भाषा, साहित्य, व्याकरण, वेद-वेदान्त, दर्शन और भारतीय ज्ञान परंपरा से जुड़े विद्यार्थियों, शिक्षकों, शोधकर्ताओं, लेखकों, अनुवादकों और संस्थानों को एक साझा डिजिटल स्थान देता है।':'यह मंच संस्कृत भाषा, साहित्य, व्याकरण, वेद-वेदान्त, दर्शन और भारतीय ज्ञान परंपरा से जुड़े विद्यार्थियों, शिक्षकों, शोधकर्ताओं, लेखकों, अनुवादकों और संस्थानों को एक साझा डिजिटल स्थान देता है।',
   'ज्ञान का आदान-प्रदान, शैक्षणिक सहयोग और सार्थक व्यावसायिक अवसरों को सरल बनाना।':'ज्ञान का आदान-प्रदान, शैक्षणिक सहयोग और सार्थक व्यावसायिक अवसरों को सरल बनाना।',
   'एक ऐसा विश्वसनीय समुदाय जहाँ संस्कृत का अध्ययन, अध्यापन, अनुसंधान और आधुनिक उपयोग साथ-साथ आगे बढ़ें।':'एक ऐसा विश्वसनीय समुदाय जहाँ संस्कृत का अध्ययन, अध्यापन, अनुसंधान और आधुनिक उपयोग साथ-साथ आगे बढ़ें।',
-  'प्रोफ़ाइल और शैक्षणिक परिचय • पोस्ट और चर्चा • पेशेवर कनेक्शन • संदेश • नौकरी और अवसर • कार्यक्रम और प्रतियोगिताएँ • संस्कृत AI सहायक का प्रारम्भिक preview।':'प्रोफ़ाइल और शैक्षणिक परिचय • पोस्ट और चर्चा • पेशेवर कनेक्शन • संदेश • नौकरी और अवसर • कार्यक्रम और प्रतियोगिताएँ • संस्कृत AI सहायक का प्रारम्भिक preview।',
+  'प्रोफ़ाइल और शैक्षणिक परिचय • पोस्ट और चर्चा • पेशेवर कनेक्शन • संदेश • नौकरी और अवसर • कार्यक्रम और प्रतियोगिताएँ • संस्कृत AI सहायक।':'प्रोफ़ाइल और शैक्षणिक परिचय • पोस्ट और चर्चा • पेशेवर कनेक्शन • संदेश • नौकरी और अवसर • कार्यक्रम और प्रतियोगिताएँ • संस्कृत AI सहायक।',
   'यह मंच विद्यार्थियों, आचार्यों, शिक्षकों, शोधकर्ताओं, संस्कृत संस्थानों और संस्कृत-प्रेमियों के लिए बनाया जा रहा है।':'यह मंच विद्यार्थियों, आचार्यों, शिक्षकों, शोधकर्ताओं, संस्कृत संस्थानों और संस्कृत-प्रेमियों के लिए बनाया जा रहा है।',
   'लाइसेंस क्या हैं?':'लाइसेंस क्या हैं?','लाइसेंस विवरण':'लाइसेंस विवरण','ऐप में उपयोग की गई libraries और उनके कानूनी notices':'ऐप में उपयोग की गई libraries और उनके कानूनी notices',
   'इस ऐप में Flutter और अन्य open-source packages जैसे software components उपयोग होते हैं। उनके licenses बताते हैं कि उस software को उपयोग, बदलने और वितरित करने की क्या शर्तें हैं। उदाहरण: Flutter और Supabase Flutter package के license notices यहाँ दिख सकते हैं। यह user subscription या app membership नहीं है।':'इस ऐप में Flutter और अन्य open-source packages जैसे software components उपयोग होते हैं। उनके licenses बताते हैं कि उस software को उपयोग, बदलने और वितरित करने की क्या शर्तें हैं। उदाहरण: Flutter और Supabase Flutter package के license notices यहाँ दिख सकते हैं। यह user subscription या app membership नहीं है।',
@@ -709,7 +720,7 @@ const Map<String, String> _englishExtraUi = {
   'राम शब्द का प्रथमा विभक्ति रूप बताइए':'Give the nominative forms of the word Rama',
   '“नमस्ते” का संस्कृत में प्रयोग समझाइए':'Explain how “Namaste” is used in Sanskrit',
   'इस वाक्य का हिन्दी में अनुवाद करें':'Translate this sentence into Hindi',
-  'अपना संस्कृत प्रश्न लिखें...':'Type your Sanskrit question...','Preview mode: अभी वास्तविक AI सेवा connect नहीं है। उत्तर सीमित demo examples पर आधारित हैं; शास्त्रीय/शैक्षणिक उपयोग से पहले स्रोत से जाँचें।':'Preview mode: No live AI service is connected yet. Answers use limited demo examples; verify sources before academic use.',
+  'अपना संस्कृत प्रश्न लिखें...':'Type your Sanskrit question...','AI उत्तरों को शास्त्रीय/शैक्षणिक उपयोग से पहले प्रमाणित स्रोतों से जाँचें।':'Verify AI answers against trusted sources before academic use.',
 
 
 
@@ -725,7 +736,7 @@ const Map<String, String> _englishExtraUi = {
   'यह मंच संस्कृत भाषा, साहित्य, व्याकरण, वेद-वेदान्त, दर्शन और भारतीय ज्ञान परंपरा से जुड़े विद्यार्थियों, शिक्षकों, शोधकर्ताओं, लेखकों, अनुवादकों और संस्थानों को एक साझा डिजिटल स्थान देता है।':'A shared digital space for students, teachers, researchers, writers, translators and institutions working with Sanskrit language, literature, grammar, Vedic studies, philosophy and Indian knowledge traditions.',
   'ज्ञान का आदान-प्रदान, शैक्षणिक सहयोग और सार्थक व्यावसायिक अवसरों को सरल बनाना।':'Make knowledge exchange, academic collaboration and meaningful professional opportunities easier.',
   'एक ऐसा विश्वसनीय समुदाय जहाँ संस्कृत का अध्ययन, अध्यापन, अनुसंधान और आधुनिक उपयोग साथ-साथ आगे बढ़ें।':'Build a trusted community where Sanskrit learning, teaching, research and modern applications can grow together.',
-  'प्रोफ़ाइल और शैक्षणिक परिचय • पोस्ट और चर्चा • पेशेवर कनेक्शन • संदेश • नौकरी और अवसर • कार्यक्रम और प्रतियोगिताएँ • संस्कृत AI सहायक का प्रारम्भिक preview।':'Profiles and academic portfolios • Posts and discussions • Professional connections • Messaging • Jobs and opportunities • Events and competitions • Early preview of the Sanskrit AI Assistant.',
+  'प्रोफ़ाइल और शैक्षणिक परिचय • पोस्ट और चर्चा • पेशेवर कनेक्शन • संदेश • नौकरी और अवसर • कार्यक्रम और प्रतियोगिताएँ • संस्कृत AI सहायक।':'Profiles and academic portfolios • Posts and discussions • Professional connections • Messaging • Jobs and opportunities • Events and competitions • Sanskrit AI Assistant.',
   'यह मंच विद्यार्थियों, आचार्यों, शिक्षकों, शोधकर्ताओं, संस्कृत संस्थानों और संस्कृत-प्रेमियों के लिए बनाया जा रहा है।':'The platform is being built for students, acharyas, teachers, researchers, Sanskrit institutions and Sanskrit enthusiasts.',
   'लाइसेंस क्या हैं?':'What are licenses?','लाइसेंस विवरण':'License details','ऐप में उपयोग की गई libraries और उनके कानूनी notices':'Libraries used in the app and their legal notices',
   'इस ऐप में Flutter और अन्य open-source packages जैसे software components उपयोग होते हैं। उनके licenses बताते हैं कि उस software को उपयोग, बदलने और वितरित करने की क्या शर्तें हैं। उदाहरण: Flutter और Supabase Flutter package के license notices यहाँ दिख सकते हैं। यह user subscription या app membership नहीं है।':'This app uses software components such as Flutter and other open-source packages. Their licenses explain the conditions for using, modifying and distributing that software. For example, license notices for Flutter and the Supabase Flutter package may appear here. These are not user subscriptions or memberships.',
@@ -742,7 +753,7 @@ const Map<String, String> _sanskritExtraUi = {
   'राम शब्द का प्रथमा विभक्ति रूप बताइए':'रामशब्दस्य प्रथमा-विभक्तिरूपाणि वदतु',
   '“नमस्ते” का संस्कृत में प्रयोग समझाइए':'“नमस्ते” इत्यस्य संस्कृतप्रयोगं व्याख्यातु',
   'इस वाक्य का हिन्दी में अनुवाद करें':'अस्य वाक्यस्य हिन्दीभाषायाम् अनुवादं करोतु',
-  'अपना संस्कृत प्रश्न लिखें...':'स्वसंस्कृतप्रश्नं लिखतु...','Preview mode: अभी वास्तविक AI सेवा connect नहीं है। उत्तर सीमित demo examples पर आधारित हैं; शास्त्रीय/शैक्षणिक उपयोग से पहले स्रोत से जाँचें।':'पूर्वावलोकनम्: वास्तविकः AI सेवासम्बन्धः अद्यापि नास्ति। उत्तराणि सीमित-उदाहरणाधारितानि सन्ति; शैक्षणिकोपयोगात् पूर्वं स्रोतः परीक्ष्यताम्।',
+  'अपना संस्कृत प्रश्न लिखें...':'स्वसंस्कृतप्रश्नं लिखतु...','AI उत्तरों को शास्त्रीय/शैक्षणिक उपयोग से पहले प्रमाणित स्रोतों से जाँचें।':'पूर्वावलोकनम्: वास्तविकः AI सेवासम्बन्धः अद्यापि नास्ति। उत्तराणि सीमित-उदाहरणाधारितानि सन्ति; शैक्षणिकोपयोगात् पूर्वं स्रोतः परीक्ष्यताम्।',
 
 
 
@@ -758,7 +769,7 @@ const Map<String, String> _sanskritExtraUi = {
   'यह मंच संस्कृत भाषा, साहित्य, व्याकरण, वेद-वेदान्त, दर्शन और भारतीय ज्ञान परंपरा से जुड़े विद्यार्थियों, शिक्षकों, शोधकर्ताओं, लेखकों, अनुवादकों और संस्थानों को एक साझा डिजिटल स्थान देता है।':'अयं मञ्चः संस्कृतभाषा-साहित्य-व्याकरण-वेदवेदान्त-दर्शन-भारतीयज्ञानपरम्पराभिः सम्बद्धेभ्यः विद्यार्थिभ्यः, अध्यापकेभ्यः, शोधकर्तृभ्यः, लेखकभ्यः, अनुवादकेभ्यः संस्थाभ्यश्च एकं डिजिटलस्थानं ददाति।',
   'ज्ञान का आदान-प्रदान, शैक्षणिक सहयोग और सार्थक व्यावसायिक अवसरों को सरल बनाना।':'ज्ञानविनिमयं, शैक्षणिकसहयोगं सार्थकान् व्यावसायिकावसरांश्च सरलान् कर्तुम्।',
   'एक ऐसा विश्वसनीय समुदाय जहाँ संस्कृत का अध्ययन, अध्यापन, अनुसंधान और आधुनिक उपयोग साथ-साथ आगे बढ़ें।':'विश्वसनीयः समुदायः यत्र संस्कृताध्ययनम्, अध्यापनम्, अनुसन्धानम् आधुनिकोपयोगश्च सह वर्धेरन्।',
-  'प्रोफ़ाइल और शैक्षणिक परिचय • पोस्ट और चर्चा • पेशेवर कनेक्शन • संदेश • नौकरी और अवसर • कार्यक्रम और प्रतियोगिताएँ • संस्कृत AI सहायक का प्रारम्भिक preview।':'परिचयः तथा शैक्षणिकविवरणम् • लेखाः चर्चाश्च • व्यावसायिकसम्बन्धाः • सन्देशाः • कार्यावसराः • कार्यक्रमाः स्पर्धाश्च • संस्कृत AI सहायकस्य प्रारम्भिकं पूर्वावलोकनम्।',
+  'प्रोफ़ाइल और शैक्षणिक परिचय • पोस्ट और चर्चा • पेशेवर कनेक्शन • संदेश • नौकरी और अवसर • कार्यक्रम और प्रतियोगिताएँ • संस्कृत AI सहायक।':'परिचयः तथा शैक्षणिकविवरणम् • लेखाः चर्चाश्च • व्यावसायिकसम्बन्धाः • सन्देशाः • कार्यावसराः • कार्यक्रमाः स्पर्धाश्च • संस्कृत AI सहायकस्य प्रारम्भिकं पूर्वावलोकनम्।',
   'यह मंच विद्यार्थियों, आचार्यों, शिक्षकों, शोधकर्ताओं, संस्कृत संस्थानों और संस्कृत-प्रेमियों के लिए बनाया जा रहा है।':'अयं मञ्चः विद्यार्थिभ्यः, आचार्येभ्यः, अध्यापकेभ्यः, शोधकर्तृभ्यः, संस्कृतसंस्थाभ्यः संस्कृतप्रेमिभ्यश्च निर्मीयते।',
   'लाइसेंस क्या हैं?':'अनुज्ञापत्राणि कानि?','लाइसेंस विवरण':'अनुज्ञापत्रविवरणम्','ऐप में उपयोग की गई libraries और उनके कानूनी notices':'अनुप्रयोगे प्रयुक्तानां libraries इत्येतासां कानूनीसूचनाः',
   'इस ऐप में Flutter और अन्य open-source packages जैसे software components उपयोग होते हैं। उनके licenses बताते हैं कि उस software को उपयोग, बदलने और वितरित करने की क्या शर्तें हैं। उदाहरण: Flutter और Supabase Flutter package के license notices यहाँ दिख सकते हैं। यह user subscription या app membership नहीं है।':'अस्मिन् अनुप्रयोगे Flutter तथा अन्ये मुक्तस्रोत-पैकेजाः प्रयुक्ताः। तेषां अनुज्ञापत्राणि तस्य सॉफ्टवेयरस्य उपयोग-परिवर्तन-वितरणस्य नियमाः सूचयन्ति। उदाहरणार्थं Flutter तथा Supabase Flutter package इत्येतयोः अनुज्ञासूचनाः अत्र दृश्यन्ते। एतत् उपयोक्तृ-सदस्यता नास्ति।',
@@ -1444,7 +1455,7 @@ class _MainNavigationState extends State<MainNavigation> {
         ListTile(leading: const Icon(Icons.settings_outlined, color: navy), title: LocalizedText('Settings', style: TextStyle(color: navy, fontWeight: FontWeight.w600)), onTap: _openSettings),
         ListTile(leading: const Icon(Icons.info_outline, color: navy), title: LocalizedText('About the Platform', style: TextStyle(color: navy, fontWeight: FontWeight.w600)), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const AboutPlatformScreen())); }),
         const Spacer(),
-        Padding(padding: EdgeInsets.all(14), child: LocalizedText('Version 28 • Sanskrit Community Network', style: TextStyle(color: Colors.black45, fontSize: 11))),
+        Padding(padding: EdgeInsets.all(14), child: LocalizedText('Version 1.0 • Sanskrit Professional Network', style: TextStyle(color: Colors.black45, fontSize: 11))),
       ])),
     ),
     body: IndexedStack(index: index, children: pages),
@@ -1916,10 +1927,22 @@ class _SanskritAIAssistantScreenState extends State<SanskritAIAssistantScreen> {
   final List<Map<String, String>> conversation = [];
   bool busy = false;
   final List<String> prompts = ['“विद्या ददाति विनयम्” का अर्थ बताइए', 'राम शब्द का प्रथमा विभक्ति रूप बताइए', '“नमस्ते” का संस्कृत में प्रयोग समझाइए', 'इस वाक्य का हिन्दी में अनुवाद करें'];
-  void send([String? suggested]) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Sanskrit AI अभी किसी वास्तविक AI सेवा से जुड़ा नहीं है। प्रश्न भेजा नहीं गया।')),
-    );
+  Future<void> send([String? suggested]) async {
+    final question = (suggested ?? input.text).trim();
+    if (question.isEmpty || busy) return;
+    if (!SupabaseConfig.isConfigured || Supabase.instance.client.auth.currentUser == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Sanskrit AI उपयोग करने के लिए login करें।'))); return;
+    }
+    setState(() { busy = true; conversation.add({'role':'user','text':question}); input.clear(); });
+    try {
+      final result = await Supabase.instance.client.functions.invoke('sanskrit-ai', body: {'messages': conversation.map((m) => {'role':m['role'],'content':m['text']}).toList()});
+      final data = result.data;
+      final answer = data is Map ? (data['answer'] ?? data['error'] ?? '').toString() : '';
+      if (answer.isEmpty) throw Exception('AI service returned an empty response.');
+      if (mounted) setState(() => conversation.add({'role':'assistant','text':answer}));
+    } catch (e) {
+      if (mounted) { setState(() { if (conversation.isNotEmpty && conversation.last['role']=='user') conversation.removeLast(); }); ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('AI उत्तर नहीं मिला: $e'))); }
+    } finally { if (mounted) setState(() => busy = false); }
   }
 
   @override void dispose() { input.dispose(); super.dispose(); }
@@ -1930,7 +1953,7 @@ class _SanskritAIAssistantScreenState extends State<SanskritAIAssistantScreen> {
       if (conversation.isEmpty) Expanded(child: ListView(padding: const EdgeInsets.all(16), children: [LocalizedText('नमस्कार! आज आप क्या जानना चाहते हैं?', style: TextStyle(color: navy, fontSize: 20, fontWeight: FontWeight.bold)), SizedBox(height: 7), LocalizedText('नीचे दिए उदाहरणों में से चुनें या अपना प्रश्न लिखें।'), SizedBox(height: 16), ...prompts.map((p) => Card(color: Colors.white, child: ListTile(leading: const Icon(Icons.lightbulb_outline, color: navy), title: LocalizedText(p, style: const TextStyle(fontSize: 13)), trailing: const Icon(Icons.arrow_forward_ios, size: 14), onTap: () => send(p))))]))
       else Expanded(child: ListView.builder(padding: const EdgeInsets.all(14), itemCount: conversation.length + (busy ? 1 : 0), itemBuilder: (context, i) { if (i == conversation.length) return Padding(padding: EdgeInsets.all(12), child: Align(alignment: Alignment.centerLeft, child: CircularProgressIndicator())); final m = conversation[i]; final mine = m['role'] == 'user'; return Align(alignment: mine ? Alignment.centerRight : Alignment.centerLeft, child: Container(constraints: const BoxConstraints(maxWidth: 310), margin: const EdgeInsets.only(bottom: 10), padding: const EdgeInsets.all(13), decoration: BoxDecoration(color: mine ? navy : Colors.white, borderRadius: BorderRadius.circular(14), border: mine ? null : Border.all(color: Colors.black12)), child: Text(m['text']!, style: TextStyle(color: mine ? Colors.white : navy, height: 1.4)))); })),
       Container(padding: EdgeInsets.fromLTRB(12, 9, 12, MediaQuery.of(context).padding.bottom + 10), color: Colors.white, child: Row(children: [Expanded(child: TextField(controller: input, minLines: 1, maxLines: 4, textInputAction: TextInputAction.send, onSubmitted: (_) => send(), decoration: InputDecoration(hint: LocalizedText('अपना संस्कृत प्रश्न लिखें...'), contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 12)))), SizedBox(width: 8), IconButton.filled(onPressed: busy ? null : () => send(), style: IconButton.styleFrom(backgroundColor: navy, foregroundColor: gold), icon: const Icon(Icons.send))])),
-      Padding(padding: EdgeInsets.fromLTRB(14, 0, 14, 8), child: LocalizedText('Preview mode: अभी वास्तविक AI सेवा connect नहीं है। उत्तर सीमित demo examples पर आधारित हैं; शास्त्रीय/शैक्षणिक उपयोग से पहले स्रोत से जाँचें।', textAlign: TextAlign.center, style: TextStyle(fontSize: 10, color: Colors.black54))),
+      Padding(padding: EdgeInsets.fromLTRB(14, 0, 14, 8), child: LocalizedText('AI उत्तरों को शास्त्रीय/शैक्षणिक उपयोग से पहले प्रमाणित स्रोतों से जाँचें।', textAlign: TextAlign.center, style: TextStyle(fontSize: 10, color: Colors.black54))),
     ]),
   );
 }
@@ -1954,10 +1977,10 @@ class AboutPlatformScreen extends StatelessWidget {
       const SizedBox(height: 14),
       _aboutSection(context, Icons.flag_outlined, 'हमारा उद्देश्य', 'ज्ञान का आदान-प्रदान, शैक्षणिक सहयोग और सार्थक व्यावसायिक अवसरों को सरल बनाना।'),
       _aboutSection(context, Icons.visibility_outlined, 'हमारा दृष्टिकोण', 'एक ऐसा विश्वसनीय समुदाय जहाँ संस्कृत का अध्ययन, अध्यापन, अनुसंधान और आधुनिक उपयोग साथ-साथ आगे बढ़ें।'),
-      _aboutSection(context, Icons.grid_view_rounded, 'मुख्य सुविधाएँ', 'प्रोफ़ाइल और शैक्षणिक परिचय • पोस्ट और चर्चा • पेशेवर कनेक्शन • संदेश • नौकरी और अवसर • कार्यक्रम और प्रतियोगिताएँ • संस्कृत AI सहायक का प्रारम्भिक preview।'),
+      _aboutSection(context, Icons.grid_view_rounded, 'मुख्य सुविधाएँ', 'प्रोफ़ाइल और शैक्षणिक परिचय • पोस्ट और चर्चा • पेशेवर कनेक्शन • संदेश • नौकरी और अवसर • कार्यक्रम और प्रतियोगिताएँ • संस्कृत AI सहायक।'),
       _aboutSection(context, Icons.groups_outlined, 'हमारा समुदाय', 'यह मंच विद्यार्थियों, आचार्यों, शिक्षकों, शोधकर्ताओं, संस्कृत संस्थानों और संस्कृत-प्रेमियों के लिए बनाया जा रहा है।'),
       const SizedBox(height: 12),
-      Center(child: LocalizedText('Version 33.6 • Sanskrit Professional Network', style: const TextStyle(color: Colors.black45, fontSize: 11))),
+      Center(child: LocalizedText('Version 1.0 • Sanskrit Professional Network', style: const TextStyle(color: Colors.black45, fontSize: 11))),
     ]),
   );
   static Widget _aboutSection(BuildContext context, IconData icon, String title, String body) => Card(
@@ -6984,6 +7007,19 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
   int _connectionsCount = 0;
   int _postsCount = 0;
   bool _mediaUploading = false;
+  bool _ownPostsLoading = false;
+  List<Map<String, dynamic>> _ownPosts = [];
+
+  Future<void> _loadOwnPosts() async {
+    final user = SupabaseConfig.isConfigured ? Supabase.instance.client.auth.currentUser : null;
+    if (user == null) return;
+    if (mounted) setState(() => _ownPostsLoading = true);
+    try {
+      final rows = await Supabase.instance.client.from('posts').select('id,body,post_type,created_at').eq('author_id', user.id).eq('moderation_status','published').order('created_at', ascending:false).limit(100);
+      if (mounted) setState(() => _ownPosts = List<Map<String,dynamic>>.from(rows));
+    } catch (e) { debugPrint('Own posts load failed: $e'); }
+    finally { if (mounted) setState(() => _ownPostsLoading = false); }
+  }
 
   Future<void> _refreshProfileStats() async {
     final user = Supabase.instance.client.auth.currentUser;
@@ -7152,6 +7188,7 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
   void initState() {
     super.initState();
     _loadSupabaseProfile();
+    _loadOwnPosts();
   }
 
   Future<void> _loadSupabaseProfile() async {
@@ -7563,20 +7600,32 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
           const Spacer(),
           IconButton(tooltip: 'Count privacy', onPressed: _showProfilePrivacy, icon: const Icon(Icons.lock_outline, color: navy)),
         ]),
-        if (about.trim().isNotEmpty && !about.trim().startsWith('अपने बारे में, संस्कृत के क्षेत्र में रुचि'))
-          _section('परिचय | About', Icons.info_outline, Text(about, style: const TextStyle(height: 1.45)), onAdd: _showEdit),
-        _section('विशेषज्ञता | Specialization', Icons.workspace_premium_outlined, Text(specialization, style: const TextStyle(height: 1.4)), onAdd: _showEdit),
-        _section('शिक्षा एवं योग्यताएँ | Education', Icons.school_outlined, _itemList(education), onAdd: () => _addItem('Add Education / Qualification', education)),
-        _section('कार्य अनुभव | Experience', Icons.work_outline, _itemList(experience), onAdd: () => _addItem('Add Experience', experience)),
-        _section('कौशल एवं विशेषज्ञता | Skills', Icons.auto_awesome_outlined, Wrap(spacing: 7, runSpacing: 7, children: skills.map((e) => Chip(label: Text(e), backgroundColor: gold.withOpacity(.18))).toList()), onAdd: () => _addItem('Add Skill', skills)),
-        _section('शोध एवं प्रकाशन | Publications', Icons.menu_book_outlined, _itemList(publications), onAdd: () => _addItem('Add Publication', publications)),
-        _section('प्रमाणपत्र | Certificates', Icons.workspace_premium, _itemList(certificates), onAdd: () => _addItem('Add Certificate', certificates)),
-        _section('वीडियो पोर्टफोलियो | Video Lectures', Icons.video_library_outlined,
-          Column(crossAxisAlignment: CrossAxisAlignment.start, children: videoPortfolio.map((v) => ListTile(contentPadding: EdgeInsets.zero, leading: CircleAvatar(backgroundColor: navy, child: Icon(Icons.play_arrow, color: gold)), title: Text(v, style: const TextStyle(fontSize: 13)), trailing: const Icon(Icons.chevron_right), onTap: () => _showVideoPreview(v))).toList()),
-          onAdd: () => _addItem('Add Video Lecture Link / Title', videoPortfolio)),
-        _section('रुचि के विषय | Research Interests', Icons.lightbulb_outline, Wrap(spacing: 7, runSpacing: 7, children: interests.map((e) => Chip(label: Text(e), backgroundColor: blue.withOpacity(.08))).toList()), onAdd: () => _addItem('Add Research Interest', interests)),
-        _section('भाषाएँ | Languages', Icons.translate, Text(languages, style: const TextStyle(height: 1.4)), onAdd: _showEdit),
-        _section('उपलब्धियाँ | Achievements', Icons.emoji_events_outlined, _itemList(achievements), onAdd: () => _addItem('Add Achievement', achievements)),
+        const SizedBox(height: 14),
+        const Text('My Posts & Updates', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: navy)),
+        if (_ownPostsLoading) const LinearProgressIndicator(minHeight: 2),
+        if (!_ownPostsLoading && _ownPosts.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text('आपकी प्रकाशित पोस्ट यहाँ दिखाई देंगी।', style: TextStyle(color: Colors.black54))),
+        ..._ownPosts.map((post) => Card(margin: const EdgeInsets.only(top: 8), child: Padding(padding: const EdgeInsets.all(13), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text((post['body'] ?? '').toString(), maxLines: 8, overflow: TextOverflow.ellipsis), const SizedBox(height: 6), Text(post['created_at']?.toString() ?? '', style: const TextStyle(fontSize: 10, color: Colors.black45))])))),
+        ExpansionTile(
+          initiallyExpanded: false,
+          leading: const Icon(Icons.badge_outlined, color: navy),
+          title: const Text('Professional Details | व्यावसायिक विवरण', style: TextStyle(fontWeight: FontWeight.bold, color: navy)),
+          subtitle: const Text('विवरण देखने के लिए खोलें; बदलाव Edit Profile से करें।'),
+          children: [
+          if (about.trim().isNotEmpty && !about.trim().startsWith('अपने बारे में, संस्कृत के क्षेत्र में रुचि'))
+            _section('परिचय | About', Icons.info_outline, Text(about, style: const TextStyle(height: 1.45))),
+          _section('विशेषज्ञता | Specialization', Icons.workspace_premium_outlined, Text(specialization, style: const TextStyle(height: 1.4))),
+          _section('शिक्षा एवं योग्यताएँ | Education', Icons.school_outlined, _itemList(education)),
+          _section('कार्य अनुभव | Experience', Icons.work_outline, _itemList(experience)),
+          _section('कौशल एवं विशेषज्ञता | Skills', Icons.auto_awesome_outlined, Wrap(spacing: 7, runSpacing: 7, children: skills.map((e) => Chip(label: Text(e), backgroundColor: gold.withOpacity(.18))).toList())),
+          _section('शोध एवं प्रकाशन | Publications', Icons.menu_book_outlined, _itemList(publications)),
+          _section('प्रमाणपत्र | Certificates', Icons.workspace_premium, _itemList(certificates)),
+          _section('वीडियो पोर्टफोलियो | Video Lectures', Icons.video_library_outlined,
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: videoPortfolio.map((v) => ListTile(contentPadding: EdgeInsets.zero, leading: CircleAvatar(backgroundColor: navy, child: Icon(Icons.play_arrow, color: gold)), title: Text(v, style: const TextStyle(fontSize: 13)), trailing: const Icon(Icons.chevron_right), onTap: () => _showVideoPreview(v))).toList())),
+          _section('रुचि के विषय | Research Interests', Icons.lightbulb_outline, Wrap(spacing: 7, runSpacing: 7, children: interests.map((e) => Chip(label: Text(e), backgroundColor: blue.withOpacity(.08))).toList())),
+          _section('भाषाएँ | Languages', Icons.translate, Text(languages, style: const TextStyle(height: 1.4))),
+          _section('उपलब्धियाँ | Achievements', Icons.emoji_events_outlined, _itemList(achievements)),
+          ],
+        ),
         SizedBox(height: 24),
       ])),
     ]),
@@ -7728,7 +7777,7 @@ class HelpCenterScreen extends StatefulWidget {
 }
 
 class _HelpCenterScreenState extends State<HelpCenterScreen> {
-  static const categories = ['General Help', 'Account / Login', 'Profile', 'Verification', 'Subscription / Payment', 'Jobs & Career', 'Messages / Chat', 'Report / Safety', 'Technical Issue'];
+  static const categories = ['Account / Login', 'Profile', 'Jobs & Career', 'Messages / Chat', 'Report / Safety', 'Technical Issue'];
   List<Map<String, dynamic>> tickets = [];
   bool loading = true;
   String? loadError;
@@ -7789,7 +7838,6 @@ class _HelpCenterScreenState extends State<HelpCenterScreen> {
       const LocalizedText('Frequently Asked Questions', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: navy)),
       const ExpansionTile(title: LocalizedText('How can I update my profile?'), children: [Padding(padding: EdgeInsets.all(14), child: LocalizedText('Profile section खोलें, Edit Profile चुनें और बदलाव Save करें।'))]),
       const ExpansionTile(title: LocalizedText('How do I apply for a job?'), children: [Padding(padding: EdgeInsets.all(14), child: LocalizedText('Jobs section में नौकरी खोलें और Apply विकल्प चुनें।'))]),
-      const ExpansionTile(title: LocalizedText('How can I request scholar verification?'), children: [Padding(padding: EdgeInsets.all(14), child: LocalizedText('Profile या More menu में Scholar & Teacher Verification खोलें, आवश्यक विवरण और दस्तावेज़ जमा करें।'))]),
       const ExpansionTile(title: LocalizedText('How do I report a member or post?'), children: [Padding(padding: EdgeInsets.all(14), child: LocalizedText('संबंधित पोस्ट या प्रोफ़ाइल से Report विकल्प चुनें अथवा Help Center में Report / Safety टिकट बनाएँ।'))]),
     ]),
   );
@@ -8332,59 +8380,83 @@ class _PasswordSecurityScreenState extends State<PasswordSecurityScreen> {
   );
 }
 
+class CoAdminManagementScreen extends StatefulWidget {
+  const CoAdminManagementScreen({super.key});
+  @override State<CoAdminManagementScreen> createState() => _CoAdminManagementScreenState();
+}
+class _CoAdminManagementScreenState extends State<CoAdminManagementScreen> {
+  final _email = TextEditingController();
+  bool _busy = false;
+  String _message = '';
+  @override void dispose() { _email.dispose(); super.dispose(); }
+  Future<void> _change(bool grant) async {
+    final email = _email.text.trim().toLowerCase();
+    if (!email.contains('@')) { setState(() => _message = 'सही email address लिखें।'); return; }
+    setState(() { _busy = true; _message = ''; });
+    try {
+      final result = await Supabase.instance.client.rpc(grant ? 'grant_app_admin_by_email' : 'revoke_app_admin_by_email', params: {'p_email': email});
+      setState(() => _message = result?.toString() ?? 'Request complete.');
+    } catch (e) { setState(() => _message = 'कार्य पूरा नहीं हुआ: $e'); }
+    finally { if (mounted) setState(() => _busy = false); }
+  }
+  @override Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Co-Admin Management')),
+    body: FutureBuilder<bool>(future: AdminAccessService.isAdmin(), builder: (context, snap) {
+      if (snap.data != true) return const Center(child: Text('यह सुविधा केवल अधिकृत Admin के लिए है।'));
+      return ListView(padding: const EdgeInsets.all(18), children: [
+        const Text('जिस व्यक्ति का account इस email से बना है, उसे co-admin access दिया जा सकता है। पहले उसे app में account बनाना होगा।', style: TextStyle(color: navy)),
+        const SizedBox(height: 16), TextField(controller: _email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Co-Admin Gmail / Email', border: OutlineInputBorder())),
+        const SizedBox(height: 12), Row(children: [Expanded(child: FilledButton(onPressed: _busy ? null : () => _change(true), child: const Text('Make Co-Admin'))), const SizedBox(width: 10), Expanded(child: OutlinedButton(onPressed: _busy ? null : () => _change(false), child: const Text('Remove Admin')))]),
+        if (_busy) const Padding(padding: EdgeInsets.all(12), child: LinearProgressIndicator()),
+        if (_message.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_message)),
+      ]);
+    }),
+  );
+}
+
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
   @override State<SettingsScreen> createState() => _SettingsScreenState();
 }
 class _SettingsScreenState extends State<SettingsScreen> {
-  bool pushNotifications = true;
-  bool emailNotifications = false;
-  bool publicProfile = true;
-  bool showActivity = true;
   String get language => appLanguage.value;
   void _message(String text) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: LocalizedText(text)));
   Future<void> _logout() async {
-    if (SupabaseConfig.isConfigured) {
-      try {
-        await SupabaseAuthService.instance.signOut();
-        if (mounted) Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const LanguageScreen()), (route) => false);
-      } catch (e) { _message('Logout error: $e'); }
-    } else {
-      _message('Logout');
+    if (!SupabaseConfig.isConfigured || Supabase.instance.client.auth.currentUser == null) {
+      _message('आप पहले से लॉगआउट हैं।'); return;
     }
+    try { await SupabaseAuthService.instance.signOut(); if (mounted) Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const LanguageScreen()), (route) => false); }
+    catch (e) { _message('Logout error: $e'); }
   }
   @override Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: LocalizedText('Settings | सेटिंग्स', style: TextStyle(fontWeight: FontWeight.bold))),
+    appBar: AppBar(title: const LocalizedText('Settings | सेटिंग्स', style: TextStyle(fontWeight: FontWeight.bold))),
     body: ListView(padding: const EdgeInsets.all(15), children: [
-      Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(gradient: const LinearGradient(colors: [navy, blue]), borderRadius: BorderRadius.circular(16)), child: Row(children: [
-        CircleAvatar(backgroundColor: gold, child: Icon(Icons.settings, color: navy, size: 28)), SizedBox(width: 12), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [LocalizedText('App Preferences', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold)), LocalizedText('अपने account और app अनुभव को नियंत्रित करें।', style: TextStyle(color: Colors.white70, fontSize: 12))])),
-      ])),
-      SizedBox(height: 16),
-      _heading(tr('Notifications')),
-      SwitchListTile(contentPadding: EdgeInsets.zero, value: pushNotifications, activeColor: blue, title: LocalizedText('Push Notifications'), subtitle: LocalizedText('Push notification service अभी configure नहीं है।'), onChanged: null),
-      SwitchListTile(contentPadding: EdgeInsets.zero, value: emailNotifications, activeColor: blue, title: LocalizedText('Email Notifications'), subtitle: LocalizedText('Email notification preference backend अभी उपलब्ध नहीं है।'), onChanged: null),
-      Divider(height: 24),
-      _heading(tr('Privacy')),
-      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.privacy_tip_outlined, color: navy), title: LocalizedText('Privacy Controls'), subtitle: LocalizedText('Profile, posts, online status aur messages manage karein'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PrivacySecurityScreen()))),
-      Divider(height: 24),
-      _heading(tr('Preferences')),
-      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.storage_outlined, color: navy), title: LocalizedText('Data Source'), subtitle: LocalizedText(SupabaseConfig.isConfigured ? 'Supabase key configured' : 'Supabase key not configured'), trailing: Chip(label: LocalizedText(SupabaseConfig.isConfigured ? 'Ready' : 'Offline')), onTap: () => _message(SupabaseConfig.isConfigured ? 'Supabase configured. Sign in to use live data.' : 'GitHub Actions secret SUPABASE_PUBLISHABLE_KEY add karein.')),
-      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.language, color: navy), title: LocalizedText('App Language'), subtitle: Text(language), trailing: const Icon(Icons.chevron_right), onTap: () async {
-        final choice = await showDialog<String>(context: context, builder: (ctx) => SimpleDialog(title: LocalizedText('Choose Language'), children: ['हिन्दी', 'English', 'संस्कृतम्'].map((v) => SimpleDialogOption(onPressed: () => Navigator.pop(ctx, v), child: Text(v))).toList()));
-        if (choice != null) { appLanguage.value = choice; final prefs = await SharedPreferences.getInstance(); await prefs.setString('app_language', choice); if (mounted) setState(() {}); _message(tr('Language updated for this session')); }
+      Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(gradient: const LinearGradient(colors: [navy, blue]), borderRadius: BorderRadius.circular(16)), child: const Row(children: [CircleAvatar(backgroundColor: gold, child: Icon(Icons.settings, color: navy, size: 28)), SizedBox(width: 12), Expanded(child: Text('Account & App Settings', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold)))])),
+      const SizedBox(height: 16),
+      const LocalizedText('App Preferences', style: TextStyle(color: navy, fontWeight: FontWeight.bold, fontSize: 15)),
+      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.language, color: navy), title: const LocalizedText('App Language'), subtitle: Text(language), trailing: const Icon(Icons.chevron_right), onTap: () async {
+        final choice = await showDialog<String>(context: context, builder: (ctx) => SimpleDialog(title: const LocalizedText('Choose Language'), children: ['हिन्दी', 'English', 'संस्कृतम्'].map((v) => SimpleDialogOption(onPressed: () => Navigator.pop(ctx, v), child: Text(v))).toList()));
+        if (choice != null) { appLanguage.value = choice; final prefs = await SharedPreferences.getInstance(); await prefs.setString('app_language', choice); if (mounted) setState(() {}); }
       }),
-      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.privacy_tip_outlined, color: navy), title: LocalizedText('Privacy & Security'), subtitle: LocalizedText('Profile, posts, online status aur messaging controls'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PrivacySecurityScreen()))),
-      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.lock_outline, color: navy), title: LocalizedText('Password & Security'), subtitle: LocalizedText('Password reset aur account options'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PasswordSecurityScreen()))),
-      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.help_outline, color: navy), title: LocalizedText('Help Center & Chat with Admin'), subtitle: LocalizedText('Direct support chat, tickets aur FAQs'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpCenterScreen()))),
-      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.admin_panel_settings_outlined, color: navy), title: const LocalizedText('Admin Support Dashboard'), subtitle: const LocalizedText('Support tickets, replies aur status manage karein'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminSupportDashboardScreen()))),
-      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.campaign, color: navy), title: const LocalizedText('Official Communication Admin'), subtitle: const LocalizedText('Official notices aur campaigns bhejein'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const OfficialCommunicationAdminScreen()))),
-      SizedBox(height: 14),
-      SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: _logout, icon: const Icon(Icons.logout), label: LocalizedText('Logout'))),
-      SizedBox(height: 20),
-      Center(child: LocalizedText('Settings अभी demo session में लागू हैं; स्थायी save के लिए backend आवश्यक होगा।', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: Colors.black45))),
+      const Divider(),
+      const LocalizedText('Account & Security', style: TextStyle(color: navy, fontWeight: FontWeight.bold, fontSize: 15)),
+      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.lock_outline, color: navy), title: const LocalizedText('Password & Security'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PasswordSecurityScreen()))),
+      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.help_outline, color: navy), title: const LocalizedText('Help Center'), subtitle: const LocalizedText('सहायता अनुरोध और टिकट'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpCenterScreen()))),
+      FutureBuilder<bool>(future: AdminAccessService.isAdmin(), builder: (context, snapshot) {
+        if (snapshot.data != true) return const SizedBox.shrink();
+        return Column(children: [
+          const Divider(), const Align(alignment: Alignment.centerLeft, child: Text('Administration', style: TextStyle(color: navy, fontWeight: FontWeight.bold, fontSize: 15))),
+          ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.admin_panel_settings_outlined, color: navy), title: const LocalizedText('Admin Support Dashboard'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminSupportDashboardScreen()))),
+          ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.campaign, color: navy), title: const LocalizedText('Official Communication Admin'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const OfficialCommunicationAdminScreen()))),
+          ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.manage_accounts_outlined, color: navy), title: const Text('Co-Admin Management'), subtitle: const Text('Email से admin access दें या हटाएँ'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CoAdminManagementScreen()))),
+        ]);
+      }),
+      const SizedBox(height: 14),
+      SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: _logout, icon: const Icon(Icons.logout), label: const LocalizedText('Logout'))),
+      const SizedBox(height: 18),
+      const Center(child: Text('Sanskrit Professional Network • Version 1.0', style: TextStyle(fontSize: 11, color: Colors.black45))),
     ]),
   );
-  Widget _heading(String title) => Padding(padding: const EdgeInsets.only(top: 7, bottom: 4), child: Text(title, style: const TextStyle(color: navy, fontSize: 15, fontWeight: FontWeight.bold)));
 }
 class _MediaLoadError extends StatelessWidget {
   final String message;
