@@ -1,4 +1,4 @@
-// V31.9 — normalized connection state, live-only signed-in data and guarded Google OAuth
+// V32.0 — Followers privacy, language highlight, first-login welcome and profile polish
 import 'dart:async';
 import 'dart:typed_data';
 import 'dart:io' as io;
@@ -861,7 +861,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
   late final Animation<double> scale = CurvedAnimation(parent: controller, curve: Curves.easeOutBack);
   @override void initState() {
     super.initState();
-    Timer(const Duration(seconds: 3), () { if (mounted) { final signedIn = SupabaseConfig.isConfigured && Supabase.instance.client.auth.currentSession != null; Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => signedIn ? const MainNavigation() : const LanguageScreen())); } });
+    Timer(const Duration(seconds: 3), () { if (mounted) { final signedIn = SupabaseConfig.isConfigured && Supabase.instance.client.auth.currentSession != null; Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => signedIn ? const FirstLoginWelcomeGate() : const LanguageScreen())); } });
   }
   @override void dispose() { controller.dispose(); super.dispose(); }
   @override Widget build(BuildContext context) => Scaffold(
@@ -888,13 +888,18 @@ class _LanguageScreenState extends State<LanguageScreen> {
       SizedBox(height: 24), LocalizedText(selected == 'English' ? 'Choose your language' : selected == 'हिन्दी' ? 'अपनी भाषा चुनें' : 'भाषां चिनुत', style: const TextStyle(fontSize: 27, fontWeight: FontWeight.bold, color: navy)),
       SizedBox(height: 5), LocalizedText('Choose your preferred language', style: const TextStyle(color: Colors.black54)),
       SizedBox(height: 20),
-      ...['संस्कृतम्', 'हिन्दी', 'English'].map((language) => Padding(padding: const EdgeInsets.only(bottom: 11), child: ListTile(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: selected == language ? gold : Colors.black12, width: selected == language ? 2 : 1)),
-        tileColor: selected == language ? navy : Colors.white,
-        leading: Icon(selected == language ? Icons.radio_button_checked : Icons.radio_button_off, color: selected == language ? gold : navy),
-        title: Text(language, style: TextStyle(color: selected == language ? Colors.white : navy, fontWeight: FontWeight.w600)),
-        onTap: () => setState(() => selected = language),
-      ))),
+      ...['संस्कृतम्', 'हिन्दी', 'English'].map((language) {
+        final isSelected = selected == language;
+        final isSanskrit = language == 'संस्कृतम्';
+        return Padding(padding: const EdgeInsets.only(bottom: 11), child: ListTile(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: isSelected || isSanskrit ? gold : Colors.black12, width: isSelected ? 2.2 : (isSanskrit ? 1.7 : 1))),
+          tileColor: isSelected ? navy : (isSanskrit ? const Color(0xFFFFF4D6) : Colors.white),
+          leading: Icon(isSelected ? Icons.radio_button_checked : Icons.radio_button_off, color: isSelected ? gold : navy),
+          title: Text(language, style: TextStyle(color: isSelected ? Colors.white : navy, fontWeight: isSanskrit ? FontWeight.w800 : FontWeight.w600)),
+          trailing: isSanskrit ? Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4), decoration: BoxDecoration(color: isSelected ? gold.withOpacity(.18) : gold, borderRadius: BorderRadius.circular(20)), child: Text('Recommended', style: TextStyle(color: isSelected ? gold : navy, fontSize: 10, fontWeight: FontWeight.bold))) : null,
+          onTap: () => setState(() => selected = language),
+        ));
+      }),
       const Spacer(),
       SizedBox(width: double.infinity, height: 52, child: FilledButton(
         style: FilledButton.styleFrom(backgroundColor: navy),
@@ -970,7 +975,7 @@ class _LoginScreenState extends State<LoginScreen> {
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(
-        builder: (_) => const MainNavigation(),
+        builder: (_) => const FirstLoginWelcomeGate(),
       ),
     );
   }
@@ -1317,6 +1322,45 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 }
+class FirstLoginWelcomeGate extends StatefulWidget {
+  const FirstLoginWelcomeGate({super.key});
+  @override State<FirstLoginWelcomeGate> createState() => _FirstLoginWelcomeGateState();
+}
+class _FirstLoginWelcomeGateState extends State<FirstLoginWelcomeGate> {
+  bool _checking = true;
+  bool _showWelcome = false;
+  @override void initState() { super.initState(); _checkFirstLogin(); }
+  Future<void> _checkFirstLogin() async {
+    final uid = SupabaseConfig.isConfigured ? Supabase.instance.client.auth.currentUser?.id : null;
+    if (uid == null) { if (mounted) setState(() => _checking = false); return; }
+    final prefs = await SharedPreferences.getInstance();
+    final key = 'welcome_acknowledged_$uid';
+    final seen = prefs.getBool(key) ?? false;
+    if (!mounted) return;
+    setState(() { _checking = false; _showWelcome = !seen; });
+    if (!seen) WidgetsBinding.instance.addPostFrameCallback((_) => _showWelcomeDialog(key));
+  }
+  Future<void> _showWelcomeDialog(String key) async {
+    if (!mounted || !_showWelcome) return;
+    final lang = appLanguage.value;
+    final isEnglish = lang == 'English';
+    final isSanskrit = lang == 'संस्कृतम्';
+    final title = isEnglish ? 'A heartfelt welcome to Sanskrit Professional Network!' : isSanskrit ? 'संस्कृत-व्यावसायिक-मञ्चे हार्दिकं स्वागतम्!' : '🙏 संस्कृत प्रोफेशनल नेटवर्क में आपका हार्दिक स्वागत है!';
+    final paragraphs = isEnglish
+      ? 'This platform is a shared space for everyone connected with Sanskrit language, literature, education, research and the Indian knowledge tradition.\n\nYou are welcome to share your thoughts in Sanskrit, Hindi, English or any other language of your choice.\n\nWe humbly request that your posts relate to Sanskrit language, Sanskrit literature, education, research or the wider Sanskrit community.\n\nLet us together carry forward the tradition of knowledge, dialogue and collaboration.'
+      : isSanskrit
+      ? 'अयं मञ्चः संस्कृतभाषया, साहित्येन, शिक्षया, अनुसन्धाननेन भारतीयज्ञानपरम्परया च सम्बद्धानां सर्वेषां कृते साझा-स्थानम् अस्ति।\n\nभवान् स्वेच्छया संस्कृते, हिन्दीभाषायां, आङ्ग्लभाषायां वा अन्यस्यां भाषायां विचारान् प्रकाशयितुं शक्नोति।\n\nभवतः लेखाः संस्कृतभाषया, संस्कृतसाहित्येन, शिक्षया, अनुसन्धाननेन अथवा संस्कृतजगता सम्बद्धाः भवेयुः इति विनम्रः अनुरोधः।\n\nआगच्छन्तु, ज्ञानस्य संवादस्य सहयोगस्य च परम्परां मिलित्वा अग्रे नयामः।'
+      : 'यह मंच संस्कृत भाषा, साहित्य, शिक्षा, शोध और भारतीय ज्ञान परंपरा से जुड़े सभी प्रेमियों के लिए एक साझा मंच है।\n\nयहाँ कोई भी व्यक्ति अपनी पसंद की भाषा में विचार साझा कर सकता है। संस्कृत, हिन्दी, English या किसी भी अन्य भाषा में लिखने के लिए आपका स्वागत है।\n\nहमारा विनम्र अनुरोध है कि आपकी पोस्ट संस्कृत भाषा, संस्कृत साहित्य, शिक्षा, शोध अथवा संस्कृत जगत से संबंधित विषयों पर आधारित हों।\n\nआइए, मिलकर संस्कृत के ज्ञान, संवाद और सहयोग की परंपरा को आगे बढ़ाएँ।';
+    await showDialog<void>(context: context, barrierDismissible: false, builder: (ctx) => AlertDialog(
+      backgroundColor: cream, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      title: Text(title, style: const TextStyle(color: navy, fontWeight: FontWeight.bold, fontSize: 19)),
+      content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [Text(paragraphs, style: const TextStyle(color: navy, height: 1.5, fontSize: 14)), const SizedBox(height: 15), const Text('ज्ञानम् • संवादः • सहयोगः', style: TextStyle(color: blue, fontWeight: FontWeight.bold, letterSpacing: .4))])),
+      actions: [SizedBox(width: double.infinity, child: FilledButton(onPressed: () async { await (await SharedPreferences.getInstance()).setBool(key, true); if (ctx.mounted) Navigator.pop(ctx); if (mounted) setState(() => _showWelcome = false); }, style: FilledButton.styleFrom(backgroundColor: navy, foregroundColor: gold), child: Text(isEnglish ? 'I Understand' : isSanskrit ? 'अवगतम्' : 'समझ गया')))],
+    ));
+  }
+  @override Widget build(BuildContext context) => _checking ? const Scaffold(body: Center(child: CircularProgressIndicator())) : const MainNavigation();
+}
+
 class MainNavigation extends StatefulWidget {
   const MainNavigation({super.key});
   @override State<MainNavigation> createState() => _MainNavigationState();
@@ -5944,6 +5988,7 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
   bool _isBlockedByMe = false;
   bool _isBlockedByThem = false;
   int _followersCount = 0, _connectionsCount = 0, _postsCount = 0;
+  String _followersVisibility = 'everyone';
   List<Map<String, dynamic>> _memberPosts = [];
 
   @override
@@ -5958,6 +6003,33 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
   void dispose() {
     _profileScrollController.dispose();
     super.dispose();
+  }
+
+  Future<void> _openProfileFollowers() async {
+    final targetId = _profilePerson.userId;
+    final viewerId = SupabaseConfig.isConfigured ? Supabase.instance.client.auth.currentUser?.id : null;
+    if (targetId == null || targetId.isEmpty || viewerId == null) return;
+    try {
+      final raw = await Supabase.instance.client.rpc('get_visible_profile_followers', params: {'p_profile_id': targetId});
+      final result = raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
+      if (result['allowed'] != true) {
+        if (!mounted) return;
+        await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+          title: const Text('Followers निजी हैं'),
+          content: const Text('Followers देखने के लिए कृपया इस व्यक्ति को Follow करें या Connection Request भेजें। सूची देखने की अनुमति Connection स्वीकार होने पर मिलेगी।'),
+          actions: [
+            TextButton(onPressed: () async { Navigator.pop(ctx); await _followAction(_profilePerson); }, child: Text(_profilePerson.following ? 'Following' : 'Follow')),
+            FilledButton(onPressed: () async { Navigator.pop(ctx); await _connectionAction(_profilePerson); }, style: FilledButton.styleFrom(backgroundColor: navy), child: Text(_profilePerson.connectionStatus == 'pending_outgoing' ? 'Request Sent' : 'Connect')),
+          ],
+        ));
+        return;
+      }
+      final rows = List<Map<String, dynamic>>.from(result['followers'] as List? ?? const []);
+      if (!mounted) return;
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => ProfileFollowersListScreen(rows: rows)));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Followers list नहीं खुल सकी: $e')));
+    }
   }
 
   Future<void> _openOwnConnections() async {
@@ -5988,7 +6060,10 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
     final headlineController = TextEditingController(text: _profilePerson.role);
     final institutionController = TextEditingController(text: _profilePerson.institution);
     final locationController = TextEditingController(text: _profilePerson.location);
-    final aboutController = TextEditingController(text: _profilePerson.expertise);
+    final aboutController = TextEditingController(
+      text: _profilePerson.expertise.trim().startsWith('अपने बारे में, संस्कृत के क्षेत्र में रुचि')
+          ? '' : _profilePerson.expertise,
+    );
 
     showModalBottomSheet(
       context: context,
@@ -6012,7 +6087,15 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
                 TextField(controller: headlineController, decoration: const InputDecoration(labelText: 'Professional Headline')),
                 TextField(controller: institutionController, decoration: const InputDecoration(labelText: 'Institution')),
                 TextField(controller: locationController, decoration: const InputDecoration(labelText: 'Location')),
-                TextField(controller: aboutController, maxLines: 3, decoration: const InputDecoration(labelText: 'About / परिचय')),
+                TextField(
+                  controller: aboutController,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                    labelText: 'About / परिचय',
+                    hintText: 'अपने बारे में, संस्कृत के क्षेत्र में रुचि, उद्देश्य और विशेषज्ञता यहाँ लिखें।',
+                    alignLabelWithHint: true,
+                  ),
+                ),
                 const SizedBox(height: 16),
                 SizedBox(
                   width: double.infinity,
@@ -6103,7 +6186,7 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
       }
       final results = await Future.wait([
         client.from('profiles')
-          .select('user_id,full_name,role,headline,institution,location,about,avatar_url,cover_url')
+          .select('user_id,full_name,role,headline,institution,location,about,avatar_url,cover_url,followers_visibility')
           .eq('user_id', id).maybeSingle(),
         client.from('posts').select('id,body,post_type,media_urls,created_at')
           .eq('author_id', id).eq('moderation_status', 'published')
@@ -6143,6 +6226,7 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
         }
         _memberPosts = List<Map<String, dynamic>>.from(results[1]);
         _followersCount = (stats['followers_count'] as num?)?.toInt() ?? 0;
+        _followersVisibility = (profile?['followers_visibility'] ?? 'connections').toString();
         _connectionsCount = (stats['connections_count'] as num?)?.toInt() ?? 0;
         _postsCount = (stats['posts_count'] as num?)?.toInt() ?? _memberPosts.length;
         _profilePerson.following = results[3] != null;
@@ -6579,7 +6663,7 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
               Row(children: [
                 _publicStat('$_connectionsCount', 'Connections', onTap: isOwnProfile ? _openOwnConnections : null),
                 const SizedBox(width: 22),
-                _publicStat('$_followersCount', 'Followers', onTap: isOwnProfile ? _openOwnFollowers : null),
+                _publicStat('$_followersCount', 'Followers', onTap: _openProfileFollowers),
                 const SizedBox(width: 22),
                 _publicStat('$_postsCount', 'Posts', onTap: isOwnProfile ? _scrollToOwnPosts : null),
               ]),
@@ -6597,8 +6681,11 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
                 SizedBox(width: 4),
                 Text(p.location, style: const TextStyle(color: Colors.black54)),
               ]),
-              SizedBox(height: 12),
-              Text(p.expertise, style: const TextStyle(color: blue, fontWeight: FontWeight.w600)),
+              if (p.expertise.trim().isNotEmpty &&
+                  !p.expertise.trim().startsWith('अपने बारे में, संस्कृत के क्षेत्र में रुचि')) ...[
+                const SizedBox(height: 12),
+                Text(p.expertise, style: const TextStyle(color: blue, fontWeight: FontWeight.w600)),
+              ],
               SizedBox(height: 16),
               if (_isBlockedByThem)
                 Container(width: double.infinity, padding: const EdgeInsets.all(12), margin: const EdgeInsets.only(bottom: 12), decoration: BoxDecoration(color: Colors.red.withOpacity(.08), borderRadius: BorderRadius.circular(12)), child: const Text('इस सदस्य ने आपको ब्लॉक किया है।', style: TextStyle(color: Colors.red, fontWeight: FontWeight.w600))),
@@ -6700,6 +6787,29 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
     ]),
   );
 }
+class ProfileFollowersListScreen extends StatelessWidget {
+  final List<Map<String, dynamic>> rows;
+  const ProfileFollowersListScreen({super.key, required this.rows});
+  @override Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Followers')),
+    body: rows.isEmpty ? const Center(child: Text('अभी कोई follower नहीं है।')) : ListView.separated(
+      padding: const EdgeInsets.all(14), itemCount: rows.length, separatorBuilder: (_, __) => const Divider(height: 1),
+      itemBuilder: (context, index) {
+        final row = rows[index];
+        final name = (row['full_name'] ?? 'Sanskrit Member').toString();
+        final role = (row['headline'] ?? row['role'] ?? '').toString();
+        final uid = (row['user_id'] ?? '').toString();
+        final avatar = (row['avatar_url'] ?? '').toString();
+        return ListTile(
+          leading: CircleAvatar(backgroundColor: navy, foregroundColor: gold, backgroundImage: avatar.isNotEmpty ? NetworkImage(avatar) : null, child: avatar.isEmpty ? Text(name.isEmpty ? '?' : name.characters.first) : null),
+          title: Text(name, style: const TextStyle(fontWeight: FontWeight.w600, color: navy)), subtitle: Text(role), trailing: const Icon(Icons.chevron_right),
+          onTap: uid.isEmpty ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => PublicProfessionalProfileScreen(person: NetworkPerson(name, role, (row['institution'] ?? '').toString(), (row['about'] ?? '').toString(), (row['location'] ?? '').toString(), userId: uid, avatarUrl: avatar.isEmpty ? null : avatar, badgeType: badgeTypeForDesignation(role))))),
+        );
+      },
+    ),
+  );
+}
+
 class ProfessionalProfileScreen extends StatefulWidget {
   const ProfessionalProfileScreen({super.key});
   @override State<ProfessionalProfileScreen> createState() => _ProfessionalProfileScreenState();
@@ -6915,7 +7025,7 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
         _coverUrl = row?['cover_url']?.toString();
         _profileRole = row?['role']?.toString() ?? '';
         _designationBadge = badgeTypeForDesignation('$headline $_profileRole');
-        _followersVisibility = (row?['followers_visibility'] ?? 'everyone').toString();
+        _followersVisibility = (row?['followers_visibility'] ?? 'connections').toString();
         _connectionsVisibility = (row?['connections_visibility'] ?? 'everyone').toString();
         if (savedName.isNotEmpty) {
           name = savedName;
@@ -7055,7 +7165,7 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
       headline: 'संस्कृत विद्यार्थी | शोध एवं अध्ययन में रुचि',
       institution: 'आपकी University / Institution • भारत',
       location: 'वाराणसी, भारत',
-      about: 'अपने बारे में, संस्कृत के क्षेत्र में रुचि, उद्देश्य और विशेषज्ञता यहाँ लिखें।',
+      about: '',
       skills: ['संस्कृत व्याकरणम्', 'साहित्य', 'अनुवाद', 'शोध'],
       education: ['B.A. Sanskrit • Demo University • 2022–2025'],
       experience: ['संस्कृत अध्ययन एवं शोध • 2 वर्ष'],
@@ -7089,7 +7199,9 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
     final n = TextEditingController(text: name);
     final h = TextEditingController(text: headline);
     final i = TextEditingController(text: institution);
-    final a = TextEditingController(text: about);
+    final a = TextEditingController(
+      text: about.trim().startsWith('अपने बारे में, संस्कृत के क्षेत्र में रुचि') ? '' : about,
+    );
     final sp = TextEditingController(text: specialization);
     final loc = TextEditingController(text: location);
     final lang = TextEditingController(text: languages);
@@ -7104,7 +7216,15 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
         SizedBox(height: 9), TextField(controller: sp, decoration: InputDecoration(labelText: tr('Sanskrit Specialization / विशेषज्ञता'))),
         SizedBox(height: 9), TextField(controller: loc, decoration: InputDecoration(labelText: tr('City / Location'))),
         SizedBox(height: 9), TextField(controller: lang, decoration: InputDecoration(labelText: tr('Languages'))),
-        SizedBox(height: 9), TextField(controller: a, maxLines: 3, decoration: InputDecoration(labelText: tr('About / परिचय'))),
+        SizedBox(height: 9), TextField(
+          controller: a,
+          maxLines: 3,
+          decoration: InputDecoration(
+            labelText: tr('About / परिचय'),
+            hintText: 'अपने बारे में, संस्कृत के क्षेत्र में रुचि, उद्देश्य और विशेषज्ञता यहाँ लिखें।',
+            alignLabelWithHint: true,
+          ),
+        ),
         SizedBox(height: 14),
         SizedBox(width: double.infinity, child: FilledButton(
           style: FilledButton.styleFrom(backgroundColor: navy),
@@ -7285,7 +7405,8 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
           const Spacer(),
           IconButton(tooltip: 'Count privacy', onPressed: _showProfilePrivacy, icon: const Icon(Icons.lock_outline, color: navy)),
         ]),
-        _section('परिचय | About', Icons.info_outline, Text(about, style: const TextStyle(height: 1.45)), onAdd: _showEdit),
+        if (about.trim().isNotEmpty && !about.trim().startsWith('अपने बारे में, संस्कृत के क्षेत्र में रुचि'))
+          _section('परिचय | About', Icons.info_outline, Text(about, style: const TextStyle(height: 1.45)), onAdd: _showEdit),
         _section('विशेषज्ञता | Specialization', Icons.workspace_premium_outlined, Text(specialization, style: const TextStyle(height: 1.4)), onAdd: _showEdit),
         _section('शिक्षा एवं योग्यताएँ | Education', Icons.school_outlined, _itemList(education), onAdd: () => _addItem('Add Education / Qualification', education)),
         _section('कार्य अनुभव | Experience', Icons.work_outline, _itemList(experience), onAdd: () => _addItem('Add Experience', experience)),
