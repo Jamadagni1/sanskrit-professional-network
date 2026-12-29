@@ -1,4 +1,4 @@
-// V33.1 — Official Messages inbox and admin communication; V33.0/V32.2 features retained
+// V33.6 — Live-data cleanup: remove seeded demo records and block local-only success states
 import 'dart:async';
 import 'dart:typed_data';
 import 'dart:io' as io;
@@ -38,10 +38,9 @@ Future<void> main() async {
 class SupabaseConfig {
   SupabaseConfig._();
   static const String projectUrl = 'https://zeofeqssuswzdttvwyzs.supabase.co';
-  static const String publishableKey = 'hidden';
-  /// Accepts Supabase's current publishable key format (sb_publishable_)
-  /// and the legacy anon JWT format. Placeholder/redacted values such as
-  /// 'hiden' must never cause Supabase.initialize() to run.
+  static const String publishableKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
+  /// Read only the public publishable key injected by the CI build. Never
+  /// embed a service_role/secret key in the mobile application.
   static bool get isConfigured {
     final uri = Uri.tryParse(projectUrl.trim());
     final key = publishableKey.trim();
@@ -86,12 +85,12 @@ const cream = Color(0xFFFFF9EC);
 // -----------------------------------------------------------------------------
 // V11 DATA ARCHITECTURE
 // UI screens should depend on AppDataSource, not directly on Firebase/API code.
-// DemoDataSource remains the app-wide repository source. Some authenticated screens use Supabase directly; do not treat every feature as backend-persistent.
+// Supabase-backed screens load real records. In-memory repositories are empty compatibility containers only.
 // Existing V9/V10 screens are intentionally preserved in this version.
 // -----------------------------------------------------------------------------
 class AppConfig {
   AppConfig._();
-  // Keep true until all feature repositories, SQL schema, RLS, storage and end-to-end tests are verified.
+  // Legacy repository compatibility flag; no sample records are seeded or presented.
   static const bool useDemoData = true;
   static String get dataMode => useDemoData ? 'Demo Mode' : 'Backend Mode';
 }
@@ -261,21 +260,12 @@ List<T> _repositoryList<T>(AppRepository<T> repository, List<T> seed) {
   return repository.getAll();
 }
 void _recordDemoNotification(String title, String message, String type) {
-  AppRepositories.instance.notifications.add(DemoNotificationData(
-    id: DateTime.now().microsecondsSinceEpoch.toString(),
-    title: title, message: message, type: type,
-  ));
+  // Notifications are created by trusted Supabase triggers, never fabricated locally.
 }
-List<DemoNotificationData> _notificationItems() => _repositoryList<DemoNotificationData>(
-  AppRepositories.instance.notifications, [
-    DemoNotificationData(id: 'seed-connection', title: 'नई connection request', message: 'आदित्य मिश्रा ने connection request भेजी', type: 'connection'),
-    DemoNotificationData(id: 'seed-like', title: 'आपकी पोस्ट पसंद की गई', message: 'डॉ. आर्या शर्मा ने आपकी पोस्ट पसंद की', type: 'like'),
-    DemoNotificationData(id: 'seed-job', title: 'नई नौकरी', message: 'संस्कृत शोध सहायक की नई नौकरी उपलब्ध है', type: 'job'),
-  ],
-);
+List<DemoNotificationData> _notificationItems() => <DemoNotificationData>[];
 // Shared key lets the existing tab screens open the main navigation drawer.
 final GlobalKey<ScaffoldState> mainNavigationScaffoldKey = GlobalKey<ScaffoldState>();
-// V24: one app-wide language preference (demo-session scope until local storage is added).
+// App-wide language preference, persisted with SharedPreferences.
 final ValueNotifier<String> appLanguage = ValueNotifier<String>('हिन्दी');
 String tr(String key) {
   final lang = appLanguage.value;
@@ -352,7 +342,6 @@ const Map<String, String> _hindiUi = {'Request Sent':'अनुरोध भे�
 'Notifications | सूचनाएँ': 'सूचनाएँ',
 'अभी कोई notification नहीं है।': 'अभी कोई सूचना नहीं है।',
 'नई Job पोस्ट करें (Demo)': 'नई नौकरी पोस्ट करें (डेमो)',
-'आपकी Job पोस्ट हो गई। (Demo)': 'आपकी नौकरी पोस्ट हो गई। (डेमो)',
 'Publish Job': 'नौकरी प्रकाशित करें',
 'Jobs & Opportunities': 'नौकरियाँ और अवसर',
 'Saved Jobs': 'सहेजी गई नौकरियाँ',
@@ -467,7 +456,6 @@ const Map<String, String> _englishUi = {'Request Sent':'Request Sent','Accept Re
 'खोज शब्द या फ़िल्टर बदलकर पुनः प्रयास करें।': 'Try changing your search term or filters.',
 'नई पोस्ट बनाएँ': 'Create a post',
 'पोस्ट में कुछ लिखें या attachment चुनें।': 'Write something or choose an attachment.',
-'आपकी पोस्ट Feed में जुड़ गई। (Demo)': 'Your post has been added to the feed. (Demo)',
 'अभी कोई comment नहीं है। पहले comment करें।': 'No comments yet. Be the first to comment.',
 'आज आप क्या साझा करना चाहेंगे?': 'What would you like to share today?',
 'आपके लिए': 'For you',
@@ -687,13 +675,13 @@ const Map<String, String> _hindiExtraUi = {
   '“नमस्ते” का संस्कृत में प्रयोग समझाइए':'“नमस्ते” का संस्कृत में प्रयोग समझाइए',
   'इस वाक्य का हिन्दी में अनुवाद करें':'इस वाक्य का हिन्दी में अनुवाद करें',
   'अपना संस्कृत प्रश्न लिखें...':'अपना संस्कृत प्रश्न लिखें...','Preview mode: अभी वास्तविक AI सेवा connect नहीं है। उत्तर सीमित demo examples पर आधारित हैं; शास्त्रीय/शैक्षणिक उपयोग से पहले स्रोत से जाँचें।':'Preview mode: अभी वास्तविक AI सेवा connect नहीं है। उत्तर सीमित demo examples पर आधारित हैं; शास्त्रीय/शैक्षणिक उपयोग से पहले स्रोत से जाँचें।',
-  'AI_VIDYA':'अर्थ: विद्या विनय प्रदान करती है।\nभावार्थ: सच्चा ज्ञान व्यक्ति में नम्रता और शिष्टता विकसित करता है।\nयह एक प्रसिद्ध संस्कृत सूक्ति है।',
-  'AI_RAM':'राम शब्द (अकारान्त पुल्लिङ्ग) के प्रथमा रूप:\nएकवचन — रामः\nद्विवचन — रामौ\nबहुवचन — रामाः',
-  'AI_NAMASTE':'“नमस्ते” अभिवादन का शब्द है। इसका भाव है — आपको नमस्कार। संस्कृत में यह सम्मानपूर्वक अभिवादन के लिए प्रयुक्त होता है।',
-  'AI_TRANSLATE':'कृपया वह पूरा वाक्य साझा करें जिसका अनुवाद चाहिए। मैं इस preview में सीमित उदाहरणों के आधार पर सहायता कर सकता हूँ।',
-  'AI_GRAMMAR':'संस्कृत व्याकरण में वर्ण, सन्धि, समास, शब्दरूप, धातुरूप, कारक और वाक्यरचना जैसे प्रमुख विषय आते हैं। अपना विशिष्ट प्रश्न लिखें।',
-  'AI_SHLOKA':'श्लोक का पाठ या प्रारम्भिक शब्द भेजें। मैं उपलब्ध उदाहरणों के आधार पर अर्थ और भावार्थ समझाने का प्रयास करूँगा।',
-  'AI_FALLBACK':'आपका प्रश्न प्राप्त हुआ। यह Sanskrit AI Assistant का प्रारम्भिक preview है; अभी वास्तविक AI model/API connect नहीं है, इसलिए हर प्रश्न का विश्वसनीय उत्तर देना संभव नहीं। कृपया संस्कृत व्याकरण, शब्दरूप, श्लोक-अर्थ या अनुवाद से जुड़ा कोई छोटा उदाहरण पूछें।',
+
+
+
+
+
+
+
   'आवेदन वापस लें?':'आवेदन वापस लें?','क्या आप इस नौकरी से अपना आवेदन वापस लेना चाहते हैं?':'क्या आप इस नौकरी से अपना आवेदन वापस लेना चाहते हैं?',
   'कृपया आवेदन की पुष्टि करें':'कृपया आवेदन की पुष्टि करें','आप इस पद के लिए आवेदन भेजने जा रहे हैं:':'आप इस पद के लिए आवेदन भेजने जा रहे हैं:',
   'डेमो में आवेदन इसी सत्र में दिखेगा। वास्तविक आवेदन भेजने के लिए backend connect करना होगा।':'डेमो में आवेदन इसी सत्र में दिखेगा। वास्तविक आवेदन भेजने के लिए backend connect करना होगा।',
@@ -722,13 +710,13 @@ const Map<String, String> _englishExtraUi = {
   '“नमस्ते” का संस्कृत में प्रयोग समझाइए':'Explain how “Namaste” is used in Sanskrit',
   'इस वाक्य का हिन्दी में अनुवाद करें':'Translate this sentence into Hindi',
   'अपना संस्कृत प्रश्न लिखें...':'Type your Sanskrit question...','Preview mode: अभी वास्तविक AI सेवा connect नहीं है। उत्तर सीमित demo examples पर आधारित हैं; शास्त्रीय/शैक्षणिक उपयोग से पहले स्रोत से जाँचें।':'Preview mode: No live AI service is connected yet. Answers use limited demo examples; verify sources before academic use.',
-  'AI_VIDYA':'Meaning: Knowledge gives humility.\nSense: True learning develops modesty and good conduct.\nThis is a well-known Sanskrit saying.',
-  'AI_RAM':'Nominative forms of राम (masculine a-stem):\nSingular — रामः\nDual — रामौ\nPlural — रामाः',
-  'AI_NAMASTE':'“Namaste” is a greeting expressing respect, similar to “I bow to you.”',
-  'AI_TRANSLATE':'Please share the complete sentence you want translated. This preview can help only with a limited set of examples.',
-  'AI_GRAMMAR':'Major areas of Sanskrit grammar include sounds, sandhi, compounds, noun forms, verb forms, case relations and sentence structure. Please ask a specific question.',
-  'AI_SHLOKA':'Share the verse or its opening words. I will try to explain its meaning using the examples available in this preview.',
-  'AI_FALLBACK':'Your question was received. This is an early preview of the Sanskrit AI Assistant; no live AI model/API is connected, so reliable answers to every question are not yet available.',
+
+
+
+
+
+
+
   'आवेदन वापस लें?':'Withdraw application?','क्या आप इस नौकरी से अपना आवेदन वापस लेना चाहते हैं?':'Do you want to withdraw your application for this job?',
   'कृपया आवेदन की पुष्टि करें':'Confirm your application','आप इस पद के लिए आवेदन भेजने जा रहे हैं:':'You are about to apply for this position:',
   'डेमो में आवेदन इसी सत्र में दिखेगा। वास्तविक आवेदन भेजने के लिए backend connect करना होगा।':'In demo mode, the application appears only in this session. A backend connection is required to submit a real application.',
@@ -755,13 +743,13 @@ const Map<String, String> _sanskritExtraUi = {
   '“नमस्ते” का संस्कृत में प्रयोग समझाइए':'“नमस्ते” इत्यस्य संस्कृतप्रयोगं व्याख्यातु',
   'इस वाक्य का हिन्दी में अनुवाद करें':'अस्य वाक्यस्य हिन्दीभाषायाम् अनुवादं करोतु',
   'अपना संस्कृत प्रश्न लिखें...':'स्वसंस्कृतप्रश्नं लिखतु...','Preview mode: अभी वास्तविक AI सेवा connect नहीं है। उत्तर सीमित demo examples पर आधारित हैं; शास्त्रीय/शैक्षणिक उपयोग से पहले स्रोत से जाँचें।':'पूर्वावलोकनम्: वास्तविकः AI सेवासम्बन्धः अद्यापि नास्ति। उत्तराणि सीमित-उदाहरणाधारितानि सन्ति; शैक्षणिकोपयोगात् पूर्वं स्रोतः परीक्ष्यताम्।',
-  'AI_VIDYA':'अर्थः: विद्या विनयं ददाति। भावः: यथार्थं ज्ञानं नम्रतां सदाचारं च वर्धयति। एषा प्रसिद्धा संस्कृतसूक्तिः।',
-  'AI_RAM':'रामशब्दस्य प्रथमारूपाणि: एकवचनम् — रामः, द्विवचनम् — रामौ, बहुवचनम् — रामाः।',
-  'AI_NAMASTE':'“नमस्ते” अभिवादनसूचकः शब्दः अस्ति। अस्य भावः सम्मानपूर्वकं नमस्कारः।',
-  'AI_TRANSLATE':'अनुवादार्थं पूर्णं वाक्यं प्रेषयतु। अस्मिन् पूर्वावलोकने सीमितोदाहरणैः एव सहायता शक्या।',
-  'AI_GRAMMAR':'संस्कृतव्याकरणे वर्णाः, सन्धिः, समासः, शब्दरूपाणि, धातुरूपाणि, कारकाणि वाक्यरचना च प्रमुखविषयाः सन्ति। विशिष्टं प्रश्नं पृच्छतु।',
-  'AI_SHLOKA':'श्लोकं अथवा तस्य प्रारम्भिकपदानि प्रेषयतु। उपलब्धोदाहरणाधारेण अर्थं व्याख्यातुं प्रयतिष्ये।',
-  'AI_FALLBACK':'भवतः प्रश्नः प्राप्तः। एषः संस्कृत AI सहायकस्य प्रारम्भिकः पूर्वावलोकनः; वास्तविकः AI model/API न सम्बद्धः, अतः सर्वप्रश्नानां विश्वसनीयम् उत्तरं न शक्यते।',
+
+
+
+
+
+
+
   'आवेदन वापस लें?':'आवेदनं प्रत्याहरतु?','क्या आप इस नौकरी से अपना आवेदन वापस लेना चाहते हैं?':'किं भवान् अस्मात् कार्यात् स्वीयम् आवेदनं प्रत्याहर्तुम् इच्छति?',
   'कृपया आवेदन की पुष्टि करें':'आवेदनं पुष्टयतु','आप इस पद के लिए आवेदन भेजने जा रहे हैं:':'भवान् अस्मिन् पदे आवेदनं प्रेषयितुं गच्छति:',
   'डेमो में आवेदन इसी सत्र में दिखेगा। वास्तविक आवेदन भेजने के लिए backend connect करना होगा।':'पूर्वावलोकने आवेदनं अस्मिन् सत्रे एव दृश्यते। वास्तविकावेदनाय backend सम्बन्धः आवश्यकः।',
@@ -1507,7 +1495,7 @@ class _EventsCompetitionsScreenState extends State<EventsCompetitionsScreen> {
 
   Future<void> _loadEvents() async {
     if (!SupabaseConfig.isConfigured || Supabase.instance.client.auth.currentUser == null) {
-      if (mounted) setState(() { loading = false; events = _demoEvents(); });
+      if (mounted) setState(() { loading = false; events = []; loadError = 'Events देखने के लिए login और Supabase connection आवश्यक है।'; });
       return;
     }
     try {
@@ -1544,13 +1532,9 @@ class _EventsCompetitionsScreenState extends State<EventsCompetitionsScreen> {
     } catch(e) { if(mounted) setState(() { loading=false; loadError='$e'; }); }
   }
 
-  List<CommunityEvent> _demoEvents()=>[
-    CommunityEvent(id:'demo-1',title:'राष्ट्रीय संस्कृत संगोष्ठी',organizer:'भारतीय संस्कृत अध्ययन परिषद्',category:'सम्मेलन',date:'15 जनवरी 2027',location:'नई दिल्ली / Hybrid',description:'संस्कृत भाषा, साहित्य और समकालीन शोध पर विद्वानों का संवाद।',organizerId:''),
-    CommunityEvent(id:'demo-2',title:'संस्कृत सम्भाषण प्रतियोगिता',organizer:'संस्कृत भारती – युवा प्रकोष्ठ',category:'प्रतियोगिता',date:'22 जनवरी 2027',location:'Online',description:'विद्यालय, महाविद्यालय और सामान्य प्रतिभागियों के लिए खुली प्रतियोगिता।',organizerId:''),
-    CommunityEvent(id:'demo-3',title:'पाण्डुलिपि अध्ययन कार्यशाला',organizer:'शोध एवं पाण्डुलिपि केंद्र',category:'कार्यशाला',date:'02 फरवरी 2027',location:'वाराणसी',description:'पाण्डुलिपि पढ़ने, लिप्यंतरण और संदर्भ-सूची बनाने का परिचय।',organizerId:''),
-  ];
 
   Future<void> _eventForm({CommunityEvent? event}) async {
+    if (!SupabaseConfig.isConfigured) { _notice('Event publish करने के लिए Supabase connection आवश्यक है।'); return; }
     final user=Supabase.instance.client.auth.currentUser;
     if(user==null){_notice('Event publish karne ke liye login karein.');return;}
     final title=TextEditingController(text:event?.title??'');
@@ -1845,7 +1829,7 @@ class _CommunityEventDetailScreenState extends State<CommunityEventDetailScreen>
         if(comments.isEmpty)const Padding(padding:EdgeInsets.symmetric(vertical:16),child:Text('अभी कोई comment नहीं है।')),
         ...comments.map((c)=>ListTile(contentPadding:EdgeInsets.zero,leading:const CircleAvatar(child:Icon(Icons.person)),title:Text('${c['display_name']}'),subtitle:Text('${c['body']}'),
           trailing:c['author_id']==_uid?PopupMenuButton<String>(onSelected:(v){if(v=='edit')_editComment(c);if(v=='delete')_deleteComment(c);},itemBuilder:(_)=>const [PopupMenuItem(value:'edit',child:Text('Edit')),PopupMenuItem(value:'delete',child:Text('Delete'))]):null)),
-        if(_demo)const Text('Demo event: publish a real event to enable backend actions.',style:TextStyle(color:Colors.black54,fontSize:12)),
+        if(_demo)const Text('यह event record live backend से जुड़ा नहीं है।',style:TextStyle(color:Colors.black54,fontSize:12)),
       ]));
   }
   Future<void> _editEventFromDetail()async{
@@ -1932,25 +1916,12 @@ class _SanskritAIAssistantScreenState extends State<SanskritAIAssistantScreen> {
   final List<Map<String, String>> conversation = [];
   bool busy = false;
   final List<String> prompts = ['“विद्या ददाति विनयम्” का अर्थ बताइए', 'राम शब्द का प्रथमा विभक्ति रूप बताइए', '“नमस्ते” का संस्कृत में प्रयोग समझाइए', 'इस वाक्य का हिन्दी में अनुवाद करें'];
-  String _answer(String q) {
-    final t = q.toLowerCase();
-    if (t.contains('विद्या ददाति विनयम्') || t.contains('vidya dadati')) return tr('AI_VIDYA');
-    if (t.contains('राम') && (t.contains('विभक्ति') || t.contains('रूप'))) return tr('AI_RAM');
-    if (t.contains('नमस्ते')) return tr('AI_NAMASTE');
-    if (t.contains('अनुवाद') || t.contains('translate')) return tr('AI_TRANSLATE');
-    if (t.contains('व्याकरण') || t.contains('grammar')) return tr('AI_GRAMMAR');
-    if (t.contains('श्लोक') || t.contains('shlok')) return tr('AI_SHLOKA');
-    return tr('AI_FALLBACK');
-  }
   void send([String? suggested]) {
-    final q = (suggested ?? input.text).trim();
-    if (q.isEmpty || busy) return;
-    setState(() { busy = true; conversation.add({'role':'user','text':q}); input.clear(); });
-    Future.delayed(const Duration(milliseconds: 450), () {
-      if (!mounted) return;
-      setState(() { conversation.add({'role':'assistant','text':_answer(q)}); busy = false; });
-    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Sanskrit AI अभी किसी वास्तविक AI सेवा से जुड़ा नहीं है। प्रश्न भेजा नहीं गया।')),
+    );
   }
+
   @override void dispose() { input.dispose(); super.dispose(); }
   @override Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: LocalizedText('Sanskrit AI Assistant', style: TextStyle(fontWeight: FontWeight.bold)), actions: [IconButton(tooltip: tr('Clear chat'), onPressed: () => setState(() => conversation.clear()), icon: const Icon(Icons.delete_outline))]),
@@ -1986,7 +1957,7 @@ class AboutPlatformScreen extends StatelessWidget {
       _aboutSection(context, Icons.grid_view_rounded, 'मुख्य सुविधाएँ', 'प्रोफ़ाइल और शैक्षणिक परिचय • पोस्ट और चर्चा • पेशेवर कनेक्शन • संदेश • नौकरी और अवसर • कार्यक्रम और प्रतियोगिताएँ • संस्कृत AI सहायक का प्रारम्भिक preview।'),
       _aboutSection(context, Icons.groups_outlined, 'हमारा समुदाय', 'यह मंच विद्यार्थियों, आचार्यों, शिक्षकों, शोधकर्ताओं, संस्कृत संस्थानों और संस्कृत-प्रेमियों के लिए बनाया जा रहा है।'),
       const SizedBox(height: 12),
-      Center(child: LocalizedText('Version 30.0 • Sanskrit Professional Network', style: const TextStyle(color: Colors.black45, fontSize: 11))),
+      Center(child: LocalizedText('Version 33.6 • Sanskrit Professional Network', style: const TextStyle(color: Colors.black45, fontSize: 11))),
     ]),
   );
   static Widget _aboutSection(BuildContext context, IconData icon, String title, String body) => Card(
@@ -2044,20 +2015,11 @@ class _MessagesScreenState extends State<MessagesScreen> {
   bool loading = false;
   String? loadError;
   List<DemoChat> liveChats = [];
-  late final List<DemoChat> demoChats = _repositoryList<DemoChat>(AppRepositories.instance.chats, [
-    DemoChat('डॉ. आर्या शर्मा', 'सहायक प्राध्यापक • BHU', 'शोधपत्र का संदर्भ भेज रही हूँ।', '10:42', 2, const Color(0xFF315A86), isOnline: true),
-    DemoChat('आदित्य मिश्रा', 'शोधार्थी • दिल्ली विश्वविद्यालय', 'धन्यवाद! बहुत उपयोगी जानकारी है।', '09:18', 0, const Color(0xFF8A5A36), isOnline: true),
-    DemoChat('प्रो. मीरा नायर', 'प्राध्यापक • केन्द्रीय संस्कृत विश्वविद्यालय', 'कल की संगोष्ठी के विषय में...', 'कल', 1, const Color(0xFF6B568D), isOnline: false),
-    DemoChat('आचार्य विवेक शास्त्री', 'आचार्य • हरिद्वार', 'ॐ नमः। कक्षा का समय निश्चित है।', 'सोम', 0, const Color(0xFF47745B), isOnline: true),
-    DemoChat('काव्या जोशी', 'अनुवादक एवं लेखिका', 'आपका अनुवाद बहुत अच्छा लगा।', 'रवि', 0, const Color(0xFF9A5872), isOnline: false),
-    DemoChat('डॉ. स्नेहा रेड्डी', 'सहायक प्राध्यापक • हैदराबाद', 'कार्यशाला की रूपरेखा भेज दी है।', 'सोम', 1, const Color(0xFF477A8A), isOnline: true),
-    DemoChat('राघव त्रिपाठी', 'विद्यार्थी • वाराणसी', 'क्या आप व्याकरण की पुस्तक सुझा सकते हैं?', 'रवि', 0, const Color(0xFF8A7440), isOnline: false),
-    DemoChat('भारतीय संस्कृत शोध परिषद्', 'शोध संस्था', 'आपका पेपर प्राप्त हुआ।', 'शुक्र', 0, const Color(0xFF596B85), isOnline: false),
-  ]);
+  final List<DemoChat> demoChats = <DemoChat>[];
 
   bool get _hasLiveSession =>
       SupabaseConfig.isConfigured && Supabase.instance.client.auth.currentUser != null;
-  List<DemoChat> get chats => _hasLiveSession ? liveChats : demoChats;
+  List<DemoChat> get chats => _hasLiveSession ? liveChats : <DemoChat>[];
 
   @override void initState() {
     super.initState();
@@ -2287,9 +2249,9 @@ class _MessagesScreenState extends State<MessagesScreen> {
                         builder: (_) => SupabaseChatScreen(chat: chat)))
                         .then((_) => _loadLiveChats());
                     } else {
-                      if (chat.unread > 0) setState(() => chat.unread = 0);
-                      Navigator.push(context, MaterialPageRoute(
-                        builder: (_) => DemoChatScreen(chat: chat)));
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('यह conversation live database से जुड़ी नहीं है।')),
+                      );
                     }
                   },
                 );
@@ -3029,7 +2991,7 @@ class _DemoChatScreenState extends State<DemoChatScreen> {
       ),
     ),
     body: Column(children: [
-      Container(width: double.infinity, padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12), color: gold.withOpacity(.15), child: LocalizedText('यह demo बातचीत है • संदेश केवल इसी डिवाइस सत्र में दिखेंगे', textAlign: TextAlign.center, style: TextStyle(fontSize: 10, color: navy))),
+      Container(width: double.infinity, padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12), color: gold.withOpacity(.15), child: LocalizedText('इस बातचीत के लिए live Supabase conversation उपलब्ध नहीं है।', textAlign: TextAlign.center, style: TextStyle(fontSize: 10, color: navy))),
       Expanded(child: ListView.builder(
         controller: scrollController,
         padding: const EdgeInsets.all(14),
@@ -3193,29 +3155,11 @@ Future<void> _openPublicProfileFromAnywhere(
     return;
   }
 
-  // Name-based demo profiles are retained only for local/demo content.
-  final directory = _repositoryList<NetworkPerson>(
-    AppRepositories.instance.connections,
-    [
-      NetworkPerson('डॉ. आर्या शर्मा', 'सहायक प्राध्यापक', 'काशी हिन्दू विश्वविद्यालय', 'संस्कृत साहित्य • काव्यशास्त्र', 'वाराणसी', connected: true, following: true, followsMe: true),
-      NetworkPerson('आदित्य मिश्रा', 'शोधार्थी', 'दिल्ली विश्वविद्यालय', 'पाणिनीय व्याकरण • भाषा-विज्ञान', 'दिल्ली', connected: true, followsMe: true),
-      NetworkPerson('प्रो. मीरा नायर', 'प्राध्यापक', 'केन्द्रीय संस्कृत विश्वविद्यालय', 'वेद • दर्शन • अनुसन्धान', 'नई दिल्ली', following: true, followsMe: true),
-      NetworkPerson('आचार्य विवेक शास्त्री', 'आचार्य', 'गुरुकुल संस्कृत महाविद्यालय', 'वेदाध्ययन • संस्कृत संभाषण', 'हरिद्वार'),
-      NetworkPerson('काव्या जोशी', 'अनुवादक एवं लेखिका', 'स्वतंत्र शोधकर्ता', 'अनुवाद • संस्कृत कम्प्यूटेशन', 'पुणे'),
-      NetworkPerson('डॉ. नितिन कुलकर्णी', 'शोधकर्ता', 'राष्ट्रीय संस्कृत संस्थान', 'न्याय दर्शन • पाण्डुलिपि अध्ययन', 'जयपुर'),
-      NetworkPerson('संस्कृत अध्ययन केंद्र', 'शैक्षणिक संस्था', 'स्वतंत्र संस्था', 'शिक्षा • ऑनलाइन पाठ्यक्रम', 'भारत'),
-    ],
-  );
-  final existing = directory.where((person) => person.name == name).toList();
-  final person = existing.isNotEmpty
-      ? existing.first
-      : NetworkPerson(name, role,
-          institution.isEmpty ? 'संस्कृत प्रोफेशनल नेटवर्क' : institution,
-          expertise.isEmpty ? role : expertise,
-          location.isEmpty ? 'भारत' : location);
   if (!context.mounted) return;
-  await Navigator.push(context, MaterialPageRoute(
-    builder: (_) => PublicProfessionalProfileScreen(person: person)));
+  ScaffoldMessenger.of(context).showSnackBar(
+    const SnackBar(content: Text('वास्तविक सदस्य की profile देखने के लिए login आवश्यक है।')),
+  );
+  return;
 }
 
 String badgeTypeForDesignation(String designation) {
@@ -3297,15 +3241,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
   String query = '';
   bool _loading = false;
   bool _usingSupabase = false;
-  final List<NetworkPerson> people = _repositoryList<NetworkPerson>(AppRepositories.instance.connections, [
-    NetworkPerson('डॉ. आर्या शर्मा', 'सहायक प्राध्यापक', 'काशी हिन्दू विश्वविद्यालय', 'संस्कृत साहित्य • काव्यशास्त्र', 'वाराणसी', connected: true, following: true, followsMe: true),
-    NetworkPerson('आदित्य मिश्रा', 'शोधार्थी', 'दिल्ली विश्वविद्यालय', 'पाणिनीय व्याकरण • भाषा-विज्ञान', 'दिल्ली', connected: true, followsMe: true),
-    NetworkPerson('प्रो. मीरा नायर', 'प्राध्यापक', 'केन्द्रीय संस्कृत विश्वविद्यालय', 'वेद • दर्शन • अनुसन्धान', 'नई दिल्ली', following: true, followsMe: true),
-    NetworkPerson('आचार्य विवेक शास्त्री', 'आचार्य', 'गुरुकुल संस्कृत महाविद्यालय', 'वेदाध्ययन • संस्कृत संभाषण', 'हरिद्वार'),
-    NetworkPerson('काव्या जोशी', 'अनुवादक एवं लेखिका', 'स्वतंत्र शोधकर्ता', 'अनुवाद • संस्कृत कम्प्यूटेशन', 'पुणे'),
-    NetworkPerson('डॉ. नितिन कुलकर्णी', 'शोधकर्ता', 'राष्ट्रीय संस्कृत संस्थान', 'न्याय दर्शन • पाण्डुलिपि अध्ययन', 'जयपुर'),
-    NetworkPerson('संस्कृत अध्ययन केंद्र', 'शैक्षणिक संस्था', 'स्वतंत्र संस्था', 'शिक्षा • ऑनलाइन पाठ्यक्रम', 'भारत'),
-  ]);
+  final List<NetworkPerson> people = <NetworkPerson>[];
 
   @override
   void initState() {
@@ -3439,11 +3375,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
       return;
     }
     if (!_usingSupabase) {
-      setState(() {
-        p.connected = !p.connected;
-        p.connectionStatus = p.connected ? 'accepted' : 'none';
-      });
-      _recordDemoNotification(p.connected ? 'Connection added' : 'Connection removed', '${p.name} के साथ connection स्थिति बदली।', 'connection');
+      _showConnectionMessage('वास्तविक connection के लिए login और Supabase connection आवश्यक है।');
       return;
     }
 
@@ -4090,28 +4022,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
     }
   }
   final Set<DemoPostData> _expandedPosts = <DemoPostData>{};
-  final List<DemoPostData> posts = _repositoryList<DemoPostData>(AppRepositories.instance.posts, [
-    DemoPostData(name: 'डॉ. आर्या शर्मा', role: 'संस्कृत विभाग • सहायक प्राध्यापक',
-      text: 'संस्कृत भाषा केवल अतीत की धरोहर नहीं, अपितु भविष्य के ज्ञान-विज्ञान की भी सशक्त आधारशिला है। आइए, संस्कृत के अध्ययन और अनुसंधान को नई पीढ़ी तक पहुँचाएँ।',
-      tags: '#संस्कृतम्  #अनुसन्धानम्  #शिक्षा', likes: 28,
-      comments: ['बहुत सुंदर विचार!', 'हम भी इस अभियान से जुड़ना चाहेंगे।']),
-    DemoPostData(name: 'आदित्य मिश्रा', role: 'शोधार्थी • व्याकरण',
-      text: 'पाणिनीय व्याकरण पर अपने नए शोध-कार्य की शुरुआत की है। इस विषय में रुचि रखने वाले विद्वानों से संवाद और सहयोग की अपेक्षा है।',
-      tags: '#पाणिनिः  #व्याकरणम्', likes: 16,
-      comments: ['शुभकामनाएँ!']),
-    DemoPostData(name: 'संस्कृत अध्ययन केंद्र', role: 'शैक्षणिक संस्था',
-      text: 'आगामी सप्ताह ऑनलाइन संस्कृत संभाषण कार्यशाला आयोजित की जा रही है। इच्छुक विद्यार्थी एवं शिक्षक आमंत्रित हैं।',
-      tags: '#कार्यशाला  #संभाषणम्', mediaType: 'event', mediaLabel: 'ऑनलाइन संस्कृत संभाषण कार्यशाला', likes: 41),
-    DemoPostData(name: 'प्रो. मीरा नायर', role: 'प्राध्यापक • वेद एवं दर्शन',
-      text: 'आज के व्याख्यान में हमने उपनिषदों में संवाद परंपरा पर चर्चा की। विद्यार्थियों की जिज्ञासाएँ अत्यंत प्रेरक रहीं।',
-      tags: '#वेदान्त  #शिक्षण', mediaType: 'photo', mediaLabel: 'कक्षा की झलक', likes: 52),
-    DemoPostData(name: 'काव्या जोशी', role: 'अनुवादक एवं लेखिका',
-      text: 'नया लेख: संस्कृत साहित्य में प्रकृति-वर्णन। अपने विचार कमेंट में साझा करें।',
-      tags: '#साहित्य  #लेखन', mediaType: 'video', mediaLabel: 'संस्कृत साहित्य परिचय • 00:45', likes: 33),
-    DemoPostData(name: 'डॉ. नितिन कुलकर्णी', role: 'शोधकर्ता • पाण्डुलिपि अध्ययन',
-      text: 'पाण्डुलिपि संरक्षण पर एक सहयोगी शोध समूह बनाया जा रहा है। इच्छुक शोधार्थी संदेश भेजें।',
-      tags: '#पाण्डुलिपि  #शोध', likes: 19),
-  ]);
+  final List<DemoPostData> posts = <DemoPostData>[];
   List<DemoPostData> get visiblePosts {
     switch (feedFilter) {
       case 'लेख':
@@ -4261,14 +4172,9 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                 }
                 return;
               }
-              setState(() => posts.insert(0, DemoPostData(
-                name: 'आप', role: 'Sanskrit Professional Network सदस्य',
-                text: body.isEmpty ? 'मैंने एक नया $media साझा किया है।' : body,
-                tags: '#संस्कृतम् #Community', mediaType: media, mediaLabel: selectedFileName ?? mediaLabel, likes: 0,
-              )));
-              Navigator.pop(sheetContext);
-              _recordDemoNotification('नई पोस्ट', 'आपने Feed में नई पोस्ट साझा की।', 'post');
-              ScaffoldMessenger.of(this.context).showSnackBar(const SnackBar(content: LocalizedText('आपकी पोस्ट Feed में जुड़ गई। (Demo)')));
+              ScaffoldMessenger.of(this.context).showSnackBar(
+                const SnackBar(content: Text('पोस्ट publish करने के लिए login और Supabase connection आवश्यक है।')),
+              );
             },
           )),
         ])),
@@ -4309,8 +4215,9 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                   if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Post update nahi hui: $e')));
                 });
             } else {
-              setState(() { post.text = updatedText; });
-              _recordDemoNotification('Post updated', 'आपकी पोस्ट अपडेट की गई।', 'post');
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('यह पोस्ट Supabase पर उपलब्ध नहीं है; कोई local बदलाव नहीं किया गया।')),
+              );
             }
           }
           Navigator.pop(ctx);
@@ -4795,7 +4702,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
         Icon(icon, size: 42, color: isVideo ? navy : blue),
         SizedBox(height: 7),
         Text(post.mediaLabel, style: const TextStyle(fontWeight: FontWeight.w600, color: navy)),
-        LocalizedText('Demo media preview', style: TextStyle(fontSize: 10, color: Colors.black54)),
+        LocalizedText('मीडिया उपलब्ध नहीं है।', style: TextStyle(fontSize: 10, color: Colors.black54)),
       ]),
     );
   }
@@ -4820,10 +4727,7 @@ class _SavedPostsScreenState extends State<SavedPostsScreen> {
     final configured = SupabaseConfig.isConfigured;
     final user = configured ? Supabase.instance.client.auth.currentUser : null;
     if (user == null) {
-      setState(() {
-        _saved = AppRepositories.instance.posts.getAll().where((p) => p.saved).toList();
-        _loading = false;
-      });
+      if (mounted) setState(() { _saved = []; _loading = false; });
       return;
     }
     try {
@@ -4875,7 +4779,7 @@ class _SavedPostsScreenState extends State<SavedPostsScreen> {
         await Supabase.instance.client.from('saved_posts').delete()
           .eq('user_id', user.id).eq('post_id', post.id!);
       } else {
-        post.saved = false;
+        throw Exception('Login required to update saved posts.');
       }
       if (mounted) setState(() => _saved.remove(post));
     } catch (e) {
@@ -5060,7 +4964,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     if (!SupabaseConfig.isConfigured) return;
     final client = Supabase.instance.client;
     final user = client.auth.currentUser;
-    if (user == null) return; // Guest Login stays local Demo Mode.
+    if (user == null) return; // Guest users have no locally fabricated notifications.
     setState(() => loading = true);
     try {
       final rows = await client.from('notifications')
@@ -5418,13 +5322,7 @@ class _JobsScreenState extends State<JobsScreen> {
   String _typeFilter = 'सभी';
   bool _loadingJobs = false;
   String? _jobsError;
-  final List<DemoJob> jobs = _repositoryList<DemoJob>(AppRepositories.instance.jobs, [
-    DemoJob('सहायक संस्कृत शिक्षक', 'आर्य गुरुकुल अकादमी', 'वाराणसी, उत्तर प्रदेश', 'Full-time', '₹25,000–₹35,000 / माह', 'विद्यालय स्तर पर संस्कृत भाषा, व्याकरण और साहित्य पढ़ाना।', applicants: 12),
-    DemoJob('संस्कृत शोध सहायक', 'भारतीय भाषा अनुसंधान केंद्र', 'नई दिल्ली', 'Research', '₹30,000 / माह', 'पाण्डुलिपि सूचीकरण, संदर्भ संकलन और शोध परियोजना में सहयोग।', applicants: 8),
-    DemoJob('Online Sanskrit Tutor', 'विद्या डिजिटल क्लासेस', 'Remote / भारत', 'Part-time', '₹500–₹800 / घंटा', 'ऑनलाइन संस्कृत संभाषण एवं शुरुआती व्याकरण कक्षाएँ लेना।', applicants: 21),
-    DemoJob('संस्कृत कंटेंट राइटर', 'ज्ञानभारती प्रकाशन', 'जयपुर', 'Freelance', 'Project-based', 'शैक्षणिक लेख, अनुवाद, प्रश्नोत्तरी और डिजिटल सामग्री तैयार करना।', applicants: 5),
-    DemoJob('वेद एवं दर्शन अतिथि व्याख्याता', 'राष्ट्रीय अध्ययन संस्थान', 'हरिद्वार', 'Contract', '₹2,000 / व्याख्यान', 'वेद, उपनिषद और भारतीय दर्शन पर व्याख्यान देना।', applicants: 3),
-  ]);
+  final List<DemoJob> jobs = <DemoJob>[];
 
   SupabaseClient? get _client {
     try {
@@ -5617,10 +5515,9 @@ class _JobsScreenState extends State<JobsScreen> {
                     const SnackBar(content: Text('Job submit ho gayi. Public listing ke liye admin approval zaroori hai.')),
                   );
                 } else {
-                  setState(() => jobs.insert(0, DemoJob(title.text.trim(), org.text.trim(), location.text.trim(), type, 'वेतन चर्चा योग्य', desc.text.trim().isEmpty ? 'विवरण उपलब्ध नहीं।' : desc.text.trim())));
-                  if (ctx.mounted) Navigator.pop(ctx);
-                  _recordDemoNotification('नई Job पोस्ट', '${title.text.trim()} प्रकाशित हुई।', 'job');
-                  if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: LocalizedText('आपकी Job पोस्ट हो गई। (Demo)')));
+                  if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Job publish करने के लिए login और Supabase connection आवश्यक है।')),
+                  );
                 }
               } catch (e) {
                 if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Job post nahi hui: $e')));
@@ -5694,10 +5591,12 @@ class _JobsScreenState extends State<JobsScreen> {
             job.applicationStatus = row['status'].toString();
           });
         } else {
-          setState(() { job.applied = true; job.applicants += 1; });
-          _recordDemoNotification('Job application', 'आपने ${job.title} के लिए आवेदन किया।', 'job');
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('वास्तविक आवेदन के लिए login और live Job record आवश्यक है।')),
+          );
+          return;
         }
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: LocalizedText(job.isBackend ? 'Application submitted successfully.' : 'आवेदन सफलतापूर्वक दर्ज हुआ (Demo)।')));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Application submitted successfully.')));
       } catch (e) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Application submit nahi hua: $e')));
       }
@@ -5812,7 +5711,7 @@ class _JobsScreenState extends State<JobsScreen> {
         SizedBox(height: 10),
         SizedBox(height: 42, child: ListView(
           scrollDirection: Axis.horizontal,
-          children: ['सभी', 'Full-time', 'Part-time', 'Research', 'Freelance', 'Contract', 'Demo'].map((type) => Padding(
+          children: ['सभी', 'Full-time', 'Part-time', 'Research', 'Freelance', 'Contract'].map((type) => Padding(
             padding: const EdgeInsets.only(right: 7),
             child: ChoiceChip(
               label: Text(type), selected: _typeFilter == type, selectedColor: navy,
@@ -6769,7 +6668,7 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
           IconButton(
             tooltip: tr('Share profile'),
             onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: LocalizedText('Profile link copied (Demo).')),
+              const SnackBar(content: LocalizedText('Profile link copy करने के लिए valid public profile URL आवश्यक है।')),
             ),
             icon: const Icon(Icons.share_outlined),
           ),
@@ -7328,46 +7227,16 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
     required String newExpertise,
   }) async {
     if (!SupabaseConfig.isConfigured) {
-      setState(() {
-        name = newName;
-        headline = newHeadline;
-        institution = newInstitution;
-        location = newLocation;
-        about = newAbout;
-        specialization = newExpertise;
-        profileData.name = name;
-        profileData.headline = headline;
-        _designationBadge = '';
-        profileData.institution = institution;
-        profileData.location = location;
-        profileData.about = about;
-      });
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: LocalizedText('Profile update हो गई। (Demo session)')),
-        );
-      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Profile save करने के लिए Supabase connection आवश्यक है। कोई बदलाव save नहीं हुआ।')),
+      );
       return;
     }
 
     final user = Supabase.instance.client.auth.currentUser;
     if (user == null) {
-      setState(() {
-        name = newName;
-        headline = newHeadline;
-        institution = newInstitution;
-        location = newLocation;
-        about = newAbout;
-        specialization = newExpertise;
-        profileData.name = name;
-        profileData.headline = headline;
-        _designationBadge = '';
-        profileData.institution = institution;
-        profileData.location = location;
-        profileData.about = about;
-      });
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: LocalizedText('Guest Mode: बदलाव केवल इस Demo session में रहेंगे।')),
+        const SnackBar(content: Text('Profile save करने के लिए login आवश्यक है। कोई बदलाव save नहीं हुआ।')),
       );
       return;
     }
@@ -7736,7 +7605,7 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
   );
 }
 // -----------------------------------------------------------------------------
-// V26: Privacy & Security + Help Center (local demo foundation)
+// V26: Privacy & Security + Help Center
 // Support messages and preferences are in-memory until Supabase repositories,
 // authentication, storage, realtime and RLS policies are connected.
 // -----------------------------------------------------------------------------
@@ -8275,28 +8144,11 @@ class _ScholarVerificationScreenState extends State<ScholarVerificationScreen> {
     super.dispose();
   }
   void submit() {
-    if ([name, institution, department, qualification, experience, email]
-        .any((c) => c.text.trim().isEmpty) || documentName.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: LocalizedText('कृपया सभी जानकारी भरें और document का नाम जोड़ें।')));
-      return;
-    }
-    if (!authorityRole && !subscriptionEligible) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: LocalizedText('इस category में आवेदन करने के लिए subscription eligibility आवश्यक है।')));
-      return;
-    }
-    final id = VerificationDemoStore.instance.nextId();
-    VerificationDemoStore.instance.applications.add(VerificationApplication(
-      id: id, name: name.text.trim(), designation: role,
-      institution: institution.text.trim(), department: department.text.trim(),
-      qualification: qualification.text.trim(), experience: experience.text.trim(),
-      email: email.text.trim(), documentName: documentName,
-      badgeType: badgeType, status: 'Application Submitted',
-    ));
-    setState(() {});
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: LocalizedText('Application submit ho gayi. Ticket ID: $id')));
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Scholar verification अभी live backend से जुड़ा नहीं है। कोई आवेदन जमा नहीं हुआ।')),
+    );
   }
+
   @override
   Widget build(BuildContext context) {
     final apps = VerificationDemoStore.instance.applications;
@@ -8337,9 +8189,9 @@ class _ScholarVerificationScreenState extends State<ScholarVerificationScreen> {
         if (!authorityRole)
           SwitchListTile(
             contentPadding: EdgeInsets.zero, value: subscriptionEligible,
-            onChanged: (v) => setState(() => subscriptionEligible = v),
-            title: LocalizedText('I have an active eligible subscription (Demo)'),
-            subtitle: LocalizedText('यह केवल demo eligibility switch है; कोई payment नहीं लिया जा रहा।'),
+            onChanged: null,
+            title: LocalizedText('Subscription eligibility'),
+            subtitle: LocalizedText('Subscription verification backend उपलब्ध होने पर जाँची जाएगी।'),
           ),
         OutlinedButton.icon(
           onPressed: () async {
@@ -8370,7 +8222,7 @@ class _ScholarVerificationScreenState extends State<ScholarVerificationScreen> {
         ))),
         SizedBox(height: 10),
         LocalizedText('Status flow: Not Applied → Application Submitted → Under Review → More Information Required → Approved / Rejected.', style: TextStyle(fontSize: 11, color: Colors.black54)),
-        LocalizedText('Document selection, subscription eligibility and application records are demo-only. Secure uploads, official verification and persistent records require backend integration.', style: TextStyle(fontSize: 11, color: Colors.black54)),
+        LocalizedText('Verification applications are temporarily unavailable until secure document upload, subscription validation and admin review are connected.', style: TextStyle(fontSize: 11, color: Colors.black54)),
       ]),
     );
   }
@@ -8386,8 +8238,9 @@ class VerificationAdminScreen extends StatefulWidget {
 }
 class _VerificationAdminScreenState extends State<VerificationAdminScreen> {
   void update(VerificationApplication a, String status) {
-    setState(() => a.status = status);
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: LocalizedText('${a.id}: $status (Demo)')));
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Verification admin backend is not connected; no status was changed.')),
+    );
   }
   @override
   Widget build(BuildContext context) {
@@ -8441,10 +8294,10 @@ class _PrivacySecurityScreenState extends State<PrivacySecurityScreen> {
     appBar: AppBar(title: const LocalizedText('Privacy & Security')),
     body: ListView(padding: const EdgeInsets.all(16), children: [
       const LocalizedText('Manage how other members can see and contact you.'),
-      SwitchListTile(title: const LocalizedText('Public Profile'), subtitle: const LocalizedText('Allow members to view your profile'), value: profileVisible, onChanged: (v) => setState(() => profileVisible = v)),
-      SwitchListTile(title: const LocalizedText('Show Activity'), subtitle: const LocalizedText('Show your recent activity'), value: activityVisible, onChanged: (v) => setState(() => activityVisible = v)),
-      SwitchListTile(title: const LocalizedText('Allow Messages'), subtitle: const LocalizedText('Allow other members to message you'), value: allowMessages, onChanged: (v) => setState(() => allowMessages = v)),
-      const Padding(padding: EdgeInsets.only(top: 12), child: LocalizedText('These controls are currently local to this app session; server-side privacy enforcement is not enabled by these switches.')),
+      SwitchListTile(title: const LocalizedText('Public Profile'), subtitle: const LocalizedText('Allow members to view your profile'), value: profileVisible, onChanged: null),
+      SwitchListTile(title: const LocalizedText('Show Activity'), subtitle: const LocalizedText('Show your recent activity'), value: activityVisible, onChanged: null),
+      SwitchListTile(title: const LocalizedText('Allow Messages'), subtitle: const LocalizedText('Allow other members to message you'), value: allowMessages, onChanged: null),
+      const Padding(padding: EdgeInsets.only(top: 12), child: LocalizedText('Privacy settings will be enabled after their Supabase profile fields and server-side policies are connected.')),
     ]),
   );
 }
@@ -8489,7 +8342,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool publicProfile = true;
   bool showActivity = true;
   String get language => appLanguage.value;
-  void _message(String text) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: LocalizedText('$text (Demo)')));
+  void _message(String text) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: LocalizedText(text)));
   Future<void> _logout() async {
     if (SupabaseConfig.isConfigured) {
       try {
@@ -8508,14 +8361,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ])),
       SizedBox(height: 16),
       _heading(tr('Notifications')),
-      SwitchListTile(contentPadding: EdgeInsets.zero, value: pushNotifications, activeColor: blue, title: LocalizedText('Push Notifications'), subtitle: LocalizedText('App में नई गतिविधियों की सूचना'), onChanged: (v) => setState(() => pushNotifications = v)),
-      SwitchListTile(contentPadding: EdgeInsets.zero, value: emailNotifications, activeColor: blue, title: LocalizedText('Email Notifications'), subtitle: LocalizedText('ईमेल द्वारा अपडेट प्राप्त करें'), onChanged: (v) => setState(() => emailNotifications = v)),
+      SwitchListTile(contentPadding: EdgeInsets.zero, value: pushNotifications, activeColor: blue, title: LocalizedText('Push Notifications'), subtitle: LocalizedText('Push notification service अभी configure नहीं है।'), onChanged: null),
+      SwitchListTile(contentPadding: EdgeInsets.zero, value: emailNotifications, activeColor: blue, title: LocalizedText('Email Notifications'), subtitle: LocalizedText('Email notification preference backend अभी उपलब्ध नहीं है।'), onChanged: null),
       Divider(height: 24),
       _heading(tr('Privacy')),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.privacy_tip_outlined, color: navy), title: LocalizedText('Privacy Controls'), subtitle: LocalizedText('Profile, posts, online status aur messages manage karein'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PrivacySecurityScreen()))),
       Divider(height: 24),
       _heading(tr('Preferences')),
-      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.storage_outlined, color: navy), title: LocalizedText('Data Source'), subtitle: LocalizedText('Active: ${AppData.source.modeName} • Local in-memory data'), trailing: Chip(label: LocalizedText('Demo')), onTap: () => _message('Backend Mode अभी उपलब्ध नहीं है; पहले वास्तविक backend repositories connect करनी होंगी।')),
+      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.storage_outlined, color: navy), title: LocalizedText('Data Source'), subtitle: LocalizedText(SupabaseConfig.isConfigured ? 'Supabase key configured' : 'Supabase key not configured'), trailing: Chip(label: LocalizedText(SupabaseConfig.isConfigured ? 'Ready' : 'Offline')), onTap: () => _message(SupabaseConfig.isConfigured ? 'Supabase configured. Sign in to use live data.' : 'GitHub Actions secret SUPABASE_PUBLISHABLE_KEY add karein.')),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.language, color: navy), title: LocalizedText('App Language'), subtitle: Text(language), trailing: const Icon(Icons.chevron_right), onTap: () async {
         final choice = await showDialog<String>(context: context, builder: (ctx) => SimpleDialog(title: LocalizedText('Choose Language'), children: ['हिन्दी', 'English', 'संस्कृतम्'].map((v) => SimpleDialogOption(onPressed: () => Navigator.pop(ctx, v), child: Text(v))).toList()));
         if (choice != null) { appLanguage.value = choice; final prefs = await SharedPreferences.getInstance(); await prefs.setString('app_language', choice); if (mounted) setState(() {}); _message(tr('Language updated for this session')); }
@@ -8526,7 +8379,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.admin_panel_settings_outlined, color: navy), title: const LocalizedText('Admin Support Dashboard'), subtitle: const LocalizedText('Support tickets, replies aur status manage karein'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminSupportDashboardScreen()))),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.campaign, color: navy), title: const LocalizedText('Official Communication Admin'), subtitle: const LocalizedText('Official notices aur campaigns bhejein'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const OfficialCommunicationAdminScreen()))),
       SizedBox(height: 14),
-      SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: _logout, icon: const Icon(Icons.logout), label: LocalizedText('Logout (Demo)'))),
+      SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: _logout, icon: const Icon(Icons.logout), label: LocalizedText('Logout'))),
       SizedBox(height: 20),
       Center(child: LocalizedText('Settings अभी demo session में लागू हैं; स्थायी save के लिए backend आवश्यक होगा।', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: Colors.black45))),
     ]),
