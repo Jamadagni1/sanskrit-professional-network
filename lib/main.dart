@@ -547,7 +547,6 @@ const Map<String, String> _englishUi = {
 'टिप्पणी भेजें': 'Send Comment',
 'मुख्यप्रवाहः': 'Home Feed',
 'सम्बन्धाः': 'Connections',
-'मम परिचयः': 'My Profile & Portfolio',
 'कार्यावसराः': 'Jobs & Opportunities',
 'सञ्चितलेखाः': 'Saved Posts',
 'व्यवस्थाः': 'Settings',
