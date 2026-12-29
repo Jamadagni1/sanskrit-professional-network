@@ -1,4 +1,4 @@
-// V33.0 — Badge trust hardening, Connections navigation and count/list consistency; V32.2 features retained
+// V33.1 — Official Messages inbox and admin communication; V33.0/V32.2 features retained
 import 'dart:async';
 import 'dart:typed_data';
 import 'dart:io' as io;
@@ -1440,6 +1440,12 @@ class _MainNavigationState extends State<MainNavigation> {
           leading: const Icon(Icons.event_available_outlined, color: navy),
           title: LocalizedText('Events & Competitions', style: TextStyle(color: navy, fontWeight: FontWeight.w600)),
           onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const EventsCompetitionsScreen())); },
+        ),
+        ListTile(
+          leading: const Icon(Icons.campaign_outlined, color: navy),
+          title: LocalizedText('Official Messages', style: TextStyle(color: navy, fontWeight: FontWeight.w600)),
+          subtitle: LocalizedText('सूचनाएँ • अभियान • ऐप अपडेट'),
+          onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const OfficialMessagesScreen())); },
         ),
         ListTile(
           leading: const Icon(Icons.help_outline, color: navy),
@@ -7683,6 +7689,106 @@ class SupportMessage {
   bool isMine(String uid) => senderId == uid;
 }
 
+
+// V33.1: Official communication is deliberately separate from personal chat and support tickets.
+class OfficialMessagesScreen extends StatefulWidget {
+  const OfficialMessagesScreen({super.key});
+  @override State<OfficialMessagesScreen> createState() => _OfficialMessagesScreenState();
+}
+class _OfficialMessagesScreenState extends State<OfficialMessagesScreen> {
+  bool loading = true;
+  String? error;
+  List<Map<String,dynamic>> items = []; bool promoOptIn = true;
+  @override void initState() { super.initState(); _load(); }
+  Future<void> _load() async {
+    if (!SupabaseConfig.isConfigured || Supabase.instance.client.auth.currentUser == null) {
+      setState(() { loading = false; error = 'कृपया लॉगिन करें और Supabase कनेक्शन जाँचें।'; }); return;
+    }
+    try {
+      final client = Supabase.instance.client;
+      final rows = await client.rpc('get_my_official_messages');
+      final optIn = await client.rpc('get_my_promotional_opt_in');
+      if (!mounted) return;
+      setState(() { items = List<Map<String,dynamic>>.from(rows as List); promoOptIn = optIn == true; loading = false; error = null; });
+    } catch (e) { if (mounted) setState(() { loading = false; error = 'Official messages लोड नहीं हुए: $e'; }); }
+  }
+  @override Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const LocalizedText('Official Messages'), backgroundColor: navy, foregroundColor: gold, actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh))]),
+    backgroundColor: cream,
+    body: loading ? const Center(child: CircularProgressIndicator()) : error != null ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(error!, textAlign: TextAlign.center))) : RefreshIndicator(onRefresh: _load, child: ListView(children: [
+      SwitchListTile(value: promoOptIn, title: const Text('Promotional messages'), subtitle: const Text('Sponsored offers पाने या बंद करने का विकल्प'), activeColor: navy, onChanged: (v) async { try { await Supabase.instance.client.rpc('set_my_promotional_opt_in', params: {'p_opt_in': v}); if (mounted) setState(() => promoOptIn = v); } catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Preference update failed: $e'))); } }),
+      if (items.isEmpty) const Padding(padding: EdgeInsets.all(28), child: Center(child: LocalizedText('अभी कोई Official Message नहीं है।'))),
+      ...List.generate(items.length, (i) {
+      final m = items[i]; final category = (m['category'] ?? 'official').toString();
+      final sponsored = category == 'promotion';
+      final read = m['read_at'] != null;
+      final stamp = DateTime.tryParse('${m['created_at'] ?? ''}')?.toLocal();
+      return Card(color: Colors.white, margin: const EdgeInsets.fromLTRB(14, 5, 14, 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)), child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5), decoration: BoxDecoration(color: sponsored ? Colors.orange.shade100 : gold.withOpacity(.22), borderRadius: BorderRadius.circular(20)), child: Text(sponsored ? 'SPONSORED' : 'OFFICIAL', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: sponsored ? Colors.deepOrange : navy))), const Spacer(), if (!read) const Icon(Icons.circle, size: 9, color: Colors.green), const SizedBox(width: 5), Text(read ? 'पढ़ा गया' : 'नया', style: const TextStyle(fontSize: 11, color: Colors.black54))]),
+        const SizedBox(height: 10), Text('${m['title'] ?? ''}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: navy)), const SizedBox(height: 7), Text('${m['body'] ?? ''}', style: const TextStyle(height: 1.45)),
+        if ((m['cta_label'] ?? '').toString().isNotEmpty && (m['cta_url'] ?? '').toString().isNotEmpty) Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: () async { final u = Uri.tryParse(m['cta_url'].toString()); if (u != null) await launchUrl(u, mode: LaunchMode.externalApplication); }, icon: const Icon(Icons.open_in_new), label: Text(m['cta_label'].toString()))),
+        const SizedBox(height: 5), Text(stamp == null ? '' : stamp.toString(), style: const TextStyle(fontSize: 11, color: Colors.black45)),
+      ])));
+      }),
+    ])),
+  );
+}
+
+class OfficialCommunicationAdminScreen extends StatefulWidget {
+  const OfficialCommunicationAdminScreen({super.key});
+  @override State<OfficialCommunicationAdminScreen> createState() => _OfficialCommunicationAdminScreenState();
+}
+class _OfficialCommunicationAdminScreenState extends State<OfficialCommunicationAdminScreen> {
+  final title = TextEditingController(); final body = TextEditingController(); final ctaLabel = TextEditingController(); final ctaUrl = TextEditingController();
+  String category = 'official', audience = 'all'; bool busy = false, loading = true;
+  List<Map<String,dynamic>> people = []; List<Map<String,dynamic>> history = []; final Set<String> selected = {}; String? error;
+  @override void initState() { super.initState(); _loadPeople(); _loadHistory(); }
+  Future<void> _loadHistory() async { try { final rows = await Supabase.instance.client.rpc('admin_get_official_message_history'); if (mounted) setState(() => history = List<Map<String,dynamic>>.from(rows as List)); } catch (_) {} }
+  @override void dispose() { title.dispose(); body.dispose(); ctaLabel.dispose(); ctaUrl.dispose(); super.dispose(); }
+  Future<void> _loadPeople() async {
+    try { final rows = await Supabase.instance.client.from('profiles').select('user_id,full_name,headline').order('full_name').limit(1000); if (mounted) setState(() { people = List<Map<String,dynamic>>.from(rows); loading = false; }); }
+    catch (e) { if (mounted) setState(() { loading = false; error = '$e'; }); }
+  }
+  Future<void> _send() async {
+    if (title.text.trim().isEmpty || body.text.trim().isEmpty) { setState(() => error = 'Title और message दोनों भरें।'); return; }
+    if ((audience == 'selected' || audience == 'individual') && selected.isEmpty) { setState(() => error = 'कम-से-कम एक recipient चुनें।'); return; }
+    if (audience == 'individual' && selected.length != 1) { setState(() => error = 'Individual message के लिए केवल एक user चुनें।'); return; }
+    setState(() { busy = true; error = null; });
+    try {
+      final id = await Supabase.instance.client.rpc('admin_send_official_message', params: {
+        'p_title': title.text.trim(), 'p_body': body.text.trim(), 'p_category': category,
+        'p_audience': audience == 'all' ? 'all' : 'selected', 'p_user_ids': audience == 'all' ? <String>[] : selected.toList(),
+        'p_cta_label': ctaLabel.text.trim().isEmpty ? null : ctaLabel.text.trim(),
+        'p_cta_url': ctaUrl.text.trim().isEmpty ? null : ctaUrl.text.trim(),
+      });
+      if (!mounted) return;
+      title.clear(); body.clear(); ctaLabel.clear(); ctaUrl.clear(); selected.clear(); await _loadHistory();
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Message सफलतापूर्वक भेजा गया। ID: $id')));
+    } catch (e) { if (mounted) setState(() => error = 'भेजा नहीं जा सका: $e'); }
+    finally { if (mounted) setState(() => busy = false); }
+  }
+  @override Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const LocalizedText('Official Communication Admin'), backgroundColor: navy, foregroundColor: gold), backgroundColor: cream,
+    body: ListView(padding: const EdgeInsets.all(16), children: [
+      const Text('यह सुविधा केवल अधिकृत Admin के लिए है। Server पर is_app_admin() से अनुमति जाँची जाती है।', style: TextStyle(color: navy, fontSize: 12)), const SizedBox(height: 12),
+      TextField(controller: title, decoration: const InputDecoration(labelText: 'Message title', border: OutlineInputBorder())), const SizedBox(height: 12),
+      TextField(controller: body, minLines: 4, maxLines: 8, decoration: const InputDecoration(labelText: 'Message details', border: OutlineInputBorder())), const SizedBox(height: 12),
+      DropdownButtonFormField<String>(value: category, decoration: const InputDecoration(labelText: 'Category', border: OutlineInputBorder()), items: const [DropdownMenuItem(value:'official',child:Text('Official Notice')),DropdownMenuItem(value:'guidance',child:Text('App Usage Guidance')),DropdownMenuItem(value:'engagement',child:Text('Engagement Campaign')),DropdownMenuItem(value:'promotion',child:Text('Sponsored / Promotion'))], onChanged: (v) => setState(() => category = v ?? 'official')),
+      const SizedBox(height: 12), DropdownButtonFormField<String>(value: audience, decoration: const InputDecoration(labelText: 'Audience', border: OutlineInputBorder()), items: const [DropdownMenuItem(value:'all',child:Text('All users')),DropdownMenuItem(value:'selected',child:Text('Selected users')),DropdownMenuItem(value:'individual',child:Text('One individual user'))], onChanged: (v) => setState(() => audience = v ?? 'all')),
+      if (audience == 'selected' || audience == 'individual') ...[
+        const SizedBox(height: 10), Text('Users चुनें (${selected.length})', style: const TextStyle(fontWeight: FontWeight.bold)),
+        if (loading) const Center(child: CircularProgressIndicator()) else SizedBox(height: 240, child: ListView.builder(itemCount: people.length, itemBuilder: (context, i) { final p = people[i]; final id = p['user_id'].toString(); return CheckboxListTile(dense: true, value: selected.contains(id), title: Text((p['full_name'] ?? 'Unnamed').toString()), subtitle: Text((p['headline'] ?? '').toString()), onChanged: (v) => setState(() { if (v == true) selected.add(id); else selected.remove(id); })); })),
+      ],
+      const SizedBox(height: 12), TextField(controller: ctaLabel, decoration: const InputDecoration(labelText: 'Optional button label', border: OutlineInputBorder())), const SizedBox(height: 10), TextField(controller: ctaUrl, decoration: const InputDecoration(labelText: 'Optional HTTPS link', border: OutlineInputBorder())),
+      if (category == 'promotion') const Padding(padding: EdgeInsets.only(top: 10), child: Text('Sponsored messages पर SPONSORED label दिखेगा। केवल opt-in recipients को भेजा जाएगा।', style: TextStyle(color: Colors.deepOrange, fontSize: 12))),
+      if (error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(error!, style: const TextStyle(color: Colors.red))), const SizedBox(height: 16),
+      FilledButton.icon(onPressed: busy ? null : _send, icon: busy ? const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2)) : const Icon(Icons.send), label: const Text('Send Official Message'), style: FilledButton.styleFrom(backgroundColor: navy, foregroundColor: gold, padding: const EdgeInsets.all(15))),
+      const SizedBox(height: 24), const Text('Recent message history', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: navy)),
+      ...history.map((h) => Card(child: ListTile(title: Text((h['title'] ?? '').toString()), subtitle: Text('${h['category']} • ${h['read_count']}/${h['recipient_count']} read'), trailing: Text((h['created_at'] ?? '').toString().split('T').first)))),
+    ]),
+  );
+}
+
 class HelpCenterScreen extends StatefulWidget {
   final String? initialCategory;
   const HelpCenterScreen({super.key, this.initialCategory});
@@ -8355,6 +8461,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.lock_outline, color: navy), title: LocalizedText('Password & Security'), subtitle: LocalizedText('Password reset aur account options'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PasswordSecurityScreen()))),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.help_outline, color: navy), title: LocalizedText('Help Center & Chat with Admin'), subtitle: LocalizedText('Direct support chat, tickets aur FAQs'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpCenterScreen()))),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.admin_panel_settings_outlined, color: navy), title: const LocalizedText('Admin Support Dashboard'), subtitle: const LocalizedText('Support tickets, replies aur status manage karein'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminSupportDashboardScreen()))),
+      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.campaign, color: navy), title: const LocalizedText('Official Communication Admin'), subtitle: const LocalizedText('Official notices aur campaigns bhejein'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const OfficialCommunicationAdminScreen()))),
       SizedBox(height: 14),
       SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: _logout, icon: const Icon(Icons.logout), label: LocalizedText('Logout (Demo)'))),
       SizedBox(height: 20),
