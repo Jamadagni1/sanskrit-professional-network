@@ -1,4 +1,4 @@
-// V32.0 — Followers privacy, language highlight, first-login welcome and profile polish
+// V32.2 — Public profile Connections and Posts navigation fixed; V32.0 features retained
 import 'dart:async';
 import 'dart:typed_data';
 import 'dart:io' as io;
@@ -6170,6 +6170,14 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
     ));
   }
 
+  Future<void> _openProfileConnections() async {
+    final targetId = _profilePerson.userId;
+    if (targetId == null || targetId.isEmpty || !SupabaseConfig.isConfigured) return;
+    await Navigator.push(context, MaterialPageRoute(
+      builder: (_) => ProfileConnectionsListScreen(profileId: targetId, profileName: _profilePerson.name),
+    ));
+  }
+
   Future<void> _openOwnFollowers() async {
     await Navigator.push(context, MaterialPageRoute(
       builder: (_) => const ConnectionsScreen(initialTab: 2),
@@ -6793,11 +6801,11 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
               Text(p.institution, style: const TextStyle(color: Colors.black54)),
               const SizedBox(height: 10),
               Row(children: [
-                _publicStat('$_connectionsCount', 'Connections', onTap: isOwnProfile ? _openOwnConnections : null),
+                _publicStat('$_connectionsCount', 'Connections', onTap: isOwnProfile ? _openOwnConnections : _openProfileConnections),
                 const SizedBox(width: 22),
                 _publicStat('$_followersCount', 'Followers', onTap: _openProfileFollowers),
                 const SizedBox(width: 22),
-                _publicStat('$_postsCount', 'Posts', onTap: isOwnProfile ? _scrollToOwnPosts : null),
+                _publicStat('$_postsCount', 'Posts', onTap: _scrollToOwnPosts),
               ]),
               if (isOwnProfile) ...[
                 const SizedBox(height: 12),
@@ -6919,6 +6927,103 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
     ]),
   );
 }
+
+class ProfileConnectionsListScreen extends StatefulWidget {
+  final String profileId;
+  final String profileName;
+  const ProfileConnectionsListScreen({super.key, required this.profileId, required this.profileName});
+
+  @override
+  State<ProfileConnectionsListScreen> createState() => _ProfileConnectionsListScreenState();
+}
+
+class _ProfileConnectionsListScreenState extends State<ProfileConnectionsListScreen> {
+  bool _loading = true;
+  String? _error;
+  List<Map<String, dynamic>> _members = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadConnections();
+  }
+
+  Future<void> _loadConnections() async {
+    try {
+      final client = Supabase.instance.client;
+      final links = await client.from('connections')
+          .select('requester_id,receiver_id')
+          .eq('status', 'accepted')
+          .or('requester_id.eq.${widget.profileId},receiver_id.eq.${widget.profileId}');
+      final ids = <String>{};
+      for (final link in links) {
+        final otherId = link['requester_id'] == widget.profileId
+            ? link['receiver_id']?.toString()
+            : link['requester_id']?.toString();
+        if (otherId != null && otherId.isNotEmpty && otherId != widget.profileId) ids.add(otherId);
+      }
+      if (ids.isEmpty) {
+        if (mounted) setState(() { _members = []; _loading = false; });
+        return;
+      }
+      final profiles = await client.from('profiles')
+          .select('user_id,full_name,role,headline,institution,about,location,avatar_url')
+          .inFilter('user_id', ids.toList())
+          .order('full_name');
+      if (!mounted) return;
+      setState(() {
+        _members = List<Map<String, dynamic>>.from(profiles);
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() { _error = e.toString(); _loading = false; });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text('${widget.profileName} • Connections')),
+    body: _loading
+        ? const Center(child: CircularProgressIndicator())
+        : _error != null
+            ? Center(child: Padding(padding: const EdgeInsets.all(20), child: Text('Connections list नहीं खुल सकी: $_error', textAlign: TextAlign.center)))
+            : _members.isEmpty
+                ? const Center(child: Text('अभी कोई accepted connection नहीं है।'))
+                : ListView.separated(
+                    padding: const EdgeInsets.all(14),
+                    itemCount: _members.length,
+                    separatorBuilder: (_, __) => const Divider(height: 1),
+                    itemBuilder: (context, index) {
+                      final row = _members[index];
+                      final name = (row['full_name'] ?? 'Sanskrit Member').toString();
+                      final role = (row['headline'] ?? row['role'] ?? '').toString();
+                      final uid = (row['user_id'] ?? '').toString();
+                      final avatar = (row['avatar_url'] ?? '').toString();
+                      return ListTile(
+                        leading: CircleAvatar(
+                          backgroundColor: navy,
+                          foregroundColor: gold,
+                          backgroundImage: avatar.isNotEmpty ? NetworkImage(avatar) : null,
+                          child: avatar.isEmpty ? Text(name.isEmpty ? '?' : name.characters.first) : null,
+                        ),
+                        title: Text(name, style: const TextStyle(fontWeight: FontWeight.w600, color: navy)),
+                        subtitle: Text(role),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: uid.isEmpty ? null : () => Navigator.push(context, MaterialPageRoute(
+                          builder: (_) => PublicProfessionalProfileScreen(person: NetworkPerson(
+                            name, role, (row['institution'] ?? '').toString(),
+                            (row['about'] ?? '').toString(), (row['location'] ?? '').toString(),
+                            userId: uid, avatarUrl: avatar.isEmpty ? null : avatar,
+                            badgeType: badgeTypeForDesignation(role),
+                          )),
+                        )),
+                      );
+                    },
+                  ),
+  );
+}
+
 class ProfileFollowersListScreen extends StatelessWidget {
   final List<Map<String, dynamic>> rows;
   const ProfileFollowersListScreen({super.key, required this.rows});
