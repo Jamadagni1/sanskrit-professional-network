@@ -3117,6 +3117,7 @@ class _DemoChatScreenState extends State<DemoChatScreen> {
 }
 class NetworkPerson {
   final String name, role, institution, expertise, location;
+  final String about;
   /// Demo-only category. Empty means no verified badge.
   final String badgeType;
   /// Set only for profiles loaded from Supabase.
@@ -3131,7 +3132,7 @@ class NetworkPerson {
   NetworkPerson(this.name, this.role, this.institution, this.expertise, this.location,
       {String badgeType = '', this.connected = false, this.following = false,
        this.followsMe = false, this.userId, this.avatarUrl, this.coverUrl,
-       this.connectionId, this.connectionStatus = 'none'})
+       this.connectionId, this.connectionStatus = 'none', this.about = ''})
       : badgeType = badgeType;
 }
 /// Opens a public profile from any feature using the shared demo directory.
@@ -3149,7 +3150,7 @@ Future<void> _openPublicProfileFromAnywhere(
   if (userId != null && userId.trim().isNotEmpty && SupabaseConfig.isConfigured) {
     try {
       final row = await Supabase.instance.client.from('profiles')
-          .select('user_id,full_name,role,headline,institution,location,about,avatar_url,cover_url')
+          .select('user_id,full_name,role,headline,institution,location,expertise,about,avatar_url,cover_url')
           .eq('user_id', userId.trim()).maybeSingle();
       if (row == null) throw Exception('इस सदस्य की प्रोफ़ाइल उपलब्ध नहीं है।');
       final person = NetworkPerson(
@@ -3159,9 +3160,10 @@ Future<void> _openPublicProfileFromAnywhere(
             ? row['headline'].toString().trim()
             : (row['role']?.toString().trim().isNotEmpty == true ? row['role'].toString() : role),
         row['institution']?.toString() ?? institution,
-        row['about']?.toString() ?? expertise,
-        row['location']?.toString() ?? location,
+        (row['expertise'] ?? '').toString(),
+        (row['location'] ?? '').toString(),
         userId: row['user_id']?.toString(),
+        about: (row['about'] ?? '').toString(),
         badgeType: '',
         avatarUrl: row['avatar_url']?.toString(),
         coverUrl: row['cover_url']?.toString(),
@@ -3325,7 +3327,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
       if (current == null) return; // Guest Login stays in local Demo Mode.
       if (mounted) setState(() => _loading = true);
       final rows = await client.from('profiles')
-          .select('user_id,full_name,role,headline,institution,location,about,avatar_url,cover_url')
+          .select('user_id,full_name,role,headline,institution,location,expertise,about,avatar_url,cover_url')
           .neq('user_id', current.id).order('full_name');
       final connectionRows = await client.from('connections')
           .select('id,requester_id,receiver_id,status')
@@ -3352,11 +3354,12 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
         else if (status == 'pending') connectionStatus = outgoing ? 'pending_outgoing' : 'pending_incoming';
         loaded.add(NetworkPerson(
           (row['full_name'] ?? 'Sanskrit Member').toString(),
-          (row['headline'] ?? 'संस्कृत प्रोफेशनल').toString(),
+          (row['headline'] ?? row['role'] ?? '').toString(),
           (row['institution'] ?? '').toString(),
-          (row['about'] ?? row['headline'] ?? 'संस्कृत एवं भारतीय ज्ञान परम्परा').toString(),
+          (row['expertise'] ?? '').toString(),
           (row['location'] ?? '').toString(),
           userId: id,
+          about: (row['about'] ?? '').toString(),
           badgeType: '',
           avatarUrl: row['avatar_url']?.toString(),
           coverUrl: row['cover_url']?.toString(),
@@ -3650,7 +3653,7 @@ class _ProfessionalSearchScreenState extends State<ProfessionalSearchScreen> {
       }
       final uid = Supabase.instance.client.auth.currentUser!.id;
       final rows = await Supabase.instance.client.from('profiles')
-        .select('user_id,full_name,role,headline,institution,about,location,avatar_url,cover_url')
+        .select('user_id,full_name,role,headline,institution,about,expertise,location,avatar_url,cover_url')
         .neq('user_id', uid).order('full_name').limit(500);
       final loaded = <NetworkPerson>[];
       for (final row in List<Map<String,dynamic>>.from(rows)) {
@@ -3659,8 +3662,8 @@ class _ProfessionalSearchScreenState extends State<ProfessionalSearchScreen> {
         if (id.isEmpty || name.isEmpty) continue;
         final role = (row['headline'] ?? row['role'] ?? '').toString();
         loaded.add(NetworkPerson(name, role, (row['institution'] ?? '').toString(),
-          (row['about'] ?? '').toString(), (row['location'] ?? '').toString(),
-          userId: id, avatarUrl: row['avatar_url']?.toString(), coverUrl: row['cover_url']?.toString(),
+          (row['expertise'] ?? '').toString(), (row['location'] ?? '').toString(),
+          userId: id, about: (row['about'] ?? '').toString(), avatarUrl: row['avatar_url']?.toString(), coverUrl: row['cover_url']?.toString(),
           badgeType: ''));
       }
       if (mounted) setState(() { _members..clear()..addAll(loaded); _loading = false; });
@@ -5151,7 +5154,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
     Future<void> openProfile(String profileId) async {
       final rows = await client.from('profiles')
-          .select('user_id,full_name,role,headline,institution,location,about,avatar_url,cover_url')
+          .select('user_id,full_name,role,headline,institution,location,expertise,about,avatar_url,cover_url')
           .eq('user_id', profileId).limit(1);
       if (rows.isEmpty) throw Exception('संबंधित Profile नहीं मिली।');
       final row = Map<String, dynamic>.from(rows.first);
@@ -5160,9 +5163,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             ? row['full_name'].toString().trim() : 'Network Member',
         row['headline']?.toString().trim().isNotEmpty == true ? row['headline'].toString() : (row['role']?.toString() ?? ''),
         row['institution']?.toString() ?? '',
-        row['about']?.toString() ?? '',
-        row['location']?.toString() ?? '',
+        (row['expertise'] ?? '').toString(),
+        (row['location'] ?? '').toString(),
         userId: row['user_id']?.toString(),
+        about: (row['about'] ?? '').toString(),
         badgeType: '',
         avatarUrl: row['avatar_url']?.toString(),
         coverUrl: row['cover_url']?.toString(),
@@ -6203,10 +6207,8 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
     final headlineController = TextEditingController(text: _profilePerson.role);
     final institutionController = TextEditingController(text: _profilePerson.institution);
     final locationController = TextEditingController(text: _profilePerson.location);
-    final aboutController = TextEditingController(
-      text: _profilePerson.expertise.trim().startsWith('अपने बारे में, संस्कृत के क्षेत्र में रुचि')
-          ? '' : _profilePerson.expertise,
-    );
+    final expertiseController = TextEditingController(text: _profilePerson.expertise);
+    final aboutController = TextEditingController(text: _profilePerson.about);
 
     showModalBottomSheet(
       context: context,
@@ -6229,6 +6231,7 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
                 TextField(controller: nameController, decoration: const InputDecoration(labelText: 'Full Name')),
                 TextField(controller: headlineController, decoration: const InputDecoration(labelText: 'Professional Headline')),
                 TextField(controller: institutionController, decoration: const InputDecoration(labelText: 'Institution')),
+                TextField(controller: expertiseController, decoration: const InputDecoration(labelText: 'Specialization / विशेषज्ञता')),
                 TextField(controller: locationController, decoration: const InputDecoration(labelText: 'Location')),
                 TextField(
                   controller: aboutController,
@@ -6259,6 +6262,7 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
                           'full_name': nameController.text.trim(),
                           'headline': headlineController.text.trim(),
                           'institution': institutionController.text.trim(),
+                          'expertise': expertiseController.text.trim(),
                           'location': locationController.text.trim(),
                           'about': aboutController.text.trim(),
                           'updated_at': DateTime.now().toUtc().toIso8601String(),
@@ -6270,9 +6274,10 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
                             nameController.text.trim(),
                             headlineController.text.trim(),
                             institutionController.text.trim(),
-                            aboutController.text.trim(),
+                            expertiseController.text.trim(),
                             locationController.text.trim(),
                             userId: uid,
+                            about: aboutController.text.trim(),
                             badgeType: _profilePerson.badgeType,
                             avatarUrl: _profilePerson.avatarUrl,
                             coverUrl: _profilePerson.coverUrl,
@@ -6312,6 +6317,7 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
       headlineController.dispose();
       institutionController.dispose();
       locationController.dispose();
+      expertiseController.dispose();
       aboutController.dispose();
     });
   }
@@ -6329,7 +6335,7 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
       }
       final results = await Future.wait([
         client.from('profiles')
-          .select('user_id,full_name,role,headline,institution,location,about,avatar_url,cover_url,followers_visibility')
+          .select('user_id,full_name,role,headline,institution,location,expertise,about,avatar_url,cover_url,followers_visibility')
           .eq('user_id', id).maybeSingle(),
         client.from('posts').select('id,body,post_type,media_urls,created_at')
           .eq('author_id', id).eq('moderation_status', 'published')
@@ -6354,9 +6360,10 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
                 ? headline
                 : (role != null && role.isNotEmpty ? role : _profilePerson.role),
             profile['institution']?.toString() ?? _profilePerson.institution,
-            profile['about']?.toString() ?? _profilePerson.expertise,
-            profile['location']?.toString() ?? _profilePerson.location,
+            (profile['expertise'] ?? '').toString(),
+            (profile['location'] ?? '').toString(),
             userId: _profilePerson.userId,
+            about: (profile['about'] ?? '').toString(),
             badgeType: _profilePerson.badgeType,
             avatarUrl: profile['avatar_url']?.toString(),
             coverUrl: profile['cover_url']?.toString(),
@@ -6801,7 +6808,7 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
               SizedBox(height: 4),
               Text(p.role, style: const TextStyle(fontSize: 15, color: Colors.black87)),
               SizedBox(height: 5),
-              Text(p.institution, style: const TextStyle(color: Colors.black54)),
+              if (p.institution.trim().isNotEmpty) Text(p.institution.trim(), style: const TextStyle(color: Colors.black54)),
               const SizedBox(height: 10),
               Row(children: [
                 _publicStat('$_connectionsCount', 'Connections', onTap: isOwnProfile ? _openOwnConnections : _openProfileConnections),
@@ -6819,16 +6826,11 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
                 )),
               ],
               SizedBox(height: 5),
-              Row(children: [
+              if (p.location.trim().isNotEmpty) Row(children: [
                 const Icon(Icons.location_on_outlined, size: 16, color: Colors.black54),
                 SizedBox(width: 4),
-                Text(p.location, style: const TextStyle(color: Colors.black54)),
+                Text(p.location.trim(), style: const TextStyle(color: Colors.black54)),
               ]),
-              if (p.expertise.trim().isNotEmpty &&
-                  !p.expertise.trim().startsWith('अपने बारे में, संस्कृत के क्षेत्र में रुचि')) ...[
-                const SizedBox(height: 12),
-                Text(p.expertise, style: const TextStyle(color: blue, fontWeight: FontWeight.w600)),
-              ],
               SizedBox(height: 16),
               if (_isBlockedByThem)
                 Container(width: double.infinity, padding: const EdgeInsets.all(12), margin: const EdgeInsets.only(bottom: 12), decoration: BoxDecoration(color: Colors.red.withOpacity(.08), borderRadius: BorderRadius.circular(12)), child: const Text('इस सदस्य ने आपको ब्लॉक किया है।', style: TextStyle(color: Colors.red, fontWeight: FontWeight.w600))),
@@ -6868,10 +6870,10 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
                 ),
               ]),
               SizedBox(height: 18),
-              _publicSection('विशेषज्ञता', p.expertise),
-              _publicSection('संस्था', p.institution),
-              _publicSection('स्थान', p.location),
-              _publicSection('प्रोफ़ाइल परिचय', p.expertise.isEmpty ? 'परिचय उपलब्ध नहीं है।' : p.expertise),
+              if (p.expertise.trim().isNotEmpty) _publicSection('विशेषज्ञता', p.expertise.trim()),
+              if (p.institution.trim().isNotEmpty) _publicSection('संस्था', p.institution.trim()),
+              if (p.location.trim().isNotEmpty) _publicSection('स्थान', p.location.trim()),
+              if (p.about.trim().isNotEmpty) _publicSection('प्रोफ़ाइल परिचय', p.about.trim()),
               const SizedBox(height: 16),
               Container(
                 key: _postsSectionKey,
@@ -7002,7 +7004,7 @@ class _ProfileConnectionsListScreenState extends State<ProfileConnectionsListScr
                         onTap: uid.isEmpty ? null : () => Navigator.push(context, MaterialPageRoute(
                           builder: (_) => PublicProfessionalProfileScreen(person: NetworkPerson(
                             name, role, (row['institution'] ?? '').toString(),
-                            (row['about'] ?? '').toString(), (row['location'] ?? '').toString(),
+                            (row['expertise'] ?? '').toString(), (row['location'] ?? '').toString(),
                             userId: uid, avatarUrl: avatar.isEmpty ? null : avatar,
                             badgeType: '',
                           )),
@@ -7235,7 +7237,7 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
 
       final row = await Supabase.instance.client
           .from('profiles')
-          .select('full_name,role,headline,institution,location,about,avatar_url,cover_url,followers_visibility,connections_visibility')
+          .select('full_name,role,headline,institution,location,expertise,about,avatar_url,cover_url,followers_visibility,connections_visibility')
           .eq('user_id', user.id)
           .maybeSingle();
 
