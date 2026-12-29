@@ -1,4 +1,4 @@
-// V33.6 — Live-data cleanup: remove seeded demo records and block local-only success states
+// V34.1 — Profile, navigation, localization and event ownership refinements
 import 'dart:async';
 import 'dart:typed_data';
 import 'dart:io' as io;
@@ -295,7 +295,8 @@ const Map<String, String> _sanskritLabels = {
 };
 // V28 complete UI label dictionaries. Names, dates, sample posts and user-entered
 // content intentionally remain unchanged; these maps translate interface copy.
-const Map<String, String> _hindiUi = {'Request Sent':'अनुरोध भेजा गया','Accept Request':'अनुरोध स्वीकार करें','Discussion & Comments':'चर्चा और टिप्पणियाँ','Interested Members':'रुचि रखने वाले सदस्य','Profile available nahi hai.':'प्रोफ़ाइल उपलब्ध नहीं है।','Profile Count Privacy':'प्रोफ़ाइल आँकड़ों की गोपनीयता','Everyone':'सभी','Only me':'केवल मैं','Help Center Support':'सहायता केंद्र चैट',
+const Map<String, String> _hindiUi = {
+'मम परिचयः':'मेरी प्रोफ़ाइल', 'My Posts & Updates':'मेरी पोस्ट और अपडेट', 'Professional Details | व्यावसायिक विवरण':'व्यावसायिक जानकारी','Request Sent':'अनुरोध भेजा गया','Accept Request':'अनुरोध स्वीकार करें','Discussion & Comments':'चर्चा और टिप्पणियाँ','Interested Members':'रुचि रखने वाले सदस्य','Profile available nahi hai.':'प्रोफ़ाइल उपलब्ध नहीं है।','Profile Count Privacy':'प्रोफ़ाइल आँकड़ों की गोपनीयता','Everyone':'सभी','Only me':'केवल मैं','Help Center Support':'सहायता केंद्र चैट',
 'Follow':'फ़ॉलो करें','Following':'फ़ॉलो कर रहे हैं','Connected':'जुड़े हुए','Connect':'जुड़ें','Request Sent · Cancel':'अनुरोध भेजा • रद्द करें','Accept':'स्वीकार करें','Decline':'अस्वीकार करें','Edit Comment':'टिप्पणी संपादित करें','Delete comment':'टिप्पणी हटाएँ','Edit Event':'कार्यक्रम संपादित करें','Delete Event':'कार्यक्रम हटाएँ','Delete Event?':'कार्यक्रम हटाएँ?','Submit':'जमा करें','Admin Support':'एडमिन सहायता','Close ticket':'टिकट बंद करें','post':'पोस्ट',
 
 'My Support Tickets':'मेरे सहायता टिकट','Chat with Admin':'एडमिन से चैट करें','General Help':'सामान्य सहायता','Reopen ticket':'टिकट फिर खोलें','Open':'खुला','In Progress':'कार्य प्रगति पर','Resolved':'समाधान हो गया','Closed':'बंद','Like / Comment':'पसंद / टिप्पणी','Event Details':'कार्यक्रम का विवरण','Organizer':'आयोजक','Profile':'प्रोफ़ाइल','Frequently Asked Questions':'अक्सर पूछे जाने वाले प्रश्न','Choose a support category':'सहायता श्रेणी चुनें','How can we help you?':'हम आपकी कैसे सहायता कर सकते हैं?','Support request':'सहायता अनुरोध','Ticket':'टिकट','Admin Support Dashboard':'एडमिन सहायता डैशबोर्ड','Support chat':'सहायता चैट','Posts & Updates':'पोस्ट और अपडेट','No public posts':'कोई सार्वजनिक पोस्ट नहीं',
@@ -447,7 +448,8 @@ const Map<String, String> _hindiUi = {'Request Sent':'अनुरोध भे�
 'शीघ्रमेव • Coming soon': 'जल्द आ रहा है',
 'Choose your language':'अपनी भाषा चुनें','Language updated for this session':'इस सत्र के लिए भाषा बदल दी गई','Interested ✓':'रुचि है ✓','I’m Interested':'मुझे रुचि है','Liked':'पसंद किया','All':'सभी','All roles':'सभी भूमिकाएँ','All locations':'सभी स्थान','All institutions':'सभी संस्थाएँ','Send':'भेजें','Search':'खोजें','Apply':'आवेदन करें','Apply Now':'अभी आवेदन करें','Save job':'नौकरी सहेजें','Remove saved job':'सहेजी गई नौकरी हटाएँ','Withdraw application':'आवेदन वापस लें','Post a Job':'नौकरी पोस्ट करें','Career tools':'करियर टूल्स','Report / Safety':'रिपोर्ट / सुरक्षा','Account / Login':'खाता / लॉगिन'
 };
-const Map<String, String> _englishUi = {'Request Sent':'Request Sent','Accept Request':'Accept Request','Discussion & Comments':'Discussion & Comments','Interested Members':'Interested Members','Profile available nahi hai.':'Profile is not available.','Profile Count Privacy':'Profile Count Privacy','Everyone':'Everyone','Only me':'Only me',
+const Map<String, String> _englishUi = {
+'मम परिचयः':'My Profile', 'My Posts & Updates':'My Posts & Updates', 'Professional Details | व्यावसायिक विवरण':'Professional Details','Request Sent':'Request Sent','Accept Request':'Accept Request','Discussion & Comments':'Discussion & Comments','Interested Members':'Interested Members','Profile available nahi hai.':'Profile is not available.','Profile Count Privacy':'Profile Count Privacy','Everyone':'Everyone','Only me':'Only me',
 'Follow':'Follow','Following':'Following','Connected':'Connected','Connect':'Connect','Request Sent · Cancel':'Request Sent · Cancel','Accept':'Accept','Decline':'Decline','Edit Comment':'Edit Comment','Delete comment':'Delete comment','Edit Event':'Edit Event','Delete Event':'Delete Event','Delete Event?':'Delete Event?','Submit':'Submit','Admin Support':'Admin Support','post':'post',
 
 'My Support Tickets':'My Support Tickets','Chat with Admin':'Chat with Admin','General Help':'General Help','Close ticket':'Close ticket','Reopen ticket':'Reopen ticket','Open':'Open','In Progress':'In Progress','Resolved':'Resolved','Closed':'Closed','Like / Comment':'Like / Comment','Event Details':'Event Details','Organizer':'Organizer','Profile':'Profile','Frequently Asked Questions':'Frequently Asked Questions','Choose a support category':'Choose a support category','How can we help you?':'How can we help you?','Support request':'Support request','Ticket':'Ticket','Admin Support Dashboard':'Admin Support Dashboard','Help Center Support':'Help Center Support','Support chat':'Support chat','Posts & Updates':'Posts & Updates','No public posts':'No public posts',
@@ -1414,7 +1416,7 @@ class _MainNavigationState extends State<MainNavigation> {
       child: SafeArea(child: Column(children: [
         Container(width: double.infinity, padding: const EdgeInsets.fromLTRB(20, 22, 20, 20), decoration: const BoxDecoration(gradient: LinearGradient(colors: [navy, blue])),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Container(width: 62, height: 62, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)), child: const Icon(Icons.menu_book_rounded, color: navy, size: 38)),
+            Container(width: 62, height: 62, clipBehavior: Clip.antiAlias, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)), child: Image.asset('assets/sanskrit_network_logo.png', fit: BoxFit.contain)),
             SizedBox(height: 12), LocalizedText('Sanskrit Professional Network', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold)),
             SizedBox(height: 3), LocalizedText('ज्ञानम् • संवादः • सहयोगः', style: TextStyle(color: gold, fontSize: 12)),
           ])),
@@ -1445,11 +1447,6 @@ class _MainNavigationState extends State<MainNavigation> {
           title: LocalizedText('Official Messages', style: TextStyle(color: navy, fontWeight: FontWeight.w600)),
           subtitle: LocalizedText('सूचनाएँ • अभियान • ऐप अपडेट'),
           onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const OfficialMessagesScreen())); },
-        ),
-        ListTile(
-          leading: const Icon(Icons.help_outline, color: navy),
-          title: LocalizedText('Help Center', style: TextStyle(color: navy, fontWeight: FontWeight.w600)),
-          onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpCenterScreen())); },
         ),
         Divider(height: 22),
         ListTile(leading: const Icon(Icons.settings_outlined, color: navy), title: LocalizedText('Settings', style: TextStyle(color: navy, fontWeight: FontWeight.w600)), onTap: _openSettings),
@@ -1664,6 +1661,17 @@ class _EventsCompetitionsScreenState extends State<EventsCompetitionsScreen> {
                   const Spacer(),
                   TextButton.icon(onPressed: () => SharePlus.instance.share(ShareParams(text: '${e.title}\n${e.description}\n${e.date} • ${e.location}\nSanskrit Professional Network')), icon: const Icon(Icons.share_outlined, size: 17), label: const LocalizedText('Share')),
                   TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CommunityEventDetailScreen(event: e))).then((_) => _loadEvents()), child: const LocalizedText('Like / Comment')),
+                  if (Supabase.instance.client.auth.currentUser?.id == e.organizerId)
+                    PopupMenuButton<String>(
+                      tooltip: tr('Manage my event'),
+                      onSelected: (action) async {
+                        await Navigator.push(context, MaterialPageRoute(builder: (_) => CommunityEventDetailScreen(event: e)));
+                        if (mounted) await _loadEvents();
+                      },
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(value: 'manage', child: LocalizedText('Edit / Delete Event')),
+                      ],
+                    ),
                 ])),
               ]))))
         ])),
@@ -7015,7 +7023,7 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
     if (user == null) return;
     if (mounted) setState(() => _ownPostsLoading = true);
     try {
-      final rows = await Supabase.instance.client.from('posts').select('id,body,post_type,created_at').eq('author_id', user.id).eq('moderation_status','published').order('created_at', ascending:false).limit(100);
+      final rows = await Supabase.instance.client.from('posts').select('id,body,post_type,media_url,media_type,created_at,author_id').eq('author_id', user.id).eq('moderation_status','published').order('created_at', ascending:false).limit(100);
       if (mounted) setState(() => _ownPosts = List<Map<String,dynamic>>.from(rows));
     } catch (e) { debugPrint('Own posts load failed: $e'); }
     finally { if (mounted) setState(() => _ownPostsLoading = false); }
@@ -7477,7 +7485,7 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
   }
   @override Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(leading: IconButton(tooltip: tr('Menu'), onPressed: () => mainNavigationScaffoldKey.currentState?.openDrawer(), icon: const Icon(Icons.menu)),
-      title: LocalizedText('मम परिचयः', style: TextStyle(fontWeight: FontWeight.bold)),
+      title: LocalizedText('My Profile & Portfolio', style: TextStyle(fontWeight: FontWeight.bold)),
       actions: [IconButton(tooltip: tr('Share Profile'), onPressed: _shareMyProfile, icon: const Icon(Icons.share_outlined))]),
     body: ListView(children: [
       if (_mediaUploading) const LinearProgressIndicator(color: gold, minHeight: 3),
@@ -7604,7 +7612,27 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
         const Text('My Posts & Updates', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: navy)),
         if (_ownPostsLoading) const LinearProgressIndicator(minHeight: 2),
         if (!_ownPostsLoading && _ownPosts.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text('आपकी प्रकाशित पोस्ट यहाँ दिखाई देंगी।', style: TextStyle(color: Colors.black54))),
-        ..._ownPosts.map((post) => Card(margin: const EdgeInsets.only(top: 8), child: Padding(padding: const EdgeInsets.all(13), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text((post['body'] ?? '').toString(), maxLines: 8, overflow: TextOverflow.ellipsis), const SizedBox(height: 6), Text(post['created_at']?.toString() ?? '', style: const TextStyle(fontSize: 10, color: Colors.black45))])))),
+        ..._ownPosts.map((post) => Card(
+          margin: const EdgeInsets.only(top: 8), clipBehavior: Clip.antiAlias,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            ListTile(
+              leading: CircleAvatar(backgroundColor: gold, backgroundImage: (_avatarUrl ?? '').isNotEmpty ? NetworkImage(_avatarUrl!) : null, child: (_avatarUrl ?? '').isEmpty ? const Icon(Icons.person, color: navy) : null),
+              title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold, color: navy)),
+              subtitle: Text(post['created_at']?.toString() ?? '', style: const TextStyle(fontSize: 11)),
+            ),
+            if ((post['body'] ?? '').toString().trim().isNotEmpty)
+              Padding(padding: const EdgeInsets.fromLTRB(14, 0, 14, 12), child: Text((post['body'] ?? '').toString(), style: const TextStyle(height: 1.4))),
+            if ((post['media_url'] ?? '').toString().startsWith('http'))
+              Image.network(post['media_url'].toString(), width: double.infinity, fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => const SizedBox(height: 80, child: Center(child: Icon(Icons.broken_image_outlined)))),
+            Padding(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4), child: Row(children: [
+              const Icon(Icons.public, size: 15, color: Colors.black45),
+              const SizedBox(width: 5),
+              Expanded(child: Text('${post['post_type'] ?? 'post'}', style: const TextStyle(fontSize: 11, color: Colors.black54))),
+              IconButton(tooltip: tr('Share Post'), onPressed: () => SharePlus.instance.share(ShareParams(text: 'Sanskrit Professional Network\n$name\n${post['body'] ?? ''}\nPost ID: ${post['id']}')), icon: const Icon(Icons.share_outlined, size: 18)),
+            ])),
+          ]),
+        )),
         ExpansionTile(
           initiallyExpanded: false,
           leading: const Icon(Icons.badge_outlined, color: navy),
