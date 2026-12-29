@@ -1,4 +1,4 @@
-// V31.7 — pending request state, own-profile actions and clickable profile statistics
+// V31.8 — normalized connection state, live-only signed-in data and guarded Google OAuth
 import 'dart:async';
 import 'dart:typed_data';
 import 'dart:io' as io;
@@ -38,7 +38,7 @@ Future<void> main() async {
 class SupabaseConfig {
   SupabaseConfig._();
   static const String projectUrl = 'https://zeofeqssuswzdttvwyzs.supabase.co';
-  static const String publishableKey = 'hidden';
+  static const String publishableKey = 'sb_publishable_oXsKDdiOgqEC5Umrq64_MQ_KVklQPN8';
   /// Accepts Supabase's current publishable key format (sb_publishable_)
   /// and the legacy anon JWT format. Placeholder/redacted values such as
   /// 'hiden' must never cause Supabase.initialize() to run.
@@ -920,6 +920,8 @@ class _LoginScreenState extends State<LoginScreen> {
   bool busy = false;
   bool _showPassword = false;
   bool _openedHome = false;
+  bool _oauthInProgress = false;
+  Timer? _oauthTimeout;
   StreamSubscription<AuthState>? _authSubscription;
 
   String role = 'विद्यार्थी';
@@ -933,10 +935,11 @@ class _LoginScreenState extends State<LoginScreen> {
     if (SupabaseConfig.isConfigured) {
       _authSubscription =
           Supabase.instance.client.auth.onAuthStateChange.listen((state) {
-        if (state.event == AuthChangeEvent.signedIn &&
-            mounted &&
-            !_openedHome) {
-          _openHome();
+        if (state.event == AuthChangeEvent.signedIn && mounted) {
+          _oauthTimeout?.cancel();
+          _oauthInProgress = false;
+          if (busy) setState(() => busy = false);
+          if (!_openedHome) _openHome();
         }
       });
     }
@@ -944,6 +947,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   void dispose() {
+    _oauthTimeout?.cancel();
     _authSubscription?.cancel();
     _name.dispose();
     _email.dispose();
@@ -975,29 +979,52 @@ class _LoginScreenState extends State<LoginScreen> {
 
   // GOOGLE LOGIN THROUGH SUPABASE OAUTH
   Future<void> _googleSignIn() async {
+    if (_oauthInProgress || busy) return;
     if (!SupabaseConfig.isConfigured) {
       _showMessage('Google Login ke liye Supabase connection zaroori hai.');
       return;
     }
 
+    _oauthInProgress = true;
     setState(() => busy = true);
+    var browserLaunched = false;
 
     try {
-      final launched = await Supabase.instance.client.auth.signInWithOAuth(
+      browserLaunched = await Supabase.instance.client.auth.signInWithOAuth(
         OAuthProvider.google,
         redirectTo: 'sanskritsewa://login-callback',
         authScreenLaunchMode: LaunchMode.inAppBrowserView,
       );
 
-      if (!launched && mounted) {
-        _showMessage('Google sign-in browser open nahi ho saka. Dobara try karein.');
+      if (!browserLaunched) {
+        _oauthInProgress = false;
+        if (mounted) {
+          setState(() => busy = false);
+          _showMessage('Google sign-in browser open nahi ho saka. Dobara try karein.');
+        }
+        return;
       }
+
+      // OAuth opens the browser and returns immediately. Keep the button locked
+      // until Supabase delivers the deep-link auth callback, not just until the
+      // browser launch call finishes.
+      _oauthTimeout?.cancel();
+      _oauthTimeout = Timer(const Duration(minutes: 2), () {
+        if (!mounted || !_oauthInProgress) return;
+        _oauthInProgress = false;
+        setState(() => busy = false);
+        _showMessage('Login complete nahi hua. Browser band karke dobara try karein.');
+      });
     } on AuthException catch (e) {
+      _oauthInProgress = false;
+      _oauthTimeout?.cancel();
       _showMessage(e.message);
     } catch (e) {
+      _oauthInProgress = false;
+      _oauthTimeout?.cancel();
       _showMessage('Google Login error: $e');
     } finally {
-      if (mounted) {
+      if (mounted && !browserLaunched && busy) {
         setState(() => busy = false);
       }
     }
@@ -3101,6 +3128,19 @@ Future<void> _openPublicProfileFromAnywhere(
     }
   }
 
+  // Do not manufacture a fake profile when a signed-in backend record lacks
+  // its author UID. That would create duplicate-looking demo members.
+  final signedInUser = SupabaseConfig.isConfigured
+      ? Supabase.instance.client.auth.currentUser
+      : null;
+  if (signedInUser != null) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('इस सदस्य की वास्तविक Profile ID उपलब्ध नहीं है।')),
+    );
+    return;
+  }
+
   // Name-based demo profiles are retained only for local/demo content.
   final directory = _repositoryList<NetworkPerson>(
     AppRepositories.instance.connections,
@@ -3221,6 +3261,12 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
   @override
   void initState() {
     super.initState();
+    final signedIn = SupabaseConfig.isConfigured &&
+        Supabase.instance.client.auth.currentUser != null;
+    if (signedIn) {
+      // Clear local demo directory before the first frame to prevent a flash.
+      people.clear();
+    }
     _loadSupabaseMembers();
   }
 
@@ -3832,6 +3878,10 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
   @override
   void initState() {
     super.initState();
+    if (_backendFeedEnabled) {
+      // Prevent the six local sample posts from flashing before live feed loads.
+      posts.clear();
+    }
     _loadComposerProfilePhoto();
     if (_backendFeedEnabled) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _loadBackendFeed());
@@ -4939,9 +4989,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   RealtimeChannel? _channel;
 
   List<DemoNotificationData> get items {
-    if (usingSupabase) return liveItems;
+    // A signed-in account must never see local demo notifications while the
+    // Supabase query is still loading (or if that query fails).
     if (SupabaseConfig.isConfigured &&
-        Supabase.instance.client.auth.currentUser == null) return const [];
+        Supabase.instance.client.auth.currentUser != null) {
+      return liveItems;
+    }
+    if (usingSupabase) return liveItems;
+    if (SupabaseConfig.isConfigured) return const [];
     return _notificationItems().reversed.toList();
   }
 
@@ -5953,9 +6008,14 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
         _postsCount = (stats['posts_count'] as num?)?.toInt() ?? _memberPosts.length;
         _profilePerson.following = results[3] != null;
         final relation = results[4] as Map<String, dynamic>?;
+        final rawStatus = relation?['status']?.toString() ?? 'none';
+        final outgoing = relation != null && relation['requester_id'] == viewerId;
         _profilePerson.connectionId = relation?['id']?.toString();
-        _profilePerson.connectionStatus = relation?['status']?.toString() ?? 'none';
-        _profilePerson.connected = _profilePerson.connectionStatus == 'accepted';
+        // Database stores the generic value "pending"; the UI needs direction.
+        _profilePerson.connectionStatus = rawStatus == 'pending'
+            ? (outgoing ? 'pending_outgoing' : 'pending_incoming')
+            : rawStatus;
+        _profilePerson.connected = rawStatus == 'accepted';
       });
     } catch (e) {
       debugPrint('Public profile posts load error: $e');
@@ -6000,8 +6060,12 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
   }
 
   Future<void> _togglePublicConnection() async {
-    if (_connectionUpdating) return;
     final p = _profilePerson;
+    // Do not issue a second request when the current profile already has an
+    // outgoing pending request or an accepted connection.
+    if (_connectionUpdating ||
+        p.connectionStatus == 'pending_outgoing' ||
+        p.connected) return;
     final client = SupabaseConfig.isConfigured ? Supabase.instance.client : null;
     final uid = client?.auth.currentUser?.id;
     if (client == null || uid == null || p.userId == null || p.userId == uid) {
