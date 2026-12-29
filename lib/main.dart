@@ -38,7 +38,7 @@ Future<void> main() async {
 class SupabaseConfig {
   SupabaseConfig._();
   static const String projectUrl = 'https://zeofeqssuswzdttvwyzs.supabase.co';
-  static const String publishableKey = 'sb_publishable_oXsKDdiOgqEC5Umrq64_MQ_KVklQPN8';
+  static const String publishableKey = 'hidden';
   /// Accepts Supabase's current publishable key format (sb_publishable_)
   /// and the legacy anon JWT format. Placeholder/redacted values such as
   /// 'hiden' must never cause Supabase.initialize() to run.
