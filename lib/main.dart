@@ -1,7 +1,8 @@
-// V34.1 — Profile, navigation, localization and event ownership refinements
+// V34.2 — Full-height profile editor, persistent portfolio fields and in-app content deep links
 import 'dart:async';
 import 'dart:typed_data';
 import 'dart:io' as io;
+import 'package:app_links/app_links.dart';
 import 'package:cross_file/cross_file.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -547,7 +548,6 @@ const Map<String, String> _englishUi = {
 'टिप्पणी भेजें': 'Send Comment',
 'मुख्यप्रवाहः': 'Home Feed',
 'सम्बन्धाः': 'Connections',
-'मम परिचयः': 'My Profile & Portfolio',
 'कार्यावसराः': 'Jobs & Opportunities',
 'सञ्चितलेखाः': 'Saved Posts',
 'व्यवस्थाः': 'Settings',
@@ -832,10 +832,34 @@ class LocalizedText extends StatelessWidget {
     ),
   );
 }
-class SanskritNetworkApp extends StatelessWidget {
+final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
+
+class SanskritNetworkApp extends StatefulWidget {
   const SanskritNetworkApp({super.key});
+  @override State<SanskritNetworkApp> createState() => _SanskritNetworkAppState();
+}
+class _SanskritNetworkAppState extends State<SanskritNetworkApp> {
+  final AppLinks _appLinks = AppLinks();
+  StreamSubscription<Uri>? _linkSubscription;
+  @override void initState() {
+    super.initState();
+    _appLinks.getInitialLink().then((uri) { if (uri != null) _openSharedUri(uri); }).catchError((e) => debugPrint('Initial app link error: $e'));
+    _linkSubscription = _appLinks.uriLinkStream.listen(_openSharedUri, onError: (e) => debugPrint('App link error: $e'));
+  }
+  @override void dispose() { _linkSubscription?.cancel(); super.dispose(); }
+  void _openSharedUri(Uri uri) {
+    if (uri.scheme != 'sanskritnetwork') return;
+    final kind = uri.host;
+    final id = uri.pathSegments.isNotEmpty ? uri.pathSegments.first : '';
+    if (id.isEmpty || !['profile','post','event'].contains(kind)) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final nav = appNavigatorKey.currentState;
+      if (nav != null) nav.push(MaterialPageRoute(builder: (_) => SharedContentLinkScreen(kind: kind, id: id)));
+    });
+  }
   @override
   Widget build(BuildContext context) => MaterialApp(
+    navigatorKey: appNavigatorKey,
     debugShowCheckedModeBanner: false,
     title: 'Sanskrit Professional Network',
     builder: (context, child) => ValueListenableBuilder<String>(valueListenable: appLanguage, builder: (context, language, _) => child ?? const SizedBox.shrink()),
@@ -1659,7 +1683,7 @@ class _EventsCompetitionsScreenState extends State<EventsCompetitionsScreen> {
                   Icon(Icons.favorite_border, size: 17, color: Colors.red.shade400),
                   const SizedBox(width: 4), Text('${e.likeCount}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
                   const Spacer(),
-                  TextButton.icon(onPressed: () => SharePlus.instance.share(ShareParams(text: '${e.title}\n${e.description}\n${e.date} • ${e.location}\nSanskrit Professional Network')), icon: const Icon(Icons.share_outlined, size: 17), label: const LocalizedText('Share')),
+                  TextButton.icon(onPressed: () => SharePlus.instance.share(ShareParams(text: '${e.title}\n${e.description}\n${e.date} • ${e.location}\nOpen event: sanskritnetwork://event/${e.id}\nSanskrit Professional Network')), icon: const Icon(Icons.share_outlined, size: 17), label: const LocalizedText('Share')),
                   TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CommunityEventDetailScreen(event: e))).then((_) => _loadEvents()), child: const LocalizedText('Like / Comment')),
                   if (Supabase.instance.client.auth.currentUser?.id == e.organizerId)
                     PopupMenuButton<String>(
@@ -1826,7 +1850,7 @@ class _CommunityEventDetailScreenState extends State<CommunityEventDetailScreen>
     final e=widget.event;
     return Scaffold(appBar:AppBar(title:const LocalizedText('Event Details'),actions:[
       IconButton(onPressed:_demo?null:_toggleSaved,tooltip:saved?'Unsave Event':'Save Event',icon:Icon(saved?Icons.bookmark:Icons.bookmark_border)),
-      IconButton(onPressed:()=>SharePlus.instance.share(ShareParams(text:'${e.title}\n${e.description}\n${e.date} • ${e.location}\nOrganizer: ${e.organizer}\nSanskrit Professional Network')),icon:const Icon(Icons.share_outlined)),
+      IconButton(onPressed:()=>SharePlus.instance.share(ShareParams(text:'${e.title}\n${e.description}\n${e.date} • ${e.location}\nOrganizer: ${e.organizer}\nOpen event: sanskritnetwork://event/${e.id}\nSanskrit Professional Network')),icon:const Icon(Icons.share_outlined)),
       if(_owner)PopupMenuButton<String>(onSelected:(v){if(v=='edit')_editEventFromDetail();if(v=='delete')_deleteEvent();},itemBuilder:(_)=>const [PopupMenuItem(value:'edit',child:const LocalizedText('Edit Event')),PopupMenuItem(value:'delete',child:const LocalizedText('Delete Event'))])
     ]),
       body:loading?const Center(child:CircularProgressIndicator(color:gold)):ListView(padding:const EdgeInsets.all(16),children:[
@@ -3108,6 +3132,50 @@ class _DemoChatScreenState extends State<DemoChatScreen> {
     ]),
   );
 }
+class SharedContentLinkScreen extends StatefulWidget {
+  final String kind, id;
+  const SharedContentLinkScreen({super.key, required this.kind, required this.id});
+  @override State<SharedContentLinkScreen> createState() => _SharedContentLinkScreenState();
+}
+class _SharedContentLinkScreenState extends State<SharedContentLinkScreen> {
+  bool loading = true;
+  String? error;
+  Map<String,dynamic>? row;
+  @override void initState() { super.initState(); _load(); }
+  Future<void> _load() async {
+    if (!SupabaseConfig.isConfigured) { setState(() { loading=false; error='इस लिंक को खोलने के लिए इंटरनेट और Supabase कनेक्शन आवश्यक है।'; }); return; }
+    try {
+      final c = Supabase.instance.client;
+      if (widget.kind == 'post') {
+        row = await c.from('posts').select('id,author_id,body,post_type,media_urls,created_at').eq('id', widget.id).maybeSingle();
+      } else if (widget.kind == 'profile') {
+        row = await c.from('profiles').select('user_id,full_name,headline,institution,location,about,avatar_url,cover_url').eq('user_id', widget.id).maybeSingle();
+      } else {
+        row = await c.from('community_events_v289').select('*').eq('id', widget.id).maybeSingle();
+      }
+      if (row == null) error = 'यह सामग्री उपलब्ध नहीं है या हटाई जा चुकी है।';
+    } catch (e) { error = 'लिंक नहीं खुल पाया: $e'; }
+    if (mounted) setState(() => loading=false);
+  }
+  @override Widget build(BuildContext context) {
+    final title = widget.kind == 'profile' ? 'Shared Profile' : widget.kind == 'post' ? 'Shared Post' : 'Shared Event';
+    return Scaffold(appBar: AppBar(title: Text(title)), body: loading ? const Center(child:CircularProgressIndicator()) : error != null ? Center(child:Padding(padding:const EdgeInsets.all(24),child:Text(error!,textAlign:TextAlign.center))) : ListView(padding:const EdgeInsets.all(16),children:[
+      if (widget.kind == 'profile') ...[
+        CircleAvatar(radius:42,backgroundImage: ((row?['avatar_url'] ?? '').toString().isNotEmpty) ? NetworkImage(row!['avatar_url'].toString()) : null, child: ((row?['avatar_url'] ?? '').toString().isEmpty) ? const Icon(Icons.person,size:40) : null),
+        const SizedBox(height:12), Text((row?['full_name'] ?? '').toString(),style:const TextStyle(fontSize:22,fontWeight:FontWeight.bold,color:navy)),
+        Text((row?['headline'] ?? '').toString()), Text((row?['institution'] ?? '').toString()), Text((row?['location'] ?? '').toString()),
+        const SizedBox(height:12), Text((row?['about'] ?? '').toString()),
+      ] else if (widget.kind == 'post') ...[
+        Text((row?['body'] ?? '').toString(),style:const TextStyle(fontSize:16,height:1.5)),
+        ...((row?['media_urls'] as List?)?.whereType<String>().map((u)=>Padding(padding:const EdgeInsets.only(top:10),child:Image.network(u,errorBuilder:(_,__,___)=>const Icon(Icons.broken_image)))) ?? const <Widget>[]),
+      ] else ...[
+        Text((row?['title'] ?? '').toString(),style:const TextStyle(fontSize:22,fontWeight:FontWeight.bold,color:navy)),
+        Text((row?['description'] ?? '').toString()), Text((row?['date'] ?? '').toString()), Text((row?['location'] ?? '').toString()),
+      ],
+    ]));
+  }
+}
+
 class NetworkPerson {
   final String name, role, institution, expertise, location;
   final String about;
@@ -7023,7 +7091,7 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
     if (user == null) return;
     if (mounted) setState(() => _ownPostsLoading = true);
     try {
-      final rows = await Supabase.instance.client.from('posts').select('id,body,post_type,media_url,media_type,created_at,author_id').eq('author_id', user.id).eq('moderation_status','published').order('created_at', ascending:false).limit(100);
+      final rows = await Supabase.instance.client.from('posts').select('id,body,post_type,media_urls,created_at,author_id').eq('author_id', user.id).eq('moderation_status','published').order('created_at', ascending:false).limit(100);
       if (mounted) setState(() => _ownPosts = List<Map<String,dynamic>>.from(rows));
     } catch (e) { debugPrint('Own posts load failed: $e'); }
     finally { if (mounted) setState(() => _ownPostsLoading = false); }
@@ -7130,16 +7198,12 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
       );
       return;
     }
-    // Keep profile sharing as readable text until a verified HTTPS App Link
-    // and Android intent handling are configured. Unhandled custom schemes
-    // were opening Chrome/search instead of the intended profile.
+    final deepLink = 'sanskritnetwork://profile/${user.id}';
     await SharePlus.instance.share(ShareParams(
-      text: 'Sanskrit Professional Network\n'
-          '$name\n'
+      text: 'Sanskrit Professional Network\n$name\n'
           '${headline.trim().isEmpty ? '' : '$headline\n'}'
           '${institution.trim().isEmpty ? '' : '$institution\n'}'
-          'Profile ID: ${user.id}\n'
-          'Find this profile in the app by searching the name: $name',
+          'Open profile in Sanskrit Network: $deepLink',
     ));
   }
 
@@ -7210,7 +7274,7 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
 
       final row = await Supabase.instance.client
           .from('profiles')
-          .select('full_name,role,headline,institution,location,expertise,about,avatar_url,cover_url,followers_visibility,connections_visibility')
+          .select('full_name,role,headline,institution,location,expertise,about,avatar_url,cover_url,followers_visibility,connections_visibility,skills,education,experience,publications,languages')
           .eq('user_id', user.id)
           .maybeSingle();
 
@@ -7247,6 +7311,11 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
         if (savedLocation.isNotEmpty) location = savedLocation;
         if (savedAbout.isNotEmpty) about = savedAbout;
         specialization = savedExpertise;
+        education..clear()..addAll((row?['education'] as List? ?? const []).map((e) => e.toString()));
+        experience..clear()..addAll((row?['experience'] as List? ?? const []).map((e) => e.toString()));
+        skills..clear()..addAll((row?['skills'] as List? ?? const []).map((e) => e.toString()));
+        publications..clear()..addAll((row?['publications'] as List? ?? const []).map((e) => e.toString()));
+        languages = (row?['languages'] ?? '').toString();
 
         profileData.name = name;
         profileData.headline = headline;
@@ -7270,6 +7339,7 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
     required String newLocation,
     required String newAbout,
     required String newExpertise,
+    required String newLanguages,
   }) async {
     if (!SupabaseConfig.isConfigured) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -7297,6 +7367,11 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
             'location': newLocation,
             'expertise': newExpertise,
             'about': newAbout,
+            'skills': skills,
+            'education': education,
+            'experience': experience,
+            'publications': publications,
+            'languages': newLanguages,
             'updated_at': DateTime.now().toUtc().toIso8601String(),
           })
           .eq('user_id', user.id)
@@ -7394,7 +7469,9 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
     final sp = TextEditingController(text: specialization);
     final loc = TextEditingController(text: location);
     final lang = TextEditingController(text: languages);
-    showModalBottomSheet(context: context, isScrollControlled: true, builder: (ctx) => Padding(
+    showModalBottomSheet(context: context, isScrollControlled: true, useSafeArea: true, backgroundColor: cream, builder: (ctx) => SizedBox(
+      height: MediaQuery.of(ctx).size.height,
+      child: Padding(
       padding: EdgeInsets.fromLTRB(18, 20, 18, MediaQuery.of(ctx).viewInsets.bottom + 22),
       child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         LocalizedText('Edit Professional Profile', style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold, color: navy)),
@@ -7431,6 +7508,7 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
               newLocation: newLocation,
               newAbout: newAbout,
               newExpertise: sp.text.trim(),
+              newLanguages: lang.text.trim(),
             );
 
             if (!mounted) return;
@@ -7445,7 +7523,21 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
               : LocalizedText('Save Profile'),
         )),
       ])),
-    )).whenComplete(() { n.dispose(); h.dispose(); i.dispose(); a.dispose(); sp.dispose(); loc.dispose(); lang.dispose(); });
+    ))).whenComplete(() { n.dispose(); h.dispose(); i.dispose(); a.dispose(); sp.dispose(); loc.dispose(); lang.dispose(); });
+  }
+  Future<void> _persistPortfolio() async {
+    final user = SupabaseConfig.isConfigured ? Supabase.instance.client.auth.currentUser : null;
+    if (user == null) return;
+    try {
+      await Supabase.instance.client.from('profiles').update({
+        'education': education, 'experience': experience,
+        'skills': skills, 'publications': publications,
+        'languages': languages,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      }).eq('user_id', user.id);
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Portfolio save nahi hua: $e')));
+    }
   }
   void _addItem(String title, List<String> items) {
     final c = TextEditingController();
@@ -7454,7 +7546,7 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
       content: TextField(controller: c, autofocus: true, decoration: InputDecoration(hintText: tr('विवरण लिखें...'))),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx), child: LocalizedText('Cancel')),
-        FilledButton(onPressed: () { if (c.text.trim().isNotEmpty) setState(() => items.add(c.text.trim())); Navigator.pop(ctx); }, child: LocalizedText('Add')),
+        FilledButton(onPressed: () async { final value = c.text.trim(); if (value.isNotEmpty) { setState(() => items.add(value)); await _persistPortfolio(); } if (ctx.mounted) Navigator.pop(ctx); }, child: LocalizedText('Add')),
       ],
     )).whenComplete(c.dispose);
   }
@@ -7622,14 +7714,16 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
             ),
             if ((post['body'] ?? '').toString().trim().isNotEmpty)
               Padding(padding: const EdgeInsets.fromLTRB(14, 0, 14, 12), child: Text((post['body'] ?? '').toString(), style: const TextStyle(height: 1.4))),
-            if ((post['media_url'] ?? '').toString().startsWith('http'))
-              Image.network(post['media_url'].toString(), width: double.infinity, fit: BoxFit.cover,
+            ...((post['media_urls'] as List?)?.whereType<String>().where((u) => u.startsWith('http')).map((url) => Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Image.network(url, width: double.infinity, fit: BoxFit.cover,
                 errorBuilder: (_, __, ___) => const SizedBox(height: 80, child: Center(child: Icon(Icons.broken_image_outlined)))),
+            )) ?? const <Widget>[]),
             Padding(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4), child: Row(children: [
               const Icon(Icons.public, size: 15, color: Colors.black45),
               const SizedBox(width: 5),
               Expanded(child: Text('${post['post_type'] ?? 'post'}', style: const TextStyle(fontSize: 11, color: Colors.black54))),
-              IconButton(tooltip: tr('Share Post'), onPressed: () => SharePlus.instance.share(ShareParams(text: 'Sanskrit Professional Network\n$name\n${post['body'] ?? ''}\nPost ID: ${post['id']}')), icon: const Icon(Icons.share_outlined, size: 18)),
+              IconButton(tooltip: tr('Share Post'), onPressed: () => SharePlus.instance.share(ShareParams(text: 'Sanskrit Professional Network\n$name\n${post['body'] ?? ''}\nOpen post: sanskritnetwork://post/${post['id']}')), icon: const Icon(Icons.share_outlined, size: 18)),
             ])),
           ]),
         )),
@@ -7642,10 +7736,10 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
           if (about.trim().isNotEmpty && !about.trim().startsWith('अपने बारे में, संस्कृत के क्षेत्र में रुचि'))
             _section('परिचय | About', Icons.info_outline, Text(about, style: const TextStyle(height: 1.45))),
           _section('विशेषज्ञता | Specialization', Icons.workspace_premium_outlined, Text(specialization, style: const TextStyle(height: 1.4))),
-          _section('शिक्षा एवं योग्यताएँ | Education', Icons.school_outlined, _itemList(education)),
-          _section('कार्य अनुभव | Experience', Icons.work_outline, _itemList(experience)),
-          _section('कौशल एवं विशेषज्ञता | Skills', Icons.auto_awesome_outlined, Wrap(spacing: 7, runSpacing: 7, children: skills.map((e) => Chip(label: Text(e), backgroundColor: gold.withOpacity(.18))).toList())),
-          _section('शोध एवं प्रकाशन | Publications', Icons.menu_book_outlined, _itemList(publications)),
+          _section('शिक्षा एवं योग्यताएँ | Education', Icons.school_outlined, _itemList(education), onAdd: () => _addItem('Education', education)),
+          _section('कार्य अनुभव | Experience', Icons.work_outline, _itemList(experience), onAdd: () => _addItem('Experience', experience)),
+          _section('कौशल एवं विशेषज्ञता | Skills', Icons.auto_awesome_outlined, Wrap(spacing: 7, runSpacing: 7, children: skills.map((e) => Chip(label: Text(e), backgroundColor: gold.withOpacity(.18))).toList()), onAdd: () => _addItem('Skills', skills)),
+          _section('शोध एवं प्रकाशन | Publications', Icons.menu_book_outlined, _itemList(publications), onAdd: () => _addItem('Publications', publications)),
           _section('प्रमाणपत्र | Certificates', Icons.workspace_premium, _itemList(certificates)),
           _section('वीडियो पोर्टफोलियो | Video Lectures', Icons.video_library_outlined,
             Column(crossAxisAlignment: CrossAxisAlignment.start, children: videoPortfolio.map((v) => ListTile(contentPadding: EdgeInsets.zero, leading: CircleAvatar(backgroundColor: navy, child: Icon(Icons.play_arrow, color: gold)), title: Text(v, style: const TextStyle(fontSize: 13)), trailing: const Icon(Icons.chevron_right), onTap: () => _showVideoPreview(v))).toList())),
