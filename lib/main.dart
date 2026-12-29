@@ -1,4 +1,4 @@
-// V31.6 — real member profile routing, block/unblock and disconnect actions
+// V31.7 — pending request state, own-profile actions and clickable profile statistics
 import 'dart:async';
 import 'dart:typed_data';
 import 'dart:io' as io;
@@ -3199,11 +3199,12 @@ class VerifiedBadge extends StatelessWidget {
   }
 }
 class ConnectionsScreen extends StatefulWidget {
-  const ConnectionsScreen({super.key});
+  final int initialTab;
+  const ConnectionsScreen({super.key, this.initialTab = 0});
   @override State<ConnectionsScreen> createState() => _ConnectionsScreenState();
 }
 class _ConnectionsScreenState extends State<ConnectionsScreen> {
-  int tab = 0;
+  late int tab = widget.initialTab.clamp(0, 4).toInt();
   String query = '';
   bool _loading = false;
   bool _usingSupabase = false;
@@ -6293,6 +6294,8 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
   @override
   Widget build(BuildContext context) {
     final p = _profilePerson;
+    final currentUid = SupabaseConfig.isConfigured ? Supabase.instance.client.auth.currentUser?.id : null;
+    final isOwnProfile = currentUid != null && p.userId == currentUid;
     return Scaffold(
       appBar: AppBar(
         title: LocalizedText('Professional Profile'),
@@ -6376,6 +6379,14 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
                 const SizedBox(width: 22),
                 _publicStat('$_postsCount', 'Posts'),
               ]),
+              if (isOwnProfile) ...[
+                const SizedBox(height: 12),
+                SizedBox(width: double.infinity, child: OutlinedButton.icon(
+                  onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProfessionalProfileScreen())),
+                  icon: const Icon(Icons.edit_outlined),
+                  label: const Text('Edit Profile'),
+                )),
+              ],
               SizedBox(height: 5),
               Row(children: [
                 const Icon(Icons.location_on_outlined, size: 16, color: Colors.black54),
@@ -6416,9 +6427,9 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
                 Expanded(
                   child: FilledButton.icon(
                     style: FilledButton.styleFrom(backgroundColor: navy),
-                    onPressed: _connectionUpdating || p.connected ? null : _togglePublicConnection,
-                    icon: Icon(p.connected ? Icons.check : Icons.person_add_alt_1),
-                    label: Text(p.connected ? 'Connected' : 'Connect'),
+                    onPressed: _connectionUpdating || p.connected || p.connectionStatus == 'pending_outgoing' ? null : _togglePublicConnection,
+                    icon: Icon(p.connected ? Icons.check : p.connectionStatus == 'pending_outgoing' ? Icons.hourglass_top_rounded : Icons.person_add_alt_1),
+                    label: Text(_connectionUpdating ? 'Please wait…' : p.connected ? 'Connected' : p.connectionStatus == 'pending_outgoing' ? 'Request Sent ✓' : p.connectionStatus == 'pending_incoming' ? 'Accept Request' : 'Connect'),
                   ),
                 ),
               ]),
@@ -7045,11 +7056,17 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
         ])),
         SizedBox(height: 15),
         Row(children: [
-          _stat('$_connectionsCount', 'Connections'),
+          _stat('$_connectionsCount', 'Connections', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ConnectionsScreen(initialTab: 1)))),
           const SizedBox(width: 28),
-          _stat('$_followersCount', 'Followers'),
+          _stat('$_followersCount', 'Followers', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ConnectionsScreen(initialTab: 2)))),
           const SizedBox(width: 28),
-          _stat('$_postsCount', 'Posts'),
+          _stat('$_postsCount', 'Posts', onTap: () {
+            final uid = SupabaseConfig.isConfigured ? Supabase.instance.client.auth.currentUser?.id : null;
+            if (uid == null) return;
+            Navigator.push(context, MaterialPageRoute(builder: (_) => PublicProfessionalProfileScreen(person: NetworkPerson(
+              name, headline, institution, about, location, userId: uid, avatarUrl: _avatarUrl, coverUrl: _coverUrl,
+            ))));
+          }),
           const Spacer(),
           IconButton(tooltip: 'Count privacy', onPressed: _showProfilePrivacy, icon: const Icon(Icons.lock_outline, color: navy)),
         ]),
@@ -7070,10 +7087,15 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
       ])),
     ]),
   );
-  Widget _stat(String value, String label) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    Text(value, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: navy)),
-    Text(tr(label), style: const TextStyle(fontSize: 12, color: Colors.black54)),
-  ]);
+  Widget _stat(String value, String label, {VoidCallback? onTap}) => InkWell(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(8),
+    child: Padding(padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 2),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(value, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: navy)),
+        Text(tr(label), style: const TextStyle(fontSize: 12, color: Colors.black54)),
+      ])),
+  );
   Widget _itemList(List<String> items) => Column(crossAxisAlignment: CrossAxisAlignment.start,
     children: items.map((e) => Padding(padding: const EdgeInsets.only(bottom: 7), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const Icon(Icons.check_circle_outline, size: 17, color: blue), SizedBox(width: 7), Expanded(child: Text(e)),
