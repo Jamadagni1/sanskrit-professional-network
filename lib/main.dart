@@ -5976,6 +5976,35 @@ class _JobCollectionScreenState extends State<JobCollectionScreen> {
     );
   }
 }
+// Public profile fields must never expose editor hints or demo placeholders.
+bool _isRealPublicProfileValue(String? raw) {
+  final value = (raw ?? '').trim();
+  if (value.isEmpty) return false;
+  final normalized = value.toLowerCase().replaceAll(RegExp(r'\\s+'), ' ');
+  const placeholderPhrases = <String>[
+    'आपकी university',
+    'आपकी यूनिवर्सिटी',
+    'आपकी संस्था',
+    'आपकी university / institution',
+    'your university',
+    'your institution',
+    'university / institution',
+    'अपने बारे में',
+    'यहाँ लिखें',
+    'यहां लिखें',
+    'write about yourself',
+    'tell us about yourself',
+    'add your',
+    'enter your',
+    'उदाहरण',
+    'demo university',
+    'demo certificate',
+  ];
+  if (placeholderPhrases.any(normalized.contains)) return false;
+  if (normalized == 'भारत' && value.length <= 5) return false;
+  return true;
+}
+
 class PublicProfessionalProfileScreen extends StatefulWidget {
   final NetworkPerson person;
   const PublicProfessionalProfileScreen({super.key, required this.person});
@@ -6808,7 +6837,7 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
               SizedBox(height: 4),
               Text(p.role, style: const TextStyle(fontSize: 15, color: Colors.black87)),
               SizedBox(height: 5),
-              if (p.institution.trim().isNotEmpty) Text(p.institution.trim(), style: const TextStyle(color: Colors.black54)),
+              if (_isRealPublicProfileValue(p.institution)) Text(p.institution.trim(), style: const TextStyle(color: Colors.black54)),
               const SizedBox(height: 10),
               Row(children: [
                 _publicStat('$_connectionsCount', 'Connections', onTap: isOwnProfile ? _openOwnConnections : _openProfileConnections),
@@ -6826,7 +6855,7 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
                 )),
               ],
               SizedBox(height: 5),
-              if (p.location.trim().isNotEmpty) Row(children: [
+              if (_isRealPublicProfileValue(p.location)) Row(children: [
                 const Icon(Icons.location_on_outlined, size: 16, color: Colors.black54),
                 SizedBox(width: 4),
                 Text(p.location.trim(), style: const TextStyle(color: Colors.black54)),
@@ -6870,10 +6899,10 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
                 ),
               ]),
               SizedBox(height: 18),
-              if (p.expertise.trim().isNotEmpty) _publicSection('विशेषज्ञता', p.expertise.trim()),
-              if (p.institution.trim().isNotEmpty) _publicSection('संस्था', p.institution.trim()),
-              if (p.location.trim().isNotEmpty) _publicSection('स्थान', p.location.trim()),
-              if (p.about.trim().isNotEmpty) _publicSection('प्रोफ़ाइल परिचय', p.about.trim()),
+              if (_isRealPublicProfileValue(p.expertise)) _publicSection('विशेषज्ञता', p.expertise.trim()),
+              if (_isRealPublicProfileValue(p.institution)) _publicSection('संस्था', p.institution.trim()),
+              if (_isRealPublicProfileValue(p.location)) _publicSection('स्थान', p.location.trim()),
+              if (_isRealPublicProfileValue(p.about)) _publicSection('प्रोफ़ाइल परिचय', p.about.trim()),
               const SizedBox(height: 16),
               Container(
                 key: _postsSectionKey,
