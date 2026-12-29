@@ -295,7 +295,11 @@ const Map<String, String> _sanskritLabels = {
 };
 // V28 complete UI label dictionaries. Names, dates, sample posts and user-entered
 // content intentionally remain unchanged; these maps translate interface copy.
-const Map<String, String> _hindiUi = {
+const Map<String, String> _hindiUi = {'परिचय | About':'परिचय','विशेषज्ञता | Specialization':'विशेषज्ञता','आपकी प्रकाशित पोस्ट यहाँ दिखाई देंगी।':'आपकी प्रकाशित पोस्ट यहाँ दिखाई देंगी।','My Profile':'मेरी प्रोफ़ाइल',
+'सम्बन्धाः एवं नेटवर्क':'सम्बन्ध एवं नेटवर्क',
+'संस्कृत समुदाय':'संस्कृत समुदाय','आपके सम्बन्ध':'आपके सम्बन्ध','आपके अनुयायी':'आपके अनुयायी','जिन्हें आप Follow करते हैं':'जिन्हें आप फ़ॉलो करते हैं','आपके लिए सुझाव':'आपके लिए सुझाव',
+'सम्बन्ध':'सम्बन्ध','सुझाव':'सुझाव','परिणाम':'परिणाम','My Profile & Portfolio':'मेरी प्रोफ़ाइल','University / Institution':'विश्वविद्यालय / संस्था','Professional Headline':'व्यावसायिक परिचय','City / Location':'शहर / स्थान','About / परिचय':'परिचय','अपने बारे में, रुचि, उद्देश्य और विशेषज्ञता लिखें।':'अपने बारे में, रुचि, उद्देश्य और विशेषज्ञता लिखें।','Sanskrit Specialization / विशेषज्ञता':'संस्कृत विशेषज्ञता','Languages':'भाषाएँ','Edit Professional Profile':'प्रोफ़ाइल संपादित करें','Basic Profile Information':'मूल प्रोफ़ाइल जानकारी','Professional & Academic Details':'व्यावसायिक एवं शैक्षणिक विवरण','सभी विवरण वैकल्पिक हैं। + दबाकर एक से अधिक रिकॉर्ड जोड़ सकते हैं।':'सभी विवरण वैकल्पिक हैं। + दबाकर एक से अधिक विवरण जोड़ सकते हैं।','Save Profile & Details':'प्रोफ़ाइल और विवरण सहेजें','Saving...':'सहेजा जा रहा है…','Add':'जोड़ें','अभी कोई विवरण नहीं जोड़ा गया।':'अभी कोई विवरण नहीं जोड़ा गया।',
+
 'मम परिचयः':'मेरी प्रोफ़ाइल', 'My Posts & Updates':'मेरी पोस्ट और अपडेट', 'Professional Details | व्यावसायिक विवरण':'व्यावसायिक जानकारी','Request Sent':'अनुरोध भेजा गया','Accept Request':'अनुरोध स्वीकार करें','Discussion & Comments':'चर्चा और टिप्पणियाँ','Interested Members':'रुचि रखने वाले सदस्य','Profile available nahi hai.':'प्रोफ़ाइल उपलब्ध नहीं है।','Profile Count Privacy':'प्रोफ़ाइल आँकड़ों की गोपनीयता','Everyone':'सभी','Only me':'केवल मैं','Help Center Support':'सहायता केंद्र चैट',
 'Follow':'फ़ॉलो करें','Following':'फ़ॉलो कर रहे हैं','Connected':'जुड़े हुए','Connect':'जुड़ें','Request Sent · Cancel':'अनुरोध भेजा • रद्द करें','Accept':'स्वीकार करें','Decline':'अस्वीकार करें','Edit Comment':'टिप्पणी संपादित करें','Delete comment':'टिप्पणी हटाएँ','Edit Event':'कार्यक्रम संपादित करें','Delete Event':'कार्यक्रम हटाएँ','Delete Event?':'कार्यक्रम हटाएँ?','Submit':'जमा करें','Admin Support':'एडमिन सहायता','Close ticket':'टिकट बंद करें','post':'पोस्ट',
 
@@ -364,10 +368,10 @@ const Map<String, String> _hindiUi = {
 'कोई Job नहीं मिली। Search या filter बदलकर देखें।': 'कोई नौकरी नहीं मिली। खोज या फ़िल्टर बदलकर देखें।',
 
 'Profile link copied (Demo).': 'प्रोफ़ाइल लिंक कॉपी हो गया (डेमो)।',
-'Edit Professional Profile': 'व्यावसायिक प्रोफ़ाइल संपादित करें',
+
 'Profile update हो गई। (Demo session)': 'प्रोफ़ाइल अपडेट हो गई। (डेमो सत्र)',
 'Save Profile': 'प्रोफ़ाइल सहेजें',
-'Add': 'जोड़ें',
+
 'Video Portfolio': 'वीडियो पोर्टफोलियो',
 'बंद करें': 'बंद करें',
 'Verified Badge Preview • Demo': 'सत्यापित बैज पूर्वावलोकन • डेमो',
@@ -448,8 +452,10 @@ const Map<String, String> _hindiUi = {
 'शीघ्रमेव • Coming soon': 'जल्द आ रहा है',
 'Choose your language':'अपनी भाषा चुनें','Language updated for this session':'इस सत्र के लिए भाषा बदल दी गई','Interested ✓':'रुचि है ✓','I’m Interested':'मुझे रुचि है','Liked':'पसंद किया','All':'सभी','All roles':'सभी भूमिकाएँ','All locations':'सभी स्थान','All institutions':'सभी संस्थाएँ','Send':'भेजें','Search':'खोजें','Apply':'आवेदन करें','Apply Now':'अभी आवेदन करें','Save job':'नौकरी सहेजें','Remove saved job':'सहेजी गई नौकरी हटाएँ','Withdraw application':'आवेदन वापस लें','Post a Job':'नौकरी पोस्ट करें','Career tools':'करियर टूल्स','Report / Safety':'रिपोर्ट / सुरक्षा','Account / Login':'खाता / लॉगिन'
 };
-const Map<String, String> _englishUi = {
-'मम परिचयः':'My Profile', 'My Posts & Updates':'My Posts & Updates', 'Professional Details | व्यावसायिक विवरण':'Professional Details','Request Sent':'Request Sent','Accept Request':'Accept Request','Discussion & Comments':'Discussion & Comments','Interested Members':'Interested Members','Profile available nahi hai.':'Profile is not available.','Profile Count Privacy':'Profile Count Privacy','Everyone':'Everyone','Only me':'Only me',
+const Map<String, String> _englishUi = {'परिचय | About':'About','विशेषज्ञता | Specialization':'Specialization','आपकी प्रकाशित पोस्ट यहाँ दिखाई देंगी।':'Your published posts will appear here.','My Profile':'My Profile',
+'सम्बन्धाः एवं नेटवर्क':'Connections & Network','संस्कृत समुदाय':'Sanskrit Community','आपके सम्बन्ध':'Your Connections','आपके अनुयायी':'Your Followers','जिन्हें आप Follow करते हैं':'Following','आपके लिए सुझाव':'Suggestions','सम्बन्ध':'Connections','सुझाव':'Suggestions','परिणाम':'results','मम परिचयः':'My Profile','University / Institution':'University / Institution','Professional Headline':'Professional Headline','City / Location':'City / Location','About / परिचय':'About','अपने बारे में, रुचि, उद्देश्य और विशेषज्ञता लिखें।':'Write about yourself, your interests, goals and expertise.','Sanskrit Specialization / विशेषज्ञता':'Sanskrit Specialization','Languages':'Languages','Edit Professional Profile':'Edit Profile','Basic Profile Information':'Basic Profile Information','Professional & Academic Details':'Professional & Academic Details','सभी विवरण वैकल्पिक हैं। + दबाकर एक से अधिक रिकॉर्ड जोड़ सकते हैं।':'All details are optional. Tap + to add multiple entries.','Save Profile & Details':'Save Profile & Details','Saving...':'Saving…','Add':'Add','अभी कोई विवरण नहीं जोड़ा गया।':'No details added yet.',
+
+ 'My Posts & Updates':'My Posts & Updates', 'Professional Details | व्यावसायिक विवरण':'Professional Details','Request Sent':'Request Sent','Accept Request':'Accept Request','Discussion & Comments':'Discussion & Comments','Interested Members':'Interested Members','Profile available nahi hai.':'Profile is not available.','Profile Count Privacy':'Profile Count Privacy','Everyone':'Everyone','Only me':'Only me',
 'Follow':'Follow','Following':'Following','Connected':'Connected','Connect':'Connect','Request Sent · Cancel':'Request Sent · Cancel','Accept':'Accept','Decline':'Decline','Edit Comment':'Edit Comment','Delete comment':'Delete comment','Edit Event':'Edit Event','Delete Event':'Delete Event','Delete Event?':'Delete Event?','Submit':'Submit','Admin Support':'Admin Support','post':'post',
 
 'My Support Tickets':'My Support Tickets','Chat with Admin':'Chat with Admin','General Help':'General Help','Close ticket':'Close ticket','Reopen ticket':'Reopen ticket','Open':'Open','In Progress':'In Progress','Resolved':'Resolved','Closed':'Closed','Like / Comment':'Like / Comment','Event Details':'Event Details','Organizer':'Organizer','Profile':'Profile','Frequently Asked Questions':'Frequently Asked Questions','Choose a support category':'Choose a support category','How can we help you?':'How can we help you?','Support request':'Support request','Ticket':'Ticket','Admin Support Dashboard':'Admin Support Dashboard','Help Center Support':'Help Center Support','Support chat':'Support chat','Posts & Updates':'Posts & Updates','No public posts':'No public posts',
@@ -1606,7 +1612,7 @@ class _EventsCompetitionsScreenState extends State<EventsCompetitionsScreen> {
         },icon:const Icon(Icons.image_outlined),label:const Text('Upload / Change Banner')),
       ]))),
       actions:[
-        TextButton(onPressed:busy?null:()=>Navigator.pop(ctx),child:const Text('Cancel')),
+        TextButton(onPressed:busy?null:()=>Navigator.pop(ctx),child:const LocalizedText('Cancel')),
         FilledButton(onPressed:busy?null:()async{
           final parsed=DateTime.tryParse(date.text.trim());
           if(title.text.trim().isEmpty||parsed==null){_notice('कार्यक्रम का नाम भरें और Calendar से तिथि चुनें।');return;}
@@ -1729,14 +1735,14 @@ class _CommunityEventDetailScreenState extends State<CommunityEventDetailScreen>
   }
   Future<void> _editComment(Map<String,dynamic> item)async{
     final ctl=TextEditingController(text:'${item['body']}');
-    final value=await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(title:const LocalizedText('Edit Comment'),content:TextField(controller:ctl,minLines:2,maxLines:5),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,ctl.text.trim()),child:const Text('Save'))]));
+    final value=await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(title:const LocalizedText('Edit Comment'),content:TextField(controller:ctl,minLines:2,maxLines:5),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const LocalizedText('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,ctl.text.trim()),child:const Text('Save'))]));
     if(value==null||value.isEmpty)return;
     try{final saved=await Supabase.instance.client.from('community_event_comments_v289').update({'body':value,'updated_at':DateTime.now().toUtc().toIso8601String()}).eq('id',item['id']).eq('author_id',_uid!).select('id').maybeSingle();if(saved==null)throw Exception('Permission denied or comment not found.');await _load();}
     catch(e){_notice('Comment update nahi hua: $e');}
     ctl.dispose();
   }
   Future<void> _deleteComment(Map<String,dynamic> item)async{
-    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const LocalizedText('Delete comment?'),content:const Text('Yeh comment permanently delete ho jayega.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Delete'))]));
+    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const LocalizedText('Delete comment?'),content:const Text('Yeh comment permanently delete ho jayega.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const LocalizedText('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Delete'))]));
     if(ok!=true)return;
     try{await Supabase.instance.client.from('community_event_comments_v289').delete().eq('id',item['id']).eq('author_id',_uid!);await _load();}
     catch(e){_notice('Comment delete nahi hua: $e');}
@@ -1744,7 +1750,7 @@ class _CommunityEventDetailScreenState extends State<CommunityEventDetailScreen>
   Future<void> _toggleInterest()async{
     final uid=_uid;if(uid==null){_notice('Interested hone ke liye login karein.');return;}
     final ctl=TextEditingController();
-    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:Text(interested?'Interest update karein':'Aap interested kyun hain?'),content:TextField(controller:ctl,minLines:2,maxLines:4,decoration:const InputDecoration(hintText:'Apna message likhein...')),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const LocalizedText('Submit'))]));
+    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:Text(interested?'Interest update karein':'Aap interested kyun hain?'),content:TextField(controller:ctl,minLines:2,maxLines:4,decoration:const InputDecoration(hintText:'Apna message likhein...')),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const LocalizedText('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const LocalizedText('Submit'))]));
     if(ok!=true)return;if(ctl.text.trim().isEmpty){_notice('Message likhna zaroori hai.');return;}
     try{await Supabase.instance.client.from('community_event_interests_v289').upsert({'event_id':widget.event.id,'user_id':uid,'message':ctl.text.trim()},onConflict:'event_id,user_id');await _load();}
     catch(e){_notice('Interest save nahi hua: $e');}
@@ -1816,7 +1822,7 @@ class _CommunityEventDetailScreenState extends State<CommunityEventDetailScreen>
   }
   Future<void> _deleteEvent()async{
     if(!_owner)return;
-    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const LocalizedText('Delete Event?'),content:const Text('Event, interests aur comments delete ho jayenge.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Delete'))]));
+    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const LocalizedText('Delete Event?'),content:const Text('Event, interests aur comments delete ho jayenge.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const LocalizedText('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Delete'))]));
     if(ok!=true)return;
     try{await Supabase.instance.client.from('community_events_v289').delete().eq('id',widget.event.id).eq('organizer_id',_uid!);if(mounted)Navigator.pop(context);}
     catch(e){_notice('Event delete nahi hua: $e');}
@@ -1871,7 +1877,7 @@ class _CommunityEventDetailScreenState extends State<CommunityEventDetailScreen>
           banner=Supabase.instance.client.storage.from('post-media').getPublicUrl(path);
         }catch(err){_notice('Banner upload failed: $err');}
       },icon:const Icon(Icons.image_outlined),label:const Text('Change Banner'))
-    ])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),FilledButton(onPressed:()async{
+    ])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const LocalizedText('Cancel')),FilledButton(onPressed:()async{
       if(DateTime.tryParse(date.text.trim())==null||title.text.trim().isEmpty||description.text.trim().isEmpty){_notice('Required fields aur valid date bharein.');return;}
       try{await Supabase.instance.client.from('community_events_v289').update({'title':title.text.trim(),'category':category.text.trim(),'event_date':date.text.trim(),'location':location.text.trim(),'description':description.text.trim(),'banner_url':banner,'updated_at':DateTime.now().toUtc().toIso8601String()}).eq('id',e.id).eq('organizer_id',_uid!);if(ctx.mounted)Navigator.pop(ctx);if(mounted){Navigator.pop(context);}}
       catch(err){_notice('Event update nahi hua: $err');}
@@ -3556,9 +3562,9 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
         Padding(padding: const EdgeInsets.fromLTRB(15, 8, 15, 12), child: TextField(onChanged: (v) => setState(() => query = v), decoration: InputDecoration(hintText: tr('नाम, संस्था या विशेषज्ञता खोजें...'), prefixIcon: Icon(Icons.search), suffixIcon: Icon(Icons.tune)))),
         SizedBox(height: 92, child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 10), children: List.generate(5, (i) => GestureDetector(
           onTap: () => setState(() => tab = i),
-          child: Container(width: 112, margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 5), padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: tab == i ? navy : Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: tab == i ? gold : Colors.black12)), child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [LocalizedText('${counts[i]}', style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold, color: tab == i ? gold : navy)), Text(labels[i], style: TextStyle(fontSize: 12, color: tab == i ? Colors.white : navy, fontWeight: FontWeight.w600))]))
+          child: Container(width: 112, margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 5), padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: tab == i ? navy : Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: tab == i ? gold : Colors.black12)), child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [LocalizedText('${counts[i]}', style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold, color: tab == i ? gold : navy)), LocalizedText(labels[i], style: TextStyle(fontSize: 12, color: tab == i ? Colors.white : navy, fontWeight: FontWeight.w600))]))
         )))),
-        Padding(padding: const EdgeInsets.fromLTRB(16, 5, 16, 8), child: Row(children: [Expanded(child: Text(['संस्कृत समुदाय', 'आपके सम्बन्ध', 'आपके अनुयायी', 'जिन्हें आप Follow करते हैं', 'आपके लिए सुझाव'][tab], style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: navy))), LocalizedText('${filtered.length} परिणाम', style: const TextStyle(color: Colors.black54, fontSize: 12))])),
+        Padding(padding: const EdgeInsets.fromLTRB(16, 5, 16, 8), child: Row(children: [Expanded(child: LocalizedText(['संस्कृत समुदाय', 'आपके सम्बन्ध', 'आपके अनुयायी', 'जिन्हें आप Follow करते हैं', 'आपके लिए सुझाव'][tab], style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: navy))), LocalizedText('${filtered.length} परिणाम', style: const TextStyle(color: Colors.black54, fontSize: 12))])),
         Expanded(child: _loading ? const Center(child: CircularProgressIndicator()) : filtered.isEmpty ? Center(child: LocalizedText(_usingSupabase ? 'अभी कोई सदस्य या सम्बन्ध नहीं मिला।' : 'कोई परिणाम नहीं मिला। खोज बदलकर देखें।')) : ListView.builder(padding: const EdgeInsets.fromLTRB(13, 0, 13, 16), itemCount: filtered.length, itemBuilder: (context, i) => _personCard(filtered[i]))),
       ]),
     );
@@ -3574,7 +3580,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
         backgroundImage: p.avatarUrl != null && p.avatarUrl!.isNotEmpty ? NetworkImage(p.avatarUrl!) : null,
         child: p.avatarUrl == null || p.avatarUrl!.isEmpty ? Text(p.name.isEmpty ? '?' : p.name.substring(0, 1), style: const TextStyle(color: gold, fontWeight: FontWeight.bold, fontSize: 20)) : null)),
       SizedBox(width: 11),
-      Expanded(child: InkWell(onTap: () => _openMemberProfile(p), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Row(children: [Flexible(child: Text(p.name, style: const TextStyle(fontWeight: FontWeight.bold, color: navy, fontSize: 15))), if (p.badgeType.isNotEmpty) ...[SizedBox(width: 5), VerifiedBadge(type: p.badgeType)]]), Text(p.role, style: const TextStyle(color: Colors.black87, fontSize: 13)), SizedBox(height: 3), if (p.institution.isNotEmpty) Text(p.institution, style: const TextStyle(color: Colors.black54, fontSize: 12)), if (p.location.isNotEmpty) Text(p.location, style: const TextStyle(color: Colors.black45, fontSize: 11))]))),
+      Expanded(child: InkWell(onTap: () => _openMemberProfile(p), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Row(children: [Flexible(child: Text(p.name, style: const TextStyle(fontWeight: FontWeight.bold, color: navy, fontSize: 15))), if (p.badgeType.isNotEmpty) ...[SizedBox(width: 5), VerifiedBadge(type: p.badgeType)]]), if (_isRealPublicProfileValue(p.role)) Text(p.role.trim(), style: const TextStyle(color: Colors.black87, fontSize: 13)), SizedBox(height: 3), if (_isRealPublicProfileValue(p.institution)) Text(p.institution.trim(), style: const TextStyle(color: Colors.black54, fontSize: 12)), if (_isRealPublicProfileValue(p.location)) Text(p.location.trim(), style: const TextStyle(color: Colors.black45, fontSize: 11))]))),
       if (_usingSupabase && p.userId != null)
         PopupMenuButton<String>(
           onSelected: (value) { if (value == 'disconnect') _disconnectConnection(p); },
@@ -3585,7 +3591,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
         )
       else const Icon(Icons.more_horiz, color: Colors.black45)
     ]),
-    SizedBox(height: 9), Row(children: [const Icon(Icons.auto_awesome_outlined, size: 15, color: blue), SizedBox(width: 6), Expanded(child: Text(p.expertise, style: const TextStyle(fontSize: 12, color: blue))) ]),
+    if (_isRealPublicProfileValue(p.expertise)) SizedBox(height: 9), if (_isRealPublicProfileValue(p.expertise)) Row(children: [const Icon(Icons.auto_awesome_outlined, size: 15, color: blue), SizedBox(width: 6), Expanded(child: Text(p.expertise.trim(), style: const TextStyle(fontSize: 12, color: blue))) ]),
     Divider(height: 20),
     if (p.connectionStatus == 'pending_incoming' && _usingSupabase)
       Row(children: [Expanded(child: OutlinedButton(onPressed: () => _declineRequest(p), child: const LocalizedText('Decline'))), SizedBox(width: 9), Expanded(child: FilledButton(onPressed: () => _connectionAction(p), style: FilledButton.styleFrom(backgroundColor: navy), child: const LocalizedText('Accept')))])
@@ -5909,7 +5915,7 @@ class _JobCollectionScreenState extends State<JobCollectionScreen> {
 bool _isRealPublicProfileValue(String? raw) {
   final value = (raw ?? '').trim();
   if (value.isEmpty) return false;
-  final normalized = value.toLowerCase().replaceAll(RegExp(r'\\s+'), ' ');
+  final normalized = value.toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
   const placeholderPhrases = <String>[
     'आपकी university',
     'आपकी यूनिवर्सिटी',
@@ -7022,7 +7028,7 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
     if (user == null) return;
     if (mounted) setState(() => _ownPostsLoading = true);
     try {
-      final rows = await Supabase.instance.client.from('posts').select('id,body,post_type,media_url,media_type,created_at,author_id').eq('author_id', user.id).eq('moderation_status','published').order('created_at', ascending:false).limit(100);
+      final rows = await Supabase.instance.client.from('posts').select('id,body,post_type,media_urls,created_at,author_id').eq('author_id', user.id).eq('moderation_status','published').order('created_at', ascending:false).limit(100);
       if (mounted) setState(() => _ownPosts = List<Map<String,dynamic>>.from(rows));
     } catch (e) { debugPrint('Own posts load failed: $e'); }
     finally { if (mounted) setState(() => _ownPostsLoading = false); }
@@ -7241,11 +7247,11 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
         final savedAbout = (row?['about'] ?? '').toString();
         final savedExpertise = (row?['expertise'] ?? '').toString();
 
-        if (savedHeadline.isNotEmpty) headline = savedHeadline;
-        if (savedInstitution.isNotEmpty) institution = savedInstitution;
-        if (savedLocation.isNotEmpty) location = savedLocation;
-        if (savedAbout.isNotEmpty) about = savedAbout;
-        specialization = savedExpertise;
+        if (_isRealPublicProfileValue(savedHeadline)) headline = savedHeadline;
+        if (_isRealPublicProfileValue(savedInstitution)) institution = savedInstitution;
+        if (_isRealPublicProfileValue(savedLocation)) location = savedLocation;
+        if (_isRealPublicProfileValue(savedAbout)) about = savedAbout;
+        specialization = _isRealPublicProfileValue(savedExpertise) ? savedExpertise : '';
         education..clear()..addAll((row?['education'] as List? ?? const []).map((e)=>e.toString()));
         experience..clear()..addAll((row?['experience'] as List? ?? const []).map((e)=>e.toString()));
         skills..clear()..addAll((row?['skills'] as List? ?? const []).map((e)=>e.toString()));
@@ -7271,7 +7277,7 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
     }
   }
 
-  Future<void> _saveSupabaseProfile({
+  Future<bool> _saveSupabaseProfile({
     required String newName,
     required String newHeadline,
     required String newInstitution,
@@ -7284,7 +7290,7 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Profile save करने के लिए Supabase connection आवश्यक है। कोई बदलाव save नहीं हुआ।')),
       );
-      return;
+      return false;
     }
 
     final user = Supabase.instance.client.auth.currentUser;
@@ -7292,7 +7298,7 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Profile save करने के लिए login आवश्यक है। कोई बदलाव save नहीं हुआ।')),
       );
-      return;
+      return false;
     }
 
     setState(() => _profileSaving = true);
@@ -7301,11 +7307,11 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
           .from('profiles')
           .update({
             'full_name': newName,
-            'headline': newHeadline,
-            'institution': newInstitution,
-            'location': newLocation,
-            'expertise': newExpertise,
-            'about': newAbout,
+            'headline': _isRealPublicProfileValue(newHeadline) ? newHeadline : '',
+            'institution': _isRealPublicProfileValue(newInstitution) ? newInstitution : '',
+            'location': _isRealPublicProfileValue(newLocation) ? newLocation : '',
+            'expertise': _isRealPublicProfileValue(newExpertise) ? newExpertise : '',
+            'about': _isRealPublicProfileValue(newAbout) ? newAbout : '',
             'languages': newLanguages,
             'skills': skills, 'education': education, 'experience': experience,
             'publications': publications, 'certificates': certificates,
@@ -7321,14 +7327,14 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
         throw Exception('Profile row nahi mili. Supabase profile trigger / RLS check karein.');
       }
 
-      if (!mounted) return;
+      if (!mounted) return false;
       setState(() {
         name = newName;
-        headline = newHeadline;
-        institution = newInstitution;
-        location = newLocation;
-        about = newAbout;
-        specialization = newExpertise;
+        headline = _isRealPublicProfileValue(newHeadline) ? newHeadline : '';
+        institution = _isRealPublicProfileValue(newInstitution) ? newInstitution : '';
+        location = _isRealPublicProfileValue(newLocation) ? newLocation : '';
+        about = _isRealPublicProfileValue(newAbout) ? newAbout : '';
+        specialization = _isRealPublicProfileValue(newExpertise) ? newExpertise : '';
         profileData.name = name;
         profileData.headline = headline;
         _designationBadge = '';
@@ -7340,12 +7346,14 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: LocalizedText('Profile Supabase mein save ho gayi.')),
       );
+      return true;
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Profile save nahi hui: $e')),
         );
       }
+      return false;
     } finally {
       if (mounted) setState(() => _profileSaving = false);
     }
@@ -7407,16 +7415,17 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
       videoPortfolio: videoPortfolio, interests: interests, achievements: achievements,
       saving: _profileSaving,
       onSave: (values) async {
-        await _saveSupabaseProfile(
+        final saved = await _saveSupabaseProfile(
           newName: values['name']!, newHeadline: values['headline']!,
           newInstitution: values['institution']!, newLocation: values['location']!,
           newAbout: values['about']!, newExpertise: values['specialization']!,
           newLanguages: values['languages']!,
         );
-        if (mounted) setState(() {
-          specialization = values['specialization']!;
+        if (saved && mounted) setState(() {
+          specialization = _isRealPublicProfileValue(values['specialization']) ? values['specialization']! : '';
           languages = values['languages']!;
         });
+        return saved;
       },
       onPortfolioChanged: _persistPortfolio,
     )));
@@ -7457,7 +7466,7 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
   }
   @override Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(leading: IconButton(tooltip: tr('Menu'), onPressed: () => mainNavigationScaffoldKey.currentState?.openDrawer(), icon: const Icon(Icons.menu)),
-      title: LocalizedText('My Profile & Portfolio', style: TextStyle(fontWeight: FontWeight.bold)),
+      title: LocalizedText('My Profile', style: TextStyle(fontWeight: FontWeight.bold)),
       actions: [IconButton(tooltip: tr('Share Profile'), onPressed: _shareMyProfile, icon: const Icon(Icons.share_outlined))]),
     body: ListView(children: [
       if (_mediaUploading) const LinearProgressIndicator(color: gold, minHeight: 3),
@@ -7581,9 +7590,9 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
           IconButton(tooltip: 'Count privacy', onPressed: _showProfilePrivacy, icon: const Icon(Icons.lock_outline, color: navy)),
         ]),
         const SizedBox(height: 14),
-        const Text('My Posts & Updates', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: navy)),
+        const LocalizedText('My Posts & Updates', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: navy)),
         if (_ownPostsLoading) const LinearProgressIndicator(minHeight: 2),
-        if (!_ownPostsLoading && _ownPosts.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text('आपकी प्रकाशित पोस्ट यहाँ दिखाई देंगी।', style: TextStyle(color: Colors.black54))),
+        if (!_ownPostsLoading && _ownPosts.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: LocalizedText('आपकी प्रकाशित पोस्ट यहाँ दिखाई देंगी।', style: TextStyle(color: Colors.black54))),
         ..._ownPosts.map((post) => Card(
           margin: const EdgeInsets.only(top: 8), clipBehavior: Clip.antiAlias,
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -7594,8 +7603,9 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
             ),
             if ((post['body'] ?? '').toString().trim().isNotEmpty)
               Padding(padding: const EdgeInsets.fromLTRB(14, 0, 14, 12), child: Text((post['body'] ?? '').toString(), style: const TextStyle(height: 1.4))),
-            if ((post['media_url'] ?? '').toString().startsWith('http'))
-              Image.network(post['media_url'].toString(), width: double.infinity, fit: BoxFit.cover,
+            if ((post['media_urls'] as List? ?? const []).isNotEmpty &&
+                (post['media_urls'] as List).first.toString().startsWith('http'))
+              Image.network((post['media_urls'] as List).first.toString(), width: double.infinity, fit: BoxFit.cover,
                 errorBuilder: (_, __, ___) => const SizedBox(height: 80, child: Center(child: Icon(Icons.broken_image_outlined)))),
             Padding(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4), child: Row(children: [
               const Icon(Icons.public, size: 15, color: Colors.black45),
@@ -7607,22 +7617,12 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
         )),
         if (about.trim().isNotEmpty && !about.trim().startsWith('अपने बारे में, संस्कृत के क्षेत्र में रुचि')) ...[
           const SizedBox(height: 12),
-          _section('परिचय | About', Icons.info_outline, Text(about, style: const TextStyle(height: 1.45))),
+          _section(tr('परिचय | About'), Icons.info_outline, Text(about, style: const TextStyle(height: 1.45))),
         ],
         if (specialization.trim().isNotEmpty) ...[
-          _section('विशेषज्ञता | Specialization', Icons.workspace_premium_outlined, Text(specialization, style: const TextStyle(height: 1.4))),
+          _section(tr('विशेषज्ञता | Specialization'), Icons.workspace_premium_outlined, Text(specialization, style: const TextStyle(height: 1.4))),
         ],
         const SizedBox(height: 12),
-        Card(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: const BorderSide(color: Colors.black12)),
-          child: ListTile(
-            leading: const CircleAvatar(backgroundColor: Color(0x1AE6B84A), child: Icon(Icons.badge_outlined, color: navy)),
-            title: const Text('Professional Details | व्यावसायिक विवरण', style: TextStyle(fontWeight: FontWeight.bold, color: navy)),
-            subtitle: const Text('Education, Experience, Skills, Publications और अन्य विवरण संपादित करें।'),
-            trailing: const Icon(Icons.edit_outlined, color: navy),
-            onTap: _showEdit,
-          ),
-        ),
         SizedBox(height: 24),
       ])),
     ]),
@@ -7656,7 +7656,7 @@ class _ProfessionalProfileEditor extends StatefulWidget {
   final String name, headline, institution, about, specialization, location, languages;
   final List<String> education, experience, skills, publications, certificates, videoPortfolio, interests, achievements;
   final bool saving;
-  final Future<void> Function(Map<String,String>) onSave;
+  final Future<bool> Function(Map<String,String>) onSave;
   final Future<void> Function() onPortfolioChanged;
   const _ProfessionalProfileEditor({required this.name, required this.headline,
     required this.institution, required this.about, required this.specialization,
@@ -7686,13 +7686,13 @@ class _ProfessionalProfileEditorState extends State<_ProfessionalProfileEditor> 
   @override void dispose(){ n.dispose();h.dispose();i.dispose();a.dispose();sp.dispose();loc.dispose();lang.dispose();super.dispose(); }
   Future<void> _add(String title) async {
     final c=TextEditingController();
-    await showDialog(context:context,builder:(ctx)=>AlertDialog(title:Text(title),content:TextField(controller:c,autofocus:true,maxLines:3,decoration:const InputDecoration(hintText:'विवरण लिखें...')),actions:[
-      TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),
-      FilledButton(onPressed:(){final v=c.text.trim();if(v.isNotEmpty)setState(()=>lists[title]!.add(v));Navigator.pop(ctx);},child:const Text('Add')),
+    await showDialog(context:context,builder:(ctx)=>AlertDialog(title:LocalizedText(title),content:TextField(controller:c,autofocus:true,maxLines:3,decoration:const InputDecoration(hintText:'विवरण लिखें...')),actions:[
+      TextButton(onPressed:()=>Navigator.pop(ctx),child:const LocalizedText('Cancel')),
+      FilledButton(onPressed:(){final v=c.text.trim();if(v.isNotEmpty)setState(()=>lists[title]!.add(v));Navigator.pop(ctx);},child:const LocalizedText('Add')),
     ])); c.dispose();
   }
   Widget _listEditor(String title, IconData icon)=>Container(margin:const EdgeInsets.only(bottom:12),padding:const EdgeInsets.all(13),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(13),border:Border.all(color:Colors.black12)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-    Row(children:[Icon(icon,color:blue),const SizedBox(width:8),Expanded(child:Text(title,style:const TextStyle(fontWeight:FontWeight.bold,color:navy))),IconButton(tooltip:'Add',onPressed:()=>_add(title),icon:const Icon(Icons.add_circle_outline,color:blue))]),
+    Row(children:[Icon(icon,color:blue),const SizedBox(width:8),Expanded(child:LocalizedText(title,style:const TextStyle(fontWeight:FontWeight.bold,color:navy))),IconButton(tooltip:'Add',onPressed:()=>_add(title),icon:const Icon(Icons.add_circle_outline,color:blue))]),
     if(lists[title]!.isEmpty) const Padding(padding:EdgeInsets.only(left:32,bottom:5),child:Text('अभी कोई विवरण नहीं जोड़ा गया।',style:TextStyle(color:Colors.black45,fontSize:12))),
     ...List.generate(lists[title]!.length,(index)=>ListTile(dense:true,contentPadding:const EdgeInsets.only(left:28),title:Text(lists[title]![index]),trailing:IconButton(icon:const Icon(Icons.close,size:18,color:Colors.black45),onPressed:()=>setState(()=>lists[title]!.removeAt(index))))),
   ]));
@@ -7707,28 +7707,31 @@ class _ProfessionalProfileEditorState extends State<_ProfessionalProfileEditor> 
     widget.videoPortfolio..clear()..addAll(lists['Video Portfolio | वीडियो पोर्टफोलियो']!);
     widget.interests..clear()..addAll(lists['Research Interests | शोध रुचियाँ']!);
     widget.achievements..clear()..addAll(lists['Achievements | उपलब्धियाँ']!);
-    await widget.onSave({'name':n.text.trim(),'headline':h.text.trim(),'institution':i.text.trim(),'about':a.text.trim(),'specialization':sp.text.trim(),'location':loc.text.trim(),'languages':lang.text.trim()});
-    await widget.onPortfolioChanged();
-    if(mounted){setState(()=>saving=false);Navigator.pop(context);}
+    final saved = await widget.onSave({'name':n.text.trim(),'headline':h.text.trim(),'institution':i.text.trim(),'about':a.text.trim(),'specialization':sp.text.trim(),'location':loc.text.trim(),'languages':lang.text.trim()});
+    if (saved) {
+      await widget.onPortfolioChanged();
+      if (mounted) Navigator.pop(context);
+    }
+    if (mounted) setState(()=>saving=false);
   }
-  @override Widget build(BuildContext context)=>Scaffold(backgroundColor:cream,appBar:AppBar(backgroundColor:cream,foregroundColor:navy,title:const Text('Edit Professional Profile',style:TextStyle(fontWeight:FontWeight.bold)),),body:SafeArea(child:ListView(padding:const EdgeInsets.fromLTRB(16,8,16,24),children:[
-    const Text('Basic Profile Information',style:TextStyle(fontSize:17,fontWeight:FontWeight.bold,color:navy)),
+  @override Widget build(BuildContext context)=>Scaffold(backgroundColor:cream,appBar:AppBar(backgroundColor:cream,foregroundColor:navy,title:LocalizedText('Edit Professional Profile',style:TextStyle(fontWeight:FontWeight.bold)),),body:SafeArea(child:ListView(padding:const EdgeInsets.fromLTRB(16,8,16,24),children:[
+    LocalizedText('Basic Profile Information',style:TextStyle(fontSize:17,fontWeight:FontWeight.bold,color:navy)),
     const SizedBox(height:8),
-    TextField(controller:n,decoration:const InputDecoration(labelText:'पूरा नाम')),
-    TextField(controller:h,decoration:const InputDecoration(labelText:'Professional Headline')),
-    TextField(controller:i,decoration:const InputDecoration(labelText:'University / Institution')),
-    TextField(controller:loc,decoration:const InputDecoration(labelText:'City / Location')),
-    TextField(controller:a,maxLines:4,decoration:const InputDecoration(labelText:'About / परिचय',alignLabelWithHint:true,hintText:'अपने बारे में, रुचि, उद्देश्य और विशेषज्ञता लिखें।')),
-    TextField(controller:sp,decoration:const InputDecoration(labelText:'Sanskrit Specialization / विशेषज्ञता')),
-    TextField(controller:lang,decoration:const InputDecoration(labelText:'Languages')),
-    const SizedBox(height:20),const Text('Professional & Academic Details',style:TextStyle(fontSize:17,fontWeight:FontWeight.bold,color:navy)),
-    const SizedBox(height:4),const Text('सभी विवरण वैकल्पिक हैं। + दबाकर एक से अधिक रिकॉर्ड जोड़ सकते हैं।',style:TextStyle(color:Colors.black54,fontSize:12)),
+    TextField(controller:n,decoration:InputDecoration(labelText:tr('पूरा नाम'))),
+    TextField(controller:h,decoration:InputDecoration(labelText:tr('Professional Headline'))),
+    TextField(controller:i,decoration:InputDecoration(labelText:tr('University / Institution'))),
+    TextField(controller:loc,decoration:InputDecoration(labelText:tr('City / Location'))),
+    TextField(controller:a,maxLines:4,decoration:InputDecoration(labelText:tr('About / परिचय'),alignLabelWithHint:true,hintText:tr('अपने बारे में, रुचि, उद्देश्य और विशेषज्ञता लिखें।'))),
+    TextField(controller:sp,decoration:InputDecoration(labelText:tr('Sanskrit Specialization / विशेषज्ञता'))),
+    TextField(controller:lang,decoration:InputDecoration(labelText:tr('Languages'))),
+    const SizedBox(height:20),LocalizedText('Professional & Academic Details',style:TextStyle(fontSize:17,fontWeight:FontWeight.bold,color:navy)),
+    const SizedBox(height:4),LocalizedText('सभी विवरण वैकल्पिक हैं। + दबाकर एक से अधिक रिकॉर्ड जोड़ सकते हैं।',style:TextStyle(color:Colors.black54,fontSize:12)),
     const SizedBox(height:10),
     _listEditor('Education | शिक्षा',Icons.school_outlined),_listEditor('Experience | अनुभव',Icons.work_outline),
     _listEditor('Skills | कौशल',Icons.auto_awesome_outlined),_listEditor('Publications | प्रकाशन',Icons.menu_book_outlined),
     _listEditor('Certificates | प्रमाणपत्र',Icons.workspace_premium_outlined),_listEditor('Video Portfolio | वीडियो पोर्टफोलियो',Icons.video_library_outlined),
     _listEditor('Research Interests | शोध रुचियाँ',Icons.lightbulb_outline),_listEditor('Achievements | उपलब्धियाँ',Icons.emoji_events_outlined),
-    const SizedBox(height:8),SizedBox(width:double.infinity,height:48,child:FilledButton.icon(style:FilledButton.styleFrom(backgroundColor:navy),onPressed:saving?null:_save,icon:saving?const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2,color:Colors.white)):const Icon(Icons.save_outlined),label:Text(saving?'Saving...':'Save Profile & Details'))),
+    const SizedBox(height:8),SizedBox(width:double.infinity,height:48,child:FilledButton.icon(style:FilledButton.styleFrom(backgroundColor:navy),onPressed:saving?null:_save,icon:saving?const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2,color:Colors.white)):const Icon(Icons.save_outlined),label:LocalizedText(saving?'Saving...':'Save Profile & Details'))),
   ])));
 }
 
