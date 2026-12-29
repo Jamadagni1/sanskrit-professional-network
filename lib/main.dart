@@ -6005,6 +6005,138 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
     super.dispose();
   }
 
+  void _showProfileActionMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _followAction(NetworkPerson person) async {
+    if (_followUpdating) return;
+    final targetId = person.userId;
+    if (targetId == null || targetId.isEmpty) {
+      _showProfileActionMessage('यह demo profile है; इस पर Follow उपलब्ध नहीं है।');
+      return;
+    }
+    final client = SupabaseConfig.isConfigured ? Supabase.instance.client : null;
+    final current = client?.auth.currentUser;
+    if (client == null || current == null) {
+      _showProfileActionMessage('Follow करने के लिए पहले login करें।');
+      return;
+    }
+    if (current.id == targetId) return;
+
+    setState(() => _followUpdating = true);
+    try {
+      if (person.following) {
+        await client.from('follows').delete()
+            .eq('follower_id', current.id).eq('following_id', targetId);
+      } else {
+        await client.from('follows').insert({
+          'follower_id': current.id,
+          'following_id': targetId,
+        });
+      }
+      if (!mounted) return;
+      setState(() {
+        person.following = !person.following;
+        _profilePerson.following = person.following;
+      });
+      _showProfileActionMessage(person.following ? 'अब आप इन्हें Follow कर रहे हैं।' : 'आपने Follow हटाया।');
+    } catch (e) {
+      _showProfileActionMessage('Follow status update नहीं हुआ: $e');
+    } finally {
+      if (mounted) setState(() => _followUpdating = false);
+    }
+  }
+
+  Future<void> _connectionAction(NetworkPerson person) async {
+    if (_connectionUpdating) return;
+    final targetId = person.userId;
+    if (targetId == null || targetId.isEmpty) {
+      _showProfileActionMessage('यह demo profile है; वास्तविक connection उपलब्ध नहीं है।');
+      return;
+    }
+    final client = SupabaseConfig.isConfigured ? Supabase.instance.client : null;
+    final current = client?.auth.currentUser;
+    if (client == null || current == null) {
+      _showProfileActionMessage('Connection के लिए पहले login करें।');
+      return;
+    }
+    if (current.id == targetId) return;
+
+    setState(() => _connectionUpdating = true);
+    try {
+      final outgoing = await client.from('connections')
+          .select('id,status').eq('requester_id', current.id)
+          .eq('receiver_id', targetId).maybeSingle();
+      final incoming = await client.from('connections')
+          .select('id,status').eq('requester_id', targetId)
+          .eq('receiver_id', current.id).maybeSingle();
+
+      if (outgoing != null) {
+        final id = outgoing['id'].toString();
+        final status = (outgoing['status'] ?? '').toString();
+        if (status == 'accepted') {
+          if (mounted) setState(() { person.connectionId = id; person.connectionStatus = 'accepted'; person.connected = true; });
+          _showProfileActionMessage('आप पहले से connected हैं।');
+          return;
+        }
+        if (status == 'pending') {
+          if (mounted) setState(() { person.connectionId = id; person.connectionStatus = 'pending_outgoing'; });
+          _showProfileActionMessage('Connection request पहले से भेजी गई है।');
+          return;
+        }
+        if (status == 'declined') {
+          await client.from('connections').update({
+            'status': 'pending',
+            'updated_at': DateTime.now().toUtc().toIso8601String(),
+          }).eq('id', id).eq('requester_id', current.id);
+          if (mounted) setState(() { person.connectionId = id; person.connectionStatus = 'pending_outgoing'; person.connected = false; });
+          _showProfileActionMessage('Connection request दोबारा भेज दी गई।');
+          return;
+        }
+      }
+
+      if (incoming != null) {
+        final id = incoming['id'].toString();
+        final status = (incoming['status'] ?? '').toString();
+        if (status == 'accepted') {
+          if (mounted) setState(() { person.connectionId = id; person.connectionStatus = 'accepted'; person.connected = true; });
+          _showProfileActionMessage('आप पहले से connected हैं।');
+          return;
+        }
+        if (status == 'pending') {
+          await client.from('connections').update({
+            'status': 'accepted',
+            'updated_at': DateTime.now().toUtc().toIso8601String(),
+          }).eq('id', id).eq('receiver_id', current.id);
+          if (mounted) setState(() { person.connectionId = id; person.connectionStatus = 'accepted'; person.connected = true; });
+          _showProfileActionMessage('Connection request accept हो गई।');
+          return;
+        }
+      }
+
+      final result = await client.from('connections').insert({
+        'requester_id': current.id,
+        'receiver_id': targetId,
+        'status': 'pending',
+      }).select('id').single();
+      if (!mounted) return;
+      setState(() {
+        person.connectionId = result['id'].toString();
+        person.connectionStatus = 'pending_outgoing';
+        person.connected = false;
+      });
+      _showProfileActionMessage('Connection request भेज दी गई।');
+    } catch (e) {
+      _showProfileActionMessage('Connection update नहीं हुआ: $e');
+    } finally {
+      if (mounted) setState(() => _connectionUpdating = false);
+    }
+  }
+
   Future<void> _openProfileFollowers() async {
     final targetId = _profilePerson.userId;
     final viewerId = SupabaseConfig.isConfigured ? Supabase.instance.client.auth.currentUser?.id : null;
