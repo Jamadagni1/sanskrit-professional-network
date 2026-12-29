@@ -1,4 +1,4 @@
-// V31.8 — normalized connection state, live-only signed-in data and guarded Google OAuth
+// V31.9 — normalized connection state, live-only signed-in data and guarded Google OAuth
 import 'dart:async';
 import 'dart:typed_data';
 import 'dart:io' as io;
@@ -5938,6 +5938,9 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
   bool _followUpdating = false;
   bool _connectionUpdating = false;
   bool _blockUpdating = false;
+  bool _ownProfileSaving = false;
+  final ScrollController _profileScrollController = ScrollController();
+  final GlobalKey _postsSectionKey = GlobalKey();
   bool _isBlockedByMe = false;
   bool _isBlockedByThem = false;
   int _followersCount = 0, _connectionsCount = 0, _postsCount = 0;
@@ -5949,6 +5952,142 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
     _profilePerson = widget.person;
     _loadMemberPosts();
     _refreshBlockStatus();
+  }
+
+  @override
+  void dispose() {
+    _profileScrollController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _openOwnConnections() async {
+    await Navigator.push(context, MaterialPageRoute(
+      builder: (_) => const ConnectionsScreen(initialTab: 1),
+    ));
+  }
+
+  Future<void> _openOwnFollowers() async {
+    await Navigator.push(context, MaterialPageRoute(
+      builder: (_) => const ConnectionsScreen(initialTab: 2),
+    ));
+  }
+
+  Future<void> _scrollToOwnPosts() async {
+    final targetContext = _postsSectionKey.currentContext;
+    if (targetContext == null) return;
+    await Scrollable.ensureVisible(
+      targetContext,
+      duration: const Duration(milliseconds: 450),
+      curve: Curves.easeInOut,
+      alignment: 0.04,
+    );
+  }
+
+  void _showOwnProfileEdit() {
+    final nameController = TextEditingController(text: _profilePerson.name);
+    final headlineController = TextEditingController(text: _profilePerson.role);
+    final institutionController = TextEditingController(text: _profilePerson.institution);
+    final locationController = TextEditingController(text: _profilePerson.location);
+    final aboutController = TextEditingController(text: _profilePerson.expertise);
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) => Padding(
+        padding: EdgeInsets.fromLTRB(
+          18, 12, 18, MediaQuery.of(sheetContext).viewInsets.bottom + 20,
+        ),
+        child: StatefulBuilder(
+          builder: (sheetContext, setSheetState) => SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Edit Profile', style: TextStyle(
+                  fontSize: 21, fontWeight: FontWeight.bold, color: navy,
+                )),
+                const SizedBox(height: 12),
+                TextField(controller: nameController, decoration: const InputDecoration(labelText: 'Full Name')),
+                TextField(controller: headlineController, decoration: const InputDecoration(labelText: 'Professional Headline')),
+                TextField(controller: institutionController, decoration: const InputDecoration(labelText: 'Institution')),
+                TextField(controller: locationController, decoration: const InputDecoration(labelText: 'Location')),
+                TextField(controller: aboutController, maxLines: 3, decoration: const InputDecoration(labelText: 'About / परिचय')),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: _ownProfileSaving ? null : () async {
+                      final client = SupabaseConfig.isConfigured ? Supabase.instance.client : null;
+                      final uid = client?.auth.currentUser?.id;
+                      if (client == null || uid == null || _profilePerson.userId != uid) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Profile edit करने के लिए अपने account में login करें।')),
+                        );
+                        return;
+                      }
+                      if (mounted) setState(() => _ownProfileSaving = true);
+                      setSheetState(() {});
+                      try {
+                        final updated = await client.from('profiles').update({
+                          'full_name': nameController.text.trim(),
+                          'headline': headlineController.text.trim(),
+                          'institution': institutionController.text.trim(),
+                          'location': locationController.text.trim(),
+                          'about': aboutController.text.trim(),
+                          'updated_at': DateTime.now().toUtc().toIso8601String(),
+                        }).eq('user_id', uid).select('user_id').maybeSingle();
+                        if (updated == null) throw Exception('Profile row नहीं मिली।');
+                        if (!mounted) return;
+                        setState(() {
+                          _profilePerson = NetworkPerson(
+                            nameController.text.trim(),
+                            headlineController.text.trim(),
+                            institutionController.text.trim(),
+                            aboutController.text.trim(),
+                            locationController.text.trim(),
+                            userId: uid,
+                            badgeType: _profilePerson.badgeType,
+                            avatarUrl: _profilePerson.avatarUrl,
+                            coverUrl: _profilePerson.coverUrl,
+                            connectionId: _profilePerson.connectionId,
+                            connectionStatus: _profilePerson.connectionStatus,
+                            connected: _profilePerson.connected,
+                            following: _profilePerson.following,
+                            followsMe: _profilePerson.followsMe,
+                          );
+                        });
+                        if (sheetContext.mounted) Navigator.pop(sheetContext);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Profile successfully updated.')),
+                        );
+                      } catch (e) {
+                        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('Profile update नहीं हुई: $e')),
+                        );
+                      } finally {
+                        if (mounted) setState(() => _ownProfileSaving = false);
+                      }
+                    },
+                    icon: _ownProfileSaving
+                        ? const SizedBox(width: 17, height: 17, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                        : const Icon(Icons.save_outlined),
+                    label: Text(_ownProfileSaving ? 'Saving…' : 'Save Changes'),
+                    style: FilledButton.styleFrom(backgroundColor: navy),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ).whenComplete(() {
+      nameController.dispose();
+      headlineController.dispose();
+      institutionController.dispose();
+      locationController.dispose();
+      aboutController.dispose();
+    });
   }
 
   Future<void> _loadMemberPosts() async {
@@ -6386,6 +6525,7 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
         ],
       ),
       body: ListView(
+        controller: _profileScrollController,
         children: [
           Stack(clipBehavior: Clip.none, children: [
             GestureDetector(onTap: p.coverUrl == null || p.coverUrl!.isEmpty ? null : () => showDialog(context: context, builder: (_) => Dialog(backgroundColor: Colors.black, child: InteractiveViewer(child: Image.network(p.coverUrl!, fit: BoxFit.contain,
@@ -6437,16 +6577,16 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
               Text(p.institution, style: const TextStyle(color: Colors.black54)),
               const SizedBox(height: 10),
               Row(children: [
-                _publicStat('$_connectionsCount', 'Connections'),
+                _publicStat('$_connectionsCount', 'Connections', onTap: isOwnProfile ? _openOwnConnections : null),
                 const SizedBox(width: 22),
-                _publicStat('$_followersCount', 'Followers'),
+                _publicStat('$_followersCount', 'Followers', onTap: isOwnProfile ? _openOwnFollowers : null),
                 const SizedBox(width: 22),
-                _publicStat('$_postsCount', 'Posts'),
+                _publicStat('$_postsCount', 'Posts', onTap: isOwnProfile ? _scrollToOwnPosts : null),
               ]),
               if (isOwnProfile) ...[
                 const SizedBox(height: 12),
                 SizedBox(width: double.infinity, child: OutlinedButton.icon(
-                  onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProfessionalProfileScreen())),
+                  onPressed: _ownProfileSaving ? null : _showOwnProfileEdit,
                   icon: const Icon(Icons.edit_outlined),
                   label: const Text('Edit Profile'),
                 )),
@@ -6503,7 +6643,11 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
               _publicSection('स्थान', p.location),
               _publicSection('प्रोफ़ाइल परिचय', p.expertise.isEmpty ? 'परिचय उपलब्ध नहीं है।' : p.expertise),
               const SizedBox(height: 16),
-              const LocalizedText('Posts & Updates', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: navy)),
+              Container(
+                key: _postsSectionKey,
+                alignment: Alignment.centerLeft,
+                child: const LocalizedText('Posts & Updates', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: navy)),
+              ),
               if (_postsLoading) const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator())),
               if (!_postsLoading && _memberPosts.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text('इस सदस्य की अभी कोई सार्वजनिक पोस्ट नहीं है।', style: TextStyle(color: Colors.black54))),
               ..._memberPosts.map((post) {
@@ -6528,10 +6672,17 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
       ),
     );
   }
-  Widget _publicStat(String value, String label) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    Text(value, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: navy)),
-    Text(tr(label), style: const TextStyle(fontSize: 11, color: Colors.black54)),
-  ]);
+  Widget _publicStat(String value, String label, {VoidCallback? onTap}) => InkWell(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(8),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 3),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(value, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: navy)),
+        Text(tr(label), style: TextStyle(fontSize: 11, color: onTap == null ? Colors.black54 : blue)),
+      ]),
+    ),
+  );
 
   Widget _publicSection(String title, String value) => Container(
     width: double.infinity,
