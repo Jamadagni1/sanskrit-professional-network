@@ -561,10 +561,11 @@ class _MainNavigationState extends State<MainNavigation> {
     _appPresenceTimer?.cancel();
     super.dispose();
   }
-  late final pages = [
+  int _profileRefreshKey = 0;
+  List<Widget> get pages => [
     const HomeFeedScreen(),
     const ConnectionsScreen(),
-    const ProfessionalProfileScreen(),
+    ProfessionalProfileScreen(key: ValueKey(_profileRefreshKey)),
     const MessagesScreen(),
     const JobsScreen(),
   ];
@@ -575,7 +576,13 @@ class _MainNavigationState extends State<MainNavigation> {
   Widget _drawerItem(IconData icon, String title, int destination) => ListTile(
     leading: Icon(icon, color: navy), title: Text(title, style: const TextStyle(color: navy, fontWeight: FontWeight.w600)),
     selected: index == destination, selectedTileColor: gold.withOpacity(.18),
-    onTap: () { setState(() => index = destination); Navigator.pop(context); },
+    onTap: () {
+      setState(() {
+        if (destination == 2) _profileRefreshKey++;
+        index = destination;
+      });
+      Navigator.pop(context);
+    },
   );
   @override Widget build(BuildContext context) => Scaffold(
     key: mainNavigationScaffoldKey,
@@ -634,7 +641,11 @@ class _MainNavigationState extends State<MainNavigation> {
     bottomNavigationBar: NavigationBarTheme(
       data: NavigationBarThemeData(labelTextStyle: MaterialStateProperty.all(const TextStyle(fontSize: 10, fontWeight: FontWeight.w600))),
       child: NavigationBar(
-        selectedIndex: index, onDestinationSelected: (i) => setState(() => index = i),
+        selectedIndex: index,
+        onDestinationSelected: (i) => setState(() {
+          if (i == 2) _profileRefreshKey++;
+          index = i;
+        }),
         backgroundColor: Colors.white, indicatorColor: gold.withOpacity(.25),
         destinations: [
           NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: tr('Home')),
@@ -647,4 +658,3 @@ class _MainNavigationState extends State<MainNavigation> {
     ),
   );
 }
-
