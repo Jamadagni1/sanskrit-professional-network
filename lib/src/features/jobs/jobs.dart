@@ -384,7 +384,7 @@ class _JobsScreenState extends State<JobsScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      leading: IconButton(tooltip: tr('Menu'), onPressed: () => mainNavigationScaffoldKey.currentState?.openDrawer(), icon: const Icon(Icons.menu)),
+      leading: IconButton(tooltip: tr('Back'), onPressed: () => Navigator.of(context).maybePop(), icon: const Icon(Icons.arrow_back)),
       title: LocalizedText('Jobs', style: TextStyle(fontWeight: FontWeight.bold)),
       actions: [
         PopupMenuButton<String>(
