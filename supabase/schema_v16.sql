@@ -56,6 +56,8 @@ create table if not exists public.jobs (
   location text not null default '',
   employment_type text not null default 'Full-time',
   description text not null default '',
+  media_url text,
+  media_type text,
   status text not null default 'open' check (status in ('open','closed','draft')),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
