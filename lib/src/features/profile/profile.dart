@@ -939,7 +939,7 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
                     style: FilledButton.styleFrom(backgroundColor: navy),
                     onPressed: _connectionUpdating || p.connected ? null : _togglePublicConnection,
                     icon: Icon(p.connected ? Icons.check : p.connectionStatus == 'pending_outgoing' ? Icons.hourglass_top_rounded : Icons.person_add_alt_1),
-                    label: Text(_connectionUpdating ? 'Please wait…' : p.connected ? 'Connected' : p.connectionStatus == 'pending_outgoing' ? 'Request Sent · Cancel' : p.connectionStatus == 'pending_incoming' ? 'Accept Request' : 'Connect'),
+                    label: Text(_connectionUpdating ? 'Please wait…' : p.connected ? 'Connected' : p.connectionStatus == 'pending_outgoing' ? 'Request Sent' : p.connectionStatus == 'pending_incoming' ? 'Accept Request' : 'Connect'),
                   ),
                 ),
               ]),
@@ -1669,6 +1669,19 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
           Expanded(child: FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: navy), onPressed: _showEdit, icon: const Icon(Icons.edit, size: 17), label: LocalizedText('Edit Profile'))),
           SizedBox(width: 10), OutlinedButton(onPressed: _shareMyProfile, child: LocalizedText('Share')),
         ]),
+        const SizedBox(height: 8),
+        SizedBox(width: double.infinity, child: OutlinedButton.icon(
+          onPressed: () {
+            final uid = SupabaseConfig.isConfigured ? Supabase.instance.client.auth.currentUser?.id : null;
+            if (uid == null) return;
+            Navigator.push(context, MaterialPageRoute(builder: (_) => PublicProfessionalProfileScreen(
+              person: NetworkPerson(name, headline, institution, about, location,
+                userId: uid, avatarUrl: _avatarUrl, coverUrl: _coverUrl),
+            )));
+          },
+          icon: const Icon(Icons.assignment_ind_outlined),
+          label: const LocalizedText('View Full Profile Details'),
+        )),
         SizedBox(height: 14),
         Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(15), border: Border.all(color: Colors.black12)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [Expanded(child: LocalizedText('Profile Strength', style: TextStyle(fontWeight: FontWeight.bold, color: navy))), LocalizedText('$profileCompletion%', style: const TextStyle(fontWeight: FontWeight.bold, color: blue))]),
