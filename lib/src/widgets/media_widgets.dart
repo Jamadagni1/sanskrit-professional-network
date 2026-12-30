@@ -194,6 +194,23 @@ class _NetworkVideoPreviewState extends State<NetworkVideoPreview> {
               icon: Icon(_controller.value.isPlaying ? Icons.pause : Icons.play_arrow),
             ),
           )),
+        Positioned(
+          top: 7,
+          right: 7,
+          child: Material(
+            color: Colors.black.withOpacity(.55),
+            shape: const CircleBorder(),
+            child: IconButton(
+              tooltip: 'Fullscreen',
+              constraints: const BoxConstraints.tightFor(width: 38, height: 38),
+              padding: EdgeInsets.zero,
+              icon: const Icon(Icons.fullscreen, color: Colors.white, size: 23),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => FullscreenVideoScreen(url: widget.url),
+              )),
+            ),
+          ),
+        ),
       ]),
     ));
   }
@@ -366,13 +383,23 @@ class _OwnProfilePostCardState extends State<_OwnProfilePostCard> {
           if (longText) Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: () => setState(() => _expanded = !_expanded), child: Text(_expanded ? 'Show less' : 'See more'))),
           if (hashtags.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 3), child: Wrap(spacing: 6, children: hashtags.map((tag) => Text(tag, style: const TextStyle(color: blue, fontWeight: FontWeight.w600))).toList())),
           if (_translated != null) Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: () => setState(() => _translated = null), child: const Text('मूल पोस्ट दिखाएँ'))),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: _translating ? null : _translate,
+              icon: _translating
+                  ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.translate, size: 18),
+              label: const Text('Translate'),
+              style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2)),
+            ),
+          ),
         ],
         if (media.isNotEmpty) ...media.map((url) => Padding(padding: const EdgeInsets.only(top: 8), child: isVideo ? NetworkVideoPreview(url: url) : ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.network(url, width: double.infinity, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox(height: 80, child: Center(child: Icon(Icons.broken_image_outlined))))))),
         const Divider(height: 22),
         Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
           TextButton.icon(onPressed: _busy ? null : _toggleLike, icon: Icon(_liked ? Icons.thumb_up : Icons.thumb_up_outlined, color: _liked ? blue : Colors.black54), label: Text(_likeCount == 0 ? 'Like' : 'Like $_likeCount')),
           TextButton.icon(onPressed: _showComments, icon: const Icon(Icons.mode_comment_outlined), label: const Text('Comment')),
-          TextButton.icon(onPressed: _translating ? null : _translate, icon: _translating ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.translate), label: const Text('Translate')),
           TextButton.icon(onPressed: () => SharePlus.instance.share(ShareParams(text: 'Sanskrit Professional Network\n${widget.authorName}\n$_body\nPost ID: $_id')), icon: const Icon(Icons.share_outlined), label: const Text('Share')),
         ]),
       ])));
