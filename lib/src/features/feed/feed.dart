@@ -212,7 +212,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
     try {
       final rawPosts = await client.from('posts').select(
         'id,author_id,body,post_type,media_urls,created_at'
-      ).eq('moderation_status', 'published')
+      )
        .neq('visibility', 'private')
        .order('created_at', ascending: false)
        .limit(100);
@@ -1055,7 +1055,7 @@ class _SavedPostsScreenState extends State<SavedPostsScreen> {
       }
       final postRows = await client.from('posts').select(
         'id,author_id,body,post_type,media_urls,created_at')
-        .inFilter('id', ids).eq('moderation_status', 'published');
+        .inFilter('id', ids);
       final rows = List<Map<String, dynamic>>.from(postRows);
       final authorIds = rows.map((r) => r['author_id'].toString()).toSet().toList();
       final profileRows = authorIds.isEmpty ? <Map<String, dynamic>>[] :
@@ -1606,4 +1606,3 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     );
   }
 }
-
