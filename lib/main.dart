@@ -7643,7 +7643,7 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
             ),
           ),
         ],
-        if (about.trim().isNotEmpty && !about.trim().startsWith('अपने बारे में, संस्कृत के क्षेत्र में रुचि')) [
+        if (about.trim().isNotEmpty && !about.trim().startsWith('अपने बारे में, संस्कृत के क्षेत्र में रुचि')) ...[
           const SizedBox(height: 12),
           _section(tr('परिचय | About'), Icons.info_outline, Text(about, style: const TextStyle(height: 1.45))),
         ],
