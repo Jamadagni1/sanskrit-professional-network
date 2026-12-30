@@ -1017,6 +1017,18 @@ class _DemoChatScreenState extends State<DemoChatScreen> {
           ])),
         ]),
       ),
+      actions: [
+        IconButton(
+          tooltip: tr('View Profile'),
+          onPressed: () => _openPublicProfileFromAnywhere(
+            context,
+            name: widget.chat.name,
+            role: widget.chat.role,
+            userId: widget.chat.otherUserId,
+          ),
+          icon: const Icon(Icons.person_outline),
+        ),
+      ],
     ),
     body: Column(children: [
       Container(width: double.infinity, padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12), color: gold.withOpacity(.15), child: LocalizedText('इस बातचीत के लिए live Supabase conversation उपलब्ध नहीं है।', textAlign: TextAlign.center, style: TextStyle(fontSize: 10, color: navy))),
