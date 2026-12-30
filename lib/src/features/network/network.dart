@@ -492,7 +492,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
     if (p.connectionStatus == 'pending_incoming' && _usingSupabase)
       Row(children: [Expanded(child: OutlinedButton(onPressed: () => _declineRequest(p), child: const LocalizedText('Decline'))), SizedBox(width: 9), Expanded(child: FilledButton(onPressed: () => _connectionAction(p), style: FilledButton.styleFrom(backgroundColor: navy), child: const LocalizedText('Accept')))])
     else
-      Row(children: [Expanded(child: OutlinedButton.icon(onPressed: () => _followAction(p), icon: Icon(p.following ? Icons.check : Icons.add, size: 17), label: LocalizedText(p.following ? 'Following' : 'Follow'), style: OutlinedButton.styleFrom(foregroundColor: navy))), SizedBox(width: 9), Expanded(child: FilledButton.icon(onPressed: p.connectionStatus == 'accepted' ? null : () => _connectionAction(p), icon: Icon(p.connectionStatus == 'accepted' ? Icons.check : Icons.person_add_alt_1, size: 17), label: LocalizedText(p.connectionStatus == 'accepted' ? 'Connected' : p.connectionStatus == 'pending_outgoing' ? 'Request Sent · Cancel' : 'Connect'), style: FilledButton.styleFrom(backgroundColor: navy)))])
+      Row(children: [Expanded(child: OutlinedButton.icon(onPressed: () => _followAction(p), icon: Icon(p.following ? Icons.check : Icons.add, size: 17), label: LocalizedText(p.following ? 'Following' : 'Follow'), style: OutlinedButton.styleFrom(foregroundColor: navy))), SizedBox(width: 9), Expanded(child: FilledButton.icon(onPressed: p.connectionStatus == 'accepted' ? null : () => _connectionAction(p), icon: Icon(p.connectionStatus == 'accepted' ? Icons.check : Icons.person_add_alt_1, size: 17), label: LocalizedText(p.connectionStatus == 'accepted' ? 'Connected' : p.connectionStatus == 'pending_outgoing' ? 'Request Sent' : 'Connect'), style: FilledButton.styleFrom(backgroundColor: navy)))])
   ])));
 }
 class ProfessionalSearchScreen extends StatefulWidget {
@@ -618,4 +618,3 @@ String postTimeLabel(DateTime? value) {
   final month = hindi ? monthsHi[local.month - 1] : monthsEn[local.month - 1];
   return '${local.day} $month ${local.year}';
 }
-
