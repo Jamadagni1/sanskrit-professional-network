@@ -374,7 +374,7 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
           .select('user_id,full_name,role,headline,institution,location,expertise,research_interests,about,avatar_url,cover_url,followers_visibility')
           .eq('user_id', id).maybeSingle(),
         client.from('posts').select('id,body,post_type,media_urls,created_at')
-          .eq('author_id', id).eq('moderation_status', 'published')
+          .eq('author_id', id)
           .order('created_at', ascending: false).limit(1000),
         safeStats(),
         viewerId == null ? Future.value(null) : client.from('follows').select('id')
@@ -1125,7 +1125,7 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
     if (user == null) return;
     if (mounted) setState(() => _ownPostsLoading = true);
     try {
-      final rows = await Supabase.instance.client.from('posts').select('id,body,post_type,media_urls,created_at,author_id').eq('author_id', user.id).eq('moderation_status','published').order('created_at', ascending:false).limit(100);
+      final rows = await Supabase.instance.client.from('posts').select('id,body,post_type,media_urls,created_at,author_id').eq('author_id', user.id).order('created_at', ascending:false).limit(100);
       if (mounted) setState(() => _ownPosts = List<Map<String,dynamic>>.from(rows));
     } catch (e) { debugPrint('Own posts load failed: $e'); }
     finally { if (mounted) setState(() => _ownPostsLoading = false); }
