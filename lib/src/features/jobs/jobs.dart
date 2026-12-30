@@ -56,12 +56,12 @@ class _JobsScreenState extends State<JobsScreen> {
     setState(() { _loadingJobs = true; _jobsError = null; });
     try {
       final publicRows = await client.from('jobs').select(
-        'id,owner_id,title,institution,location,employment_type,description,media_url,media_type,status,moderation_status'
-      ).eq('status', 'open').eq('moderation_status', 'approved')
+        'id,owner_id,title,institution,location,employment_type,description,media_url,media_type,status'
+      ).eq('status', 'open')
        .order('created_at', ascending: false);
 
       final ownRows = await client.from('jobs').select(
-        'id,owner_id,title,institution,location,employment_type,description,media_url,media_type,status,moderation_status'
+        'id,owner_id,title,institution,location,employment_type,description,media_url,media_type,status'
       ).eq('owner_id', user.id).order('created_at', ascending: false);
 
       final byId = <String, Map<String, dynamic>>{};
@@ -210,7 +210,7 @@ class _JobsScreenState extends State<JobsScreen> {
                     'description': desc.text.trim(),
                     'media_url': uploadedMediaUrl,
                     'media_type': jobMediaType.isEmpty ? null : jobMediaType,
-                  }).select('id,owner_id,title,institution,location,employment_type,description,media_url,media_type,status,moderation_status').single();
+                  }).select('id,owner_id,title,institution,location,employment_type,description,media_url,media_type,status').single();
                   final job = DemoJob(
                     row['title'].toString(), row['institution'].toString(),
                     row['location'].toString(), row['employment_type'].toString(),
@@ -220,7 +220,7 @@ class _JobsScreenState extends State<JobsScreen> {
                   if (mounted) setState(() => jobs.insert(0, job));
                   if (ctx.mounted) Navigator.pop(ctx);
                   if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Job submit ho gayi. Public listing ke liye admin approval zaroori hai.')),
+                    const SnackBar(content: Text('Job successfully publish ho gayi.')),
                   );
                 } else {
                   if (mounted) ScaffoldMessenger.of(context).showSnackBar(
@@ -323,6 +323,12 @@ class _JobsScreenState extends State<JobsScreen> {
     return ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.picture_as_pdf, color: navy), title: const Text('Job attachment'), onTap: () async { await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication); });
   }
 
+  void _openJobDetails(DemoJob job) {
+    Navigator.push(context, MaterialPageRoute(
+      builder: (_) => JobDetailScreen(job: job, onApply: () => _apply(job)),
+    ));
+  }
+
   Widget _jobCard(DemoJob job) => Card(
     color: Colors.white,
     margin: const EdgeInsets.only(bottom: 11),
@@ -336,7 +342,7 @@ class _JobsScreenState extends State<JobsScreen> {
             Text(job.title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: navy)),
             Text(job.organization, style: const TextStyle(color: Colors.black54)),
             if (job.isBackend && job.ownerId == _user?.id)
-              const Text('Your listing • Admin review may be pending', style: TextStyle(fontSize: 10, color: Colors.deepOrange)),
+              const Text('Your listing', style: TextStyle(fontSize: 10, color: Colors.deepOrange)),
           ])),
           IconButton(
             tooltip: job.saved ? 'Remove saved job' : 'Save job',
@@ -363,6 +369,14 @@ class _JobsScreenState extends State<JobsScreen> {
             icon: Icon(job.applied ? Icons.check : Icons.send),
             label: LocalizedText(job.applied ? 'Applied • Withdraw' : 'Apply Now'),
           )),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton.icon(
+            onPressed: () => _openJobDetails(job),
+            icon: const Icon(Icons.open_in_new, size: 17),
+            label: const Text('View Details'),
+          ),
+        ),
       ]),
     ),
   );
@@ -444,7 +458,56 @@ class _JobsScreenState extends State<JobsScreen> {
   ]);
 }
 
+class JobDetailScreen extends StatelessWidget {
+  final DemoJob job;
+  final Future<void> Function() onApply;
+  const JobDetailScreen({super.key, required this.job, required this.onApply});
+
+  @override
+  Widget build(BuildContext context) {
+    SupabaseClient? client;
+    try { if (SupabaseConfig.isConfigured) client = Supabase.instance.client; } catch (_) {}
+    Widget media = const SizedBox.shrink();
+    if (client != null && job.mediaUrl != null && job.mediaUrl!.isNotEmpty) {
+      final url = client.storage.from('job-media').getPublicUrl(job.mediaUrl!);
+      if (job.mediaType == 'image') {
+        media = ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.network(url, width: double.infinity, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Text('Attachment load nahi hua')));
+      } else if (job.mediaType == 'video') {
+        media = NetworkVideoPreview(url: url);
+      } else {
+        media = ListTile(leading: const Icon(Icons.attach_file), title: const Text('Job attachment'), onTap: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication));
+      }
+    }
+    final isOwner = job.ownerId == client?.auth.currentUser?.id;
+    return Scaffold(
+      appBar: AppBar(title: const LocalizedText('Job Details')),
+      body: ListView(padding: const EdgeInsets.all(18), children: [
+        Text(job.title, style: const TextStyle(fontSize: 23, fontWeight: FontWeight.bold, color: navy)),
+        const SizedBox(height: 6),
+        Text(job.organization, style: const TextStyle(fontSize: 16, color: Colors.black54)),
+        const SizedBox(height: 14),
+        Wrap(spacing: 14, runSpacing: 8, children: [
+          Chip(avatar: const Icon(Icons.location_on_outlined, size: 17), label: Text(job.location)),
+          Chip(avatar: const Icon(Icons.work_outline, size: 17), label: Text(job.type)),
+        ]),
+        const SizedBox(height: 16),
+        const Text('Job Description', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: navy)),
+        const SizedBox(height: 8),
+        Text(job.description.isEmpty ? 'No description provided.' : job.description, style: const TextStyle(height: 1.5)),
+        if (job.mediaUrl != null && job.mediaUrl!.isNotEmpty) ...[const SizedBox(height: 16), media],
+        const SizedBox(height: 24),
+        if (!isOwner) SizedBox(width: double.infinity, child: FilledButton.icon(
+          onPressed: onApply,
+          icon: Icon(job.applied ? Icons.check : Icons.send),
+          label: LocalizedText(job.applied ? 'Applied • Withdraw' : 'Apply Now'),
+        )),
+      ]),
+    );
+  }
+}
+
 class JobCollectionScreen extends StatefulWidget {
+
   final String title;
   final List<DemoJob> jobs;
   final bool showSaved;
