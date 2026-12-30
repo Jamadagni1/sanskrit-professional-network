@@ -6079,11 +6079,19 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
           return;
         }
         if (status == 'pending') {
-          await client.from('connections').update({
+          final acceptedRow = await client.from('connections').update({
             'status': 'accepted',
             'updated_at': DateTime.now().toUtc().toIso8601String(),
-          }).eq('id', id).eq('receiver_id', current.id);
-          if (mounted) setState(() { person.connectionId = id; person.connectionStatus = 'accepted'; person.connected = true; });
+          }).eq('id', id).eq('receiver_id', current.id)
+            .eq('status', 'pending').select('id,status').maybeSingle();
+          if (acceptedRow == null || acceptedRow['status'] != 'accepted') {
+            throw Exception('Request accept नहीं हुई। कृपया refresh करके दोबारा प्रयास करें।');
+          }
+          if (mounted) setState(() {
+            person.connectionId = id;
+            person.connectionStatus = 'accepted';
+            person.connected = true;
+          });
           _showProfileActionMessage('Connection request accept हो गई।');
           return;
         }
@@ -7439,15 +7447,16 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
       'achievements':achievements,'languages':languages,'updated_at':DateTime.now().toUtc().toIso8601String(),
     }).eq('user_id',user.id); } catch(e) { if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Portfolio save nahi hua: $e'))); }
   }
-  void _showVideoPreview(String title) {
-    showDialog(context: context, builder: (ctx) => AlertDialog(
-      title: LocalizedText('Video Portfolio'),
-      content: Column(mainAxisSize: MainAxisSize.min, children: [
-        Container(height: 145, width: double.infinity, decoration: BoxDecoration(color: navy, borderRadius: BorderRadius.circular(14)), child: const Icon(Icons.play_circle_fill, color: gold, size: 64)),
-        SizedBox(height: 12), Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-        SizedBox(height: 6), LocalizedText('यह demo video preview है। वास्तविक video upload/playback बाद में backend से जुड़ेगा।', style: TextStyle(fontSize: 12, color: Colors.black54)),
-      ]),
-      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: LocalizedText('बंद करें'))],
+  void _showVideoPreview(String url) {
+    final uri = Uri.tryParse(url.trim());
+    if (uri == null || !uri.hasScheme || !['http', 'https'].contains(uri.scheme)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('वीडियो लिंक सही नहीं है।')),
+      );
+      return;
+    }
+    Navigator.push(context, MaterialPageRoute(
+      builder: (_) => FullscreenVideoScreen(url: uri.toString()),
     ));
   }
   void _showAvatarPreview(String displayName) {
@@ -7537,9 +7546,13 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
           SizedBox(height: 4),
           Text(headline.trim(), style: const TextStyle(fontSize: 14, color: Colors.black87)),
         ],
-        if (institution.trim().isNotEmpty) ...[
-          SizedBox(height: 5),
-          Text(institution.trim(), style: const TextStyle(color: Colors.black54, fontSize: 13)),
+        if (interests.isNotEmpty) ...[
+          const SizedBox(height: 5),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Icon(Icons.interests_outlined, size: 15, color: Colors.black54),
+            const SizedBox(width: 4),
+            Expanded(child: Text(interests.join(' • '), style: const TextStyle(color: Colors.black54, fontSize: 13))),
+          ]),
         ],
         if (location.trim().isNotEmpty) ...[
           SizedBox(height: 5),
@@ -7593,29 +7606,44 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
         const LocalizedText('My Posts & Updates', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: navy)),
         if (_ownPostsLoading) const LinearProgressIndicator(minHeight: 2),
         if (!_ownPostsLoading && _ownPosts.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: LocalizedText('आपकी प्रकाशित पोस्ट यहाँ दिखाई देंगी।', style: TextStyle(color: Colors.black54))),
-        ..._ownPosts.map((post) => Card(
-          margin: const EdgeInsets.only(top: 8), clipBehavior: Clip.antiAlias,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            ListTile(
-              leading: CircleAvatar(backgroundColor: gold, backgroundImage: (_avatarUrl ?? '').isNotEmpty ? NetworkImage(_avatarUrl!) : null, child: (_avatarUrl ?? '').isEmpty ? const Icon(Icons.person, color: navy) : null),
-              title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold, color: navy)),
-              subtitle: Text(post['created_at']?.toString() ?? '', style: const TextStyle(fontSize: 11)),
-            ),
-            if ((post['body'] ?? '').toString().trim().isNotEmpty)
-              Padding(padding: const EdgeInsets.fromLTRB(14, 0, 14, 12), child: Text((post['body'] ?? '').toString(), style: const TextStyle(height: 1.4))),
-            if ((post['media_urls'] as List? ?? const []).isNotEmpty &&
-                (post['media_urls'] as List).first.toString().startsWith('http'))
-              Image.network((post['media_urls'] as List).first.toString(), width: double.infinity, fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => const SizedBox(height: 80, child: Center(child: Icon(Icons.broken_image_outlined)))),
-            Padding(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4), child: Row(children: [
-              const Icon(Icons.public, size: 15, color: Colors.black45),
-              const SizedBox(width: 5),
-              Expanded(child: Text('${post['post_type'] ?? 'post'}', style: const TextStyle(fontSize: 11, color: Colors.black54))),
-              IconButton(tooltip: tr('Share Post'), onPressed: () => SharePlus.instance.share(ShareParams(text: 'Sanskrit Professional Network\n$name\n${post['body'] ?? ''}\nPost ID: ${post['id']}')), icon: const Icon(Icons.share_outlined, size: 18)),
-            ])),
-          ]),
+        ..._ownPosts.map((post) => _OwnProfilePostCard(
+          post: post,
+          authorName: name,
+          avatarUrl: _avatarUrl,
         )),
-        if (about.trim().isNotEmpty && !about.trim().startsWith('अपने बारे में, संस्कृत के क्षेत्र में रुचि')) ...[
+        if (videoPortfolio.isNotEmpty) ...[
+          _section(
+            tr('Video Portfolio'),
+            Icons.video_library_outlined,
+            Column(
+              children: videoPortfolio.where((url) => url.trim().isNotEmpty).map((url) =>
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: InkWell(
+                    onTap: () => _showVideoPreview(url),
+                    borderRadius: BorderRadius.circular(12),
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: cream,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: gold.withOpacity(.55)),
+                      ),
+                      child: Row(children: [
+                        const Icon(Icons.play_circle_fill, color: navy, size: 32),
+                        const SizedBox(width: 10),
+                        Expanded(child: Text(url, maxLines: 2, overflow: TextOverflow.ellipsis)),
+                        const Icon(Icons.open_in_full, color: navy, size: 18),
+                      ]),
+                    ),
+                  ),
+                ),
+              ).toList(),
+            ),
+          ),
+        ],
+        if (about.trim().isNotEmpty && !about.trim().startsWith('अपने बारे में, संस्कृत के क्षेत्र में रुचि')) [
           const SizedBox(height: 12),
           _section(tr('परिचय | About'), Icons.info_outline, Text(about, style: const TextStyle(height: 1.45))),
         ],
@@ -8759,6 +8787,89 @@ class _FeedPostState extends State<FeedPost> {
     ]),
   ])));
 }
+
+class _OwnProfilePostCard extends StatefulWidget {
+  final Map<String, dynamic> post;
+  final String authorName;
+  final String? avatarUrl;
+  const _OwnProfilePostCard({required this.post, required this.authorName, this.avatarUrl});
+  @override State<_OwnProfilePostCard> createState() => _OwnProfilePostCardState();
+}
+class _OwnProfilePostCardState extends State<_OwnProfilePostCard> {
+  bool _expanded = false;
+  bool _liked = false;
+  String get _body => (widget.post['body'] ?? '').toString();
+  @override Widget build(BuildContext context) {
+    final media = (widget.post['media_urls'] as List?)?.whereType<String>().toList() ?? <String>[];
+    final isVideo = (widget.post['post_type'] ?? '').toString().toLowerCase() == 'video';
+    final longText = _body.length > 420;
+    return Card(
+      color: Colors.white, margin: const EdgeInsets.only(top: 8),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(13),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            CircleAvatar(
+              backgroundColor: gold,
+              backgroundImage: (widget.avatarUrl ?? '').isNotEmpty ? NetworkImage(widget.avatarUrl!) : null,
+              child: (widget.avatarUrl ?? '').isEmpty ? const Icon(Icons.person, color: navy) : null,
+            ),
+            const SizedBox(width: 9),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(widget.authorName, style: const TextStyle(fontWeight: FontWeight.bold, color: navy)),
+              Text(postTimeLabel(DateTime.tryParse(widget.post['created_at']?.toString() ?? '')?.toLocal()),
+                style: const TextStyle(fontSize: 11, color: Colors.black54)),
+            ])),
+            const Icon(Icons.public, size: 17, color: Colors.black45),
+          ]),
+          if (_body.trim().isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text(_body, maxLines: longText && !_expanded ? 7 : null,
+              overflow: longText && !_expanded ? TextOverflow.ellipsis : TextOverflow.visible,
+              style: const TextStyle(height: 1.45)),
+            if (longText) Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: () => setState(() => _expanded = !_expanded),
+                child: Text(_expanded ? 'Show less' : 'Show more'),
+              ),
+            ),
+          ],
+          if (media.isNotEmpty) ...media.map((url) => Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: isVideo
+              ? NetworkVideoPreview(url: url)
+              : ClipRRect(borderRadius: BorderRadius.circular(10),
+                  child: Image.network(url, width: double.infinity, fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => const SizedBox(height: 80, child: Center(child: Icon(Icons.broken_image_outlined))))),
+          )),
+          const Divider(height: 22),
+          Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
+            TextButton.icon(
+              onPressed: () => setState(() => _liked = !_liked),
+              icon: Icon(_liked ? Icons.thumb_up : Icons.thumb_up_outlined, color: _liked ? blue : Colors.black54),
+              label: Text(_liked ? 'Liked' : 'Like'),
+            ),
+            TextButton.icon(
+              onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Comments feed में उपलब्ध हैं।')),
+              ),
+              icon: const Icon(Icons.mode_comment_outlined), label: const Text('Comment'),
+            ),
+            TextButton.icon(
+              onPressed: () => SharePlus.instance.share(ShareParams(
+                text: 'Sanskrit Professional Network\n${widget.authorName}\n$_body\nPost ID: ${widget.post['id']}',
+              )),
+              icon: const Icon(Icons.share_outlined), label: const Text('Share'),
+            ),
+          ]),
+        ]),
+      ),
+    );
+  }
+}
+
 class _EmptyInfo extends StatelessWidget {
   final String text;
   const _EmptyInfo(this.text);
