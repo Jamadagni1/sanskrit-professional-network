@@ -35,7 +35,7 @@ class _EventsCompetitionsScreenState extends State<EventsCompetitionsScreen> {
     try {
       final c = Supabase.instance.client;
       final rows = List<Map<String,dynamic>>.from(await c.from('community_events_v289')
-          .select().eq('status','published').order('event_date'));
+          .select().eq('status','published').order('created_at', ascending: false));
       final ids = rows.map((r)=>r['id'].toString()).toList();
       final organizers = rows.map((r)=>r['organizer_id'].toString()).toSet().toList();
       final profiles = organizers.isEmpty ? <Map<String,dynamic>>[] :
@@ -540,4 +540,3 @@ class AboutPlatformScreen extends StatelessWidget {
     ])),
   );
 }
-
