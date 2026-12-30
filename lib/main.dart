@@ -1870,7 +1870,7 @@ class _EventMemberProfileScreenState extends State<EventMemberProfileScreen>{
   Map<String,dynamic>? profile;bool loading=true;
   @override void initState(){super.initState();_load();}
   Future<void> _load()async{
-    try{final p=await Supabase.instance.client.from('profiles').select('user_id,full_name,headline,institution,location,about,avatar_url,skills,education,experience,publications').eq('user_id',widget.userId).maybeSingle();if(mounted)setState(() { profile=p; loading=false; });}
+    try{final p=await Supabase.instance.client.from('profiles').select('user_id,full_name,headline,institution,location,research_interests,about,avatar_url,skills,education,experience,publications').eq('user_id',widget.userId).maybeSingle();if(mounted)setState(() { profile=p; loading=false; });}
     catch(e){if(mounted)setState(()=>loading=false);}
   }
   Future<void> _message()async{
@@ -1891,16 +1891,28 @@ class _EventMemberProfileScreenState extends State<EventMemberProfileScreen>{
     final p=profile??{};
     return Scaffold(appBar:AppBar(title:const LocalizedText('Professional Profile')),body:loading?const Center(child:CircularProgressIndicator(color:gold)):profile==null?const Center(child:Text('Profile available nahi hai.')):ListView(padding:const EdgeInsets.all(16),children:[
       CircleAvatar(radius:42,backgroundColor:navy,backgroundImage:p['avatar_url']!=null?NetworkImage('${p['avatar_url']}'):null,child:p['avatar_url']==null?const Icon(Icons.person,color:gold,size:40):null),
-      const SizedBox(height:12),Center(child:Text('${p['full_name']??'Member'}',style:const TextStyle(fontSize:22,fontWeight:FontWeight.bold,color:navy))),
-      Center(child:Text('${p['headline']??''}',textAlign:TextAlign.center)),Center(child:Text('${p['institution']??''}')),
-      if('${p['location']??''}'.isNotEmpty)Center(child:Text('${p['location']}')),
+      const SizedBox(height:12),
+      Center(child:Text('${p['full_name']??'Member'}',style:const TextStyle(fontSize:22,fontWeight:FontWeight.bold,color:navy))),
+      if (_isRealPublicProfileValue(p['headline']?.toString())) Center(child:Text(p['headline'].toString().trim(),textAlign:TextAlign.center)),
+      if (_profileListText(p['research_interests']).isNotEmpty) Center(child:Padding(padding:const EdgeInsets.only(top:4),child:Text(_profileListText(p['research_interests']),textAlign:TextAlign.center))),
+      if (_isRealPublicProfileValue(p['location']?.toString())) Center(child:Padding(padding:const EdgeInsets.only(top:4),child:Text(p['location'].toString().trim()))),
       if(Supabase.instance.client.auth.currentUser?.id!=widget.userId)Padding(padding:const EdgeInsets.symmetric(vertical:14),child:FilledButton.icon(onPressed:_message,icon:const Icon(Icons.chat),label:const Text('Message'))),
-      if('${p['about']??''}'.isNotEmpty)_section('About','${p['about']}'),
-      if(p['skills']!=null)_section('Skills','${p['skills']}'),
-      if(p['education']!=null)_section('Education','${p['education']}'),
-      if(p['experience']!=null)_section('Experience','${p['experience']}'),
-      if(p['publications']!=null)_section('Publications','${p['publications']}'),
+      if(_isRealPublicProfileValue(p['about']?.toString()))_section('About',p['about'].toString().trim()),
+      ..._profileListSection('Skills', p['skills']),
+      ..._profileListSection('Education', p['education']),
+      ..._profileListSection('Experience', p['experience']),
+      ..._profileListSection('Publications', p['publications']),
     ]));
+  }
+  String _profileListText(dynamic raw) {
+    if (raw is List) return raw.map((e) => e.toString().trim()).where((e) => e.isNotEmpty).join(' • ');
+    final value = (raw ?? '').toString().trim();
+    return _isRealPublicProfileValue(value) ? value : '';
+  }
+  List<Widget> _profileListSection(String title, dynamic raw) {
+    final values = raw is List ? raw.map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList() : <String>[];
+    if (values.isEmpty) return const <Widget>[];
+    return <Widget>[_section(title, values.join('\n'))];
   }
   Widget _section(String title,String value)=>Card(margin:const EdgeInsets.only(top:12),child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:const TextStyle(fontWeight:FontWeight.bold,color:navy)),const SizedBox(height:6),Text(value)])));
 }
@@ -1953,7 +1965,7 @@ class AboutPlatformScreen extends StatelessWidget {
     body: ListView(padding: const EdgeInsets.all(16), children: [
       Container(padding: const EdgeInsets.all(20), decoration: BoxDecoration(gradient: const LinearGradient(colors: [navy, blue]), borderRadius: BorderRadius.circular(18)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Icon(Icons.menu_book_rounded, color: gold, size: 42),
+          ClipRRect(borderRadius: BorderRadius.circular(14), child: Image.asset('assets/sanskrit_network_logo.png', width: 68, height: 68, fit: BoxFit.contain)),
           const SizedBox(height: 12),
           const Text('Sanskrit Professional Network', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
           const SizedBox(height: 5),
@@ -6830,11 +6842,6 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
                 )),
               ],
               SizedBox(height: 5),
-              if (_isRealPublicProfileValue(p.location)) Row(children: [
-                const Icon(Icons.location_on_outlined, size: 16, color: Colors.black54),
-                SizedBox(width: 4),
-                Text(p.location.trim(), style: const TextStyle(color: Colors.black54)),
-              ]),
               SizedBox(height: 16),
               if (_isBlockedByThem)
                 Container(width: double.infinity, padding: const EdgeInsets.all(12), margin: const EdgeInsets.only(bottom: 12), decoration: BoxDecoration(color: Colors.red.withOpacity(.08), borderRadius: BorderRadius.circular(12)), child: const Text('इस सदस्य ने आपको ब्लॉक किया है।', style: TextStyle(color: Colors.red, fontWeight: FontWeight.w600))),
