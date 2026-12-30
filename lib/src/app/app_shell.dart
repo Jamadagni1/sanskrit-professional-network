@@ -606,8 +606,15 @@ class _MainNavigationState extends State<MainNavigation> {
           },
         ),
         ListTile(
+          leading: const Icon(Icons.work_outline, color: navy),
+          title: LocalizedText('Jobs & Opportunities', style: TextStyle(color: navy, fontWeight: FontWeight.w600)),
+          subtitle: LocalizedText('नौकरी • अवसर • आवेदन'),
+          onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const JobsScreen())); },
+        ),
+        ListTile(
           leading: const Icon(Icons.event_available_outlined, color: navy),
           title: LocalizedText('Events & Competitions', style: TextStyle(color: navy, fontWeight: FontWeight.w600)),
+          subtitle: LocalizedText('कार्यक्रम • प्रतियोगिताएँ'),
           onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const EventsCompetitionsScreen())); },
         ),
         ListTile(
@@ -640,5 +647,4 @@ class _MainNavigationState extends State<MainNavigation> {
     ),
   );
 }
-
 
