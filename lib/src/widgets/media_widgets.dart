@@ -113,90 +113,39 @@ class _FullscreenVideoScreenState extends State<FullscreenVideoScreen> {
   );
 }
 
-class NetworkVideoPreview extends StatefulWidget {
+class NetworkVideoPreview extends StatelessWidget {
   final String url;
   const NetworkVideoPreview({super.key, required this.url});
-  @override State<NetworkVideoPreview> createState() => _NetworkVideoPreviewState();
-}
-class _NetworkVideoPreviewState extends State<NetworkVideoPreview> {
-  late final VideoPlayerController _controller;
-  bool _failed = false;
-  bool _controlsVisible = true;
-  Timer? _controlsTimer;
 
-  @override void initState() {
-    super.initState();
-    _controller = VideoPlayerController.networkUrl(Uri.parse(widget.url))
-      ..initialize().then((_) { if (mounted) setState(() {}); })
-      .catchError((_) { if (mounted) setState(() => _failed = true); });
-    _controller.addListener(_videoStateChanged);
-  }
-
-  void _videoStateChanged() {
-    if (!mounted) return;
-    if (!_controller.value.isPlaying) {
-      _controlsTimer?.cancel();
-      if (!_controlsVisible) setState(() => _controlsVisible = true);
-    }
-  }
-
-  void _showControlsTemporarily() {
-    _controlsTimer?.cancel();
-    if (!_controlsVisible) setState(() => _controlsVisible = true);
-    if (_controller.value.isPlaying) {
-      _controlsTimer = Timer(const Duration(seconds: 2), () {
-        if (mounted && _controller.value.isPlaying) {
-          setState(() => _controlsVisible = false);
-        }
-      });
-    }
-  }
-
-  void _togglePlayback() {
-    if (_controller.value.isPlaying) {
-      _controller.pause();
-      _controlsTimer?.cancel();
-      setState(() => _controlsVisible = true);
-    } else {
-      _controller.play();
-      setState(() => _controlsVisible = true);
-      _showControlsTemporarily();
-    }
-  }
-
-  @override void dispose() {
-    _controlsTimer?.cancel();
-    _controller.removeListener(_videoStateChanged);
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override Widget build(BuildContext context) {
-    if (_failed) return const _MediaLoadError('Video load nahi hua');
-    if (!_controller.value.isInitialized) return const SizedBox(height: 190, child: Center(child: CircularProgressIndicator()));
-    return ClipRRect(borderRadius: BorderRadius.circular(12), child: AspectRatio(
-      aspectRatio: _controller.value.aspectRatio,
-      child: Stack(alignment: Alignment.center, children: [
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () {
-            Navigator.push(context, MaterialPageRoute(builder: (_) => FullscreenVideoScreen(url: widget.url)));
-          },
-          child: SizedBox.expand(child: VideoPlayer(_controller)),
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(12),
+    child: Material(
+      color: navy,
+      child: InkWell(
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => FullscreenVideoScreen(url: url)),
         ),
-        if (_controlsVisible)
-          Center(child: AnimatedOpacity(
-            opacity: 1,
-            duration: const Duration(milliseconds: 160),
-            child: IconButton.filledTonal(
-              onPressed: _togglePlayback,
-              iconSize: 38,
-              icon: Icon(_controller.value.isPlaying ? Icons.pause : Icons.play_arrow),
-            ),
-          )),
-      ]),
-    ));
-  }
+        child: const SizedBox(
+          width: double.infinity,
+          height: 190,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.play_circle_fill_rounded, color: gold, size: 58),
+              SizedBox(height: 8),
+              Text('वीडियो देखने के लिए टैप करें',
+                style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+              SizedBox(height: 4),
+              Text('वीडियो केवल खोलने पर लोड होगा',
+                style: TextStyle(color: Colors.white70, fontSize: 11)),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 // Legacy V7 feed widget retained for compatibility.
