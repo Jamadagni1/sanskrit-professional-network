@@ -95,57 +95,32 @@ const gold = Color(0xFFE6B84A);
 const cream = Color(0xFFFFF9EC);
 // -----------------------------------------------------------------------------
 // V11 DATA ARCHITECTURE
-// UI screens should depend on AppDataSource, not directly on Firebase/API code.
-// Supabase-backed screens load real records. In-memory repositories are empty compatibility containers only.
-// Existing V9/V10 screens are intentionally preserved in this version.
+// Live member content and interactions are served by Supabase. Transient editor state is held in memory.
 // -----------------------------------------------------------------------------
 class AppConfig {
   AppConfig._();
   // Legacy repository compatibility flag; no sample records are seeded or presented.
-  static const bool useDemoData = true;
-  static String get dataMode => useDemoData ? 'Demo Mode' : 'Backend Mode';
+  static const bool useDemoData = false;
+  static String get dataMode => 'Backend Mode';
 }
 abstract class AppDataSource {
   String get modeName;
   bool get isDemo;
   RepositoryHub get repositories;
 }
-/// Active local/demo data source. No network or database connection.
-class DemoDataSource implements AppDataSource {
-  const DemoDataSource();
-  @override
-  String get modeName => 'Demo Mode';
-  @override
-  bool get isDemo => true;
-  @override
-  RepositoryHub get repositories => DemoRepositories.instance;
-}
-/// Supabase backend boundary. It is deliberately not selected until credentials,
-/// schema, and Row Level Security policies have been installed and verified.
+/// Backend data source. Published application data is read from Supabase.
 class BackendDataSource implements AppDataSource {
   const BackendDataSource();
-  @override
-  String get modeName => 'Backend Mode';
-  @override
-  bool get isDemo => false;
-  @override
-  RepositoryHub get repositories => throw UnimplementedError(
-        'Supabase repositories are prepared for the next migration step; keep Demo Mode active.',
-      );
+  @override String get modeName => 'Backend Mode';
+  @override bool get isDemo => false;
+  @override RepositoryHub get repositories => AppSessionRepositories.instance;
 }
-/// One app-wide data-source selector. Demo remains active in V11.
 class AppData {
   AppData._();
-  static final AppDataSource source = AppConfig.useDemoData
-      ? const DemoDataSource()
-      : const BackendDataSource();
+  static const AppDataSource source = BackendDataSource();
 }
 // -----------------------------------------------------------------------------
-// V15 REPOSITORY LAYER (UI integration expanded from V14)
-// Repositories keep data operations separate from widgets/screens.
-// V12 keeps the existing V9/V10 UI behavior intact; these repositories are
-// the clean integration point for moving each feature from demo to backend.
-// No extra package or pubspec.yaml change is required.
+// Session repository layer for transient profile-editor state; live content uses Supabase.
 // -----------------------------------------------------------------------------
 abstract class AppRepository<T> {
   List<T> getAll();
@@ -153,7 +128,7 @@ abstract class AppRepository<T> {
   void remove(T item);
   void clear();
 }
-/// In-memory repository for Demo Mode. Data resets when the app process ends.
+/// Empty session repository for transient editor state; published records live in Supabase.
 class InMemoryRepository<T> implements AppRepository<T> {
   final List<T> _items;
   InMemoryRepository([List<T>? initialItems])
@@ -231,8 +206,8 @@ class RepositoryHub {
     required this.profiles,
   });
 }
-class DemoRepositoryHub extends RepositoryHub {
-  DemoRepositoryHub()
+class AppSessionRepositoryHub extends RepositoryHub {
+  AppSessionRepositoryHub()
       : super(
           posts: InMemoryRepository<DemoPostData>(),
           jobs: InMemoryRepository<DemoJob>(),
@@ -242,12 +217,11 @@ class DemoRepositoryHub extends RepositoryHub {
           profiles: InMemoryRepository<ProfessionalProfileData>(),
         );
 }
-class DemoRepositories {
-  DemoRepositories._();
-  static final RepositoryHub instance = DemoRepositoryHub();
+class AppSessionRepositories {
+  AppSessionRepositories._();
+  static final RepositoryHub instance = AppSessionRepositoryHub();
 }
-/// Backend repository collection must supply all six feature repositories
-/// before Backend Mode can be enabled.
+/// Repository contract retained for transient session state.
 abstract class BackendRepositoryHub extends RepositoryHub {
   BackendRepositoryHub({
     required super.posts,
@@ -263,7 +237,7 @@ class AppRepositories {
   AppRepositories._();
   static RepositoryHub get instance => AppData.source.repositories;
 }
-/// Returns the shared mutable demo list, seeding it only on first use.
+/// Returns a session-local editor list, initialized only when needed.
 List<T> _repositoryList<T>(AppRepository<T> repository, List<T> seed) {
   if (repository.getAll().isEmpty && seed.isNotEmpty) {
     for (final item in seed) { repository.add(item); }
@@ -1896,7 +1870,7 @@ class _EventMemberProfileScreenState extends State<EventMemberProfileScreen>{
   Map<String,dynamic>? profile;bool loading=true;
   @override void initState(){super.initState();_load();}
   Future<void> _load()async{
-    try{final p=await Supabase.instance.client.from('profiles').select('user_id,full_name,headline,institution,location,about,avatar_url,skills,education,experience,publications').eq('user_id',widget.userId).maybeSingle();if(mounted)setState(() { profile=p; loading=false; });}
+    try{final p=await Supabase.instance.client.from('profiles').select('user_id,full_name,headline,institution,location,research_interests,about,avatar_url,skills,education,experience,publications').eq('user_id',widget.userId).maybeSingle();if(mounted)setState(() { profile=p; loading=false; });}
     catch(e){if(mounted)setState(()=>loading=false);}
   }
   Future<void> _message()async{
@@ -1917,16 +1891,28 @@ class _EventMemberProfileScreenState extends State<EventMemberProfileScreen>{
     final p=profile??{};
     return Scaffold(appBar:AppBar(title:const LocalizedText('Professional Profile')),body:loading?const Center(child:CircularProgressIndicator(color:gold)):profile==null?const Center(child:Text('Profile available nahi hai.')):ListView(padding:const EdgeInsets.all(16),children:[
       CircleAvatar(radius:42,backgroundColor:navy,backgroundImage:p['avatar_url']!=null?NetworkImage('${p['avatar_url']}'):null,child:p['avatar_url']==null?const Icon(Icons.person,color:gold,size:40):null),
-      const SizedBox(height:12),Center(child:Text('${p['full_name']??'Member'}',style:const TextStyle(fontSize:22,fontWeight:FontWeight.bold,color:navy))),
-      Center(child:Text('${p['headline']??''}',textAlign:TextAlign.center)),Center(child:Text('${p['institution']??''}')),
-      if('${p['location']??''}'.isNotEmpty)Center(child:Text('${p['location']}')),
+      const SizedBox(height:12),
+      Center(child:Text('${p['full_name']??'Member'}',style:const TextStyle(fontSize:22,fontWeight:FontWeight.bold,color:navy))),
+      if (_isRealPublicProfileValue(p['headline']?.toString())) Center(child:Text(p['headline'].toString().trim(),textAlign:TextAlign.center)),
+      if (_profileListText(p['research_interests']).isNotEmpty) Center(child:Padding(padding:const EdgeInsets.only(top:4),child:Text(_profileListText(p['research_interests']),textAlign:TextAlign.center))),
+      if (_isRealPublicProfileValue(p['location']?.toString())) Center(child:Padding(padding:const EdgeInsets.only(top:4),child:Text(p['location'].toString().trim()))),
       if(Supabase.instance.client.auth.currentUser?.id!=widget.userId)Padding(padding:const EdgeInsets.symmetric(vertical:14),child:FilledButton.icon(onPressed:_message,icon:const Icon(Icons.chat),label:const Text('Message'))),
-      if('${p['about']??''}'.isNotEmpty)_section('About','${p['about']}'),
-      if(p['skills']!=null)_section('Skills','${p['skills']}'),
-      if(p['education']!=null)_section('Education','${p['education']}'),
-      if(p['experience']!=null)_section('Experience','${p['experience']}'),
-      if(p['publications']!=null)_section('Publications','${p['publications']}'),
+      if(_isRealPublicProfileValue(p['about']?.toString()))_section('About',p['about'].toString().trim()),
+      ..._profileListSection('Skills', p['skills']),
+      ..._profileListSection('Education', p['education']),
+      ..._profileListSection('Experience', p['experience']),
+      ..._profileListSection('Publications', p['publications']),
     ]));
+  }
+  String _profileListText(dynamic raw) {
+    if (raw is List) return raw.map((e) => e.toString().trim()).where((e) => e.isNotEmpty).join(' • ');
+    final value = (raw ?? '').toString().trim();
+    return _isRealPublicProfileValue(value) ? value : '';
+  }
+  List<Widget> _profileListSection(String title, dynamic raw) {
+    final values = raw is List ? raw.map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList() : <String>[];
+    if (values.isEmpty) return const <Widget>[];
+    return <Widget>[_section(title, values.join('\n'))];
   }
   Widget _section(String title,String value)=>Card(margin:const EdgeInsets.only(top:12),child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:const TextStyle(fontWeight:FontWeight.bold,color:navy)),const SizedBox(height:6),Text(value)])));
 }
@@ -1979,7 +1965,7 @@ class AboutPlatformScreen extends StatelessWidget {
     body: ListView(padding: const EdgeInsets.all(16), children: [
       Container(padding: const EdgeInsets.all(20), decoration: BoxDecoration(gradient: const LinearGradient(colors: [navy, blue]), borderRadius: BorderRadius.circular(18)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Icon(Icons.menu_book_rounded, color: gold, size: 42),
+          ClipRRect(borderRadius: BorderRadius.circular(14), child: Image.asset('assets/sanskrit_network_logo.png', width: 68, height: 68, fit: BoxFit.contain)),
           const SizedBox(height: 12),
           const Text('Sanskrit Professional Network', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
           const SizedBox(height: 5),
@@ -2816,7 +2802,7 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
     body: Column(children: [
       Container(width: double.infinity, padding: const EdgeInsets.all(8),
         color: gold.withOpacity(.15),
-        child: const Text('Supabase चैट • संदेश आपके खाते में सुरक्षित हैं',
+        child: const Text('संदेश आपके खाते में सुरक्षित हैं',
           textAlign: TextAlign.center, style: TextStyle(fontSize: 10, color: navy))),
       if (loading) const LinearProgressIndicator(minHeight: 2),
       if (error != null) Padding(padding: const EdgeInsets.all(8),
@@ -3148,7 +3134,7 @@ Future<void> _openPublicProfileFromAnywhere(
   if (userId != null && userId.trim().isNotEmpty && SupabaseConfig.isConfigured) {
     try {
       final row = await Supabase.instance.client.from('profiles')
-          .select('user_id,full_name,role,headline,institution,location,expertise,about,avatar_url,cover_url')
+          .select('user_id,full_name,role,headline,institution,location,expertise,research_interests,about,avatar_url,cover_url')
           .eq('user_id', userId.trim()).maybeSingle();
       if (row == null) throw Exception('इस सदस्य की प्रोफ़ाइल उपलब्ध नहीं है।');
       final person = NetworkPerson(
@@ -3158,7 +3144,9 @@ Future<void> _openPublicProfileFromAnywhere(
             ? row['headline'].toString().trim()
             : (row['role']?.toString().trim().isNotEmpty == true ? row['role'].toString() : role),
         row['institution']?.toString() ?? institution,
-        (row['expertise'] ?? '').toString(),
+        ((row['research_interests'] as List?) ?? const []).map((e) => e.toString()).where((e) => e.trim().isNotEmpty).join(' • ').trim().isNotEmpty
+            ? ((row['research_interests'] as List).map((e) => e.toString()).where((e) => e.trim().isNotEmpty).join(' • '))
+            : (row['expertise'] ?? '').toString(),
         (row['location'] ?? '').toString(),
         userId: row['user_id']?.toString(),
         about: (row['about'] ?? '').toString(),
@@ -3299,7 +3287,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
       if (current == null) return; // Guest Login stays in local Demo Mode.
       if (mounted) setState(() => _loading = true);
       final rows = await client.from('profiles')
-          .select('user_id,full_name,role,headline,institution,location,expertise,about,avatar_url,cover_url')
+          .select('user_id,full_name,role,headline,institution,location,expertise,research_interests,about,avatar_url,cover_url')
           .neq('user_id', current.id).order('full_name');
       final connectionRows = await client.from('connections')
           .select('id,requester_id,receiver_id,status')
@@ -3374,7 +3362,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
 
   Future<void> _followAction(NetworkPerson p) async {
     if (p.userId == null) {
-      _showConnectionMessage('यह demo profile है; इस पर Follow उपलब्ध नहीं है।');
+      _showConnectionMessage('इस सदस्य की वास्तविक प्रोफ़ाइल उपलब्ध नहीं है।');
       return;
     }
     if (!_usingSupabase && SupabaseConfig.isConfigured) {
@@ -3403,7 +3391,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
 
   Future<void> _connectionAction(NetworkPerson p) async {
     if (p.userId == null) {
-      _showConnectionMessage('यह demo profile है; वास्तविक connection उपलब्ध नहीं है।');
+      _showConnectionMessage('इस सदस्य की वास्तविक प्रोफ़ाइल उपलब्ध नहीं है।');
       return;
     }
     if (!_usingSupabase && SupabaseConfig.isConfigured) {
@@ -3445,9 +3433,13 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
           return;
         }
         if (status == 'pending') {
+          final cancelled = await client.from('connections').delete()
+              .eq('id', id).eq('requester_id', current.id).eq('status', 'pending')
+              .select('id').maybeSingle();
+          if (cancelled == null) throw Exception('Request cancel नहीं हुई। कृपया refresh करके दोबारा प्रयास करें।');
           if (!mounted) return;
-          setState(() { p.connectionId = id; p.connectionStatus = 'pending_outgoing'; });
-          _showConnectionMessage('Connection request पहले से भेजी गई है।');
+          setState(() { p.connectionId = null; p.connectionStatus = 'none'; p.connected = false; });
+          _showConnectionMessage('Connection request cancel कर दी गई। अब आप दोबारा request भेज सकते हैं।');
           return;
         }
         // Reuse the existing unique row when a previous request was declined.
@@ -3475,10 +3467,13 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
         if (status == 'pending') {
           // Accept the existing incoming request instead of inserting a
           // second row for the same pair.
-          await client.from('connections')
+          final accepted = await client.from('connections')
               .update({'status': 'accepted', 'updated_at': DateTime.now().toUtc().toIso8601String()})
-              .eq('id', id)
-              .eq('receiver_id', current.id);
+              .eq('id', id).eq('receiver_id', current.id).eq('status', 'pending')
+              .select('id,status').maybeSingle();
+          if (accepted == null || accepted['status'] != 'accepted') {
+            throw Exception('Request accept नहीं हुई। कृपया refresh करके दोबारा प्रयास करें।');
+          }
           if (!mounted) return;
           setState(() { p.connectionId = id; p.connectionStatus = 'accepted'; p.connected = true; });
           _showConnectionMessage('Connection request accept हो गई।');
@@ -5094,7 +5089,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
     Future<void> openProfile(String profileId) async {
       final rows = await client.from('profiles')
-          .select('user_id,full_name,role,headline,institution,location,expertise,about,avatar_url,cover_url')
+          .select('user_id,full_name,role,headline,institution,location,expertise,research_interests,about,avatar_url,cover_url')
           .eq('user_id', profileId).limit(1);
       if (rows.isEmpty) throw Exception('संबंधित Profile नहीं मिली।');
       final row = Map<String, dynamic>.from(rows.first);
@@ -5103,7 +5098,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             ? row['full_name'].toString().trim() : 'Network Member',
         row['headline']?.toString().trim().isNotEmpty == true ? row['headline'].toString() : (row['role']?.toString() ?? ''),
         row['institution']?.toString() ?? '',
-        (row['expertise'] ?? '').toString(),
+        ((row['research_interests'] as List?) ?? const []).map((e) => e.toString()).where((e) => e.trim().isNotEmpty).join(' • ').trim().isNotEmpty
+            ? ((row['research_interests'] as List).map((e) => e.toString()).where((e) => e.trim().isNotEmpty).join(' • '))
+            : (row['expertise'] ?? '').toString(),
         (row['location'] ?? '').toString(),
         userId: row['user_id']?.toString(),
         about: (row['about'] ?? '').toString(),
@@ -5987,7 +5984,7 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
     if (_followUpdating) return;
     final targetId = person.userId;
     if (targetId == null || targetId.isEmpty) {
-      _showProfileActionMessage('यह demo profile है; इस पर Follow उपलब्ध नहीं है।');
+      _showProfileActionMessage('इस सदस्य की वास्तविक प्रोफ़ाइल उपलब्ध नहीं है।');
       return;
     }
     final client = SupabaseConfig.isConfigured ? Supabase.instance.client : null;
@@ -6026,7 +6023,7 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
     if (_connectionUpdating) return;
     final targetId = person.userId;
     if (targetId == null || targetId.isEmpty) {
-      _showProfileActionMessage('यह demo profile है; वास्तविक connection उपलब्ध नहीं है।');
+      _showProfileActionMessage('इस सदस्य की वास्तविक प्रोफ़ाइल उपलब्ध नहीं है।');
       return;
     }
     final client = SupabaseConfig.isConfigured ? Supabase.instance.client : null;
@@ -6055,8 +6052,12 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
           return;
         }
         if (status == 'pending') {
-          if (mounted) setState(() { person.connectionId = id; person.connectionStatus = 'pending_outgoing'; });
-          _showProfileActionMessage('Connection request पहले से भेजी गई है।');
+          final removed = await client.from('connections').delete()
+              .eq('id', id).eq('requester_id', current.id).eq('status', 'pending')
+              .select('id').maybeSingle();
+          if (removed == null) throw Exception('Request cancel नहीं हुई। Refresh करके फिर प्रयास करें।');
+          if (mounted) setState(() { person.connectionId = null; person.connectionStatus = 'none'; person.connected = false; });
+          _showProfileActionMessage('Connection request cancel कर दी गई। अब दोबारा भेज सकते हैं।');
           return;
         }
         if (status == 'declined') {
@@ -6079,11 +6080,19 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
           return;
         }
         if (status == 'pending') {
-          await client.from('connections').update({
+          final acceptedRow = await client.from('connections').update({
             'status': 'accepted',
             'updated_at': DateTime.now().toUtc().toIso8601String(),
-          }).eq('id', id).eq('receiver_id', current.id);
-          if (mounted) setState(() { person.connectionId = id; person.connectionStatus = 'accepted'; person.connected = true; });
+          }).eq('id', id).eq('receiver_id', current.id)
+            .eq('status', 'pending').select('id,status').maybeSingle();
+          if (acceptedRow == null || acceptedRow['status'] != 'accepted') {
+            throw Exception('Request accept नहीं हुई। कृपया refresh करके दोबारा प्रयास करें।');
+          }
+          if (mounted) setState(() {
+            person.connectionId = id;
+            person.connectionStatus = 'accepted';
+            person.connected = true;
+          });
           _showProfileActionMessage('Connection request accept हो गई।');
           return;
         }
@@ -6299,7 +6308,7 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
       }
       final results = await Future.wait([
         client.from('profiles')
-          .select('user_id,full_name,role,headline,institution,location,expertise,about,avatar_url,cover_url,followers_visibility')
+          .select('user_id,full_name,role,headline,institution,location,expertise,research_interests,about,avatar_url,cover_url,followers_visibility')
           .eq('user_id', id).maybeSingle(),
         client.from('posts').select('id,body,post_type,media_urls,created_at')
           .eq('author_id', id).eq('moderation_status', 'published')
@@ -6324,7 +6333,9 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
                 ? headline
                 : (role != null && role.isNotEmpty ? role : _profilePerson.role),
             profile['institution']?.toString() ?? _profilePerson.institution,
-            (profile['expertise'] ?? '').toString(),
+            ((profile['research_interests'] as List?) ?? const []).map((e) => e.toString()).where((e) => e.trim().isNotEmpty).join(' • ').trim().isNotEmpty
+                ? ((profile['research_interests'] as List).map((e) => e.toString()).where((e) => e.trim().isNotEmpty).join(' • '))
+                : (profile['expertise'] ?? '').toString(),
             (profile['location'] ?? '').toString(),
             userId: _profilePerson.userId,
             about: (profile['about'] ?? '').toString(),
@@ -6398,11 +6409,9 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
 
   Future<void> _togglePublicConnection() async {
     final p = _profilePerson;
-    // Do not issue a second request when the current profile already has an
-    // outgoing pending request or an accepted connection.
-    if (_connectionUpdating ||
-        p.connectionStatus == 'pending_outgoing' ||
-        p.connected) return;
+    // Pending outgoing requests are cancellable; after cancellation the user
+    // may send another request whenever they wish. Accepted connections remain.
+    if (_connectionUpdating || p.connected) return;
     final client = SupabaseConfig.isConfigured ? Supabase.instance.client : null;
     final uid = client?.auth.currentUser?.id;
     if (client == null || uid == null || p.userId == null || p.userId == uid) {
@@ -6421,15 +6430,27 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
       if (outgoing != null) {
         final id = outgoing['id'].toString();
         final status = outgoing['status']?.toString();
-        if (status == 'accepted' || status == 'pending') {
+        if (status == 'accepted') {
           p.connectionId = id;
-          p.connectionStatus = status == 'accepted' ? 'accepted' : 'pending_outgoing';
-          p.connected = status == 'accepted';
+          p.connectionStatus = 'accepted';
+          p.connected = true;
+        } else if (status == 'pending') {
+          // Cancel the outgoing request by deleting the pending relationship.
+          // This makes a fresh request possible on the next tap.
+          final cancelled = await client.from('connections').delete()
+              .eq('id', id).eq('requester_id', uid).eq('status', 'pending')
+              .select('id').maybeSingle();
+          if (cancelled == null) throw Exception('Request cancel नहीं हुई। कृपया refresh करके दोबारा प्रयास करें।');
+          p.connectionId = null;
+          p.connectionStatus = 'none';
+          p.connected = false;
         } else {
-          await client.from('connections').update({
+          final updated = await client.from('connections').update({
             'status': 'pending',
             'updated_at': DateTime.now().toUtc().toIso8601String(),
-          }).eq('id', id).eq('requester_id', uid);
+          }).eq('id', id).eq('requester_id', uid)
+              .select('id,status').maybeSingle();
+          if (updated == null) throw Exception('Request दोबारा नहीं भेजी जा सकी।');
           p.connectionId = id;
           p.connectionStatus = 'pending_outgoing';
           p.connected = false;
@@ -6438,17 +6459,34 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
         final id = incoming['id'].toString();
         final status = incoming['status']?.toString();
         if (status == 'pending') {
-          await client.from('connections').update({
+          final accepted = await client.from('connections').update({
             'status': 'accepted',
             'updated_at': DateTime.now().toUtc().toIso8601String(),
-          }).eq('id', id).eq('receiver_id', uid);
+          }).eq('id', id).eq('receiver_id', uid).eq('status', 'pending')
+              .select('id,status').maybeSingle();
+          if (accepted == null || accepted['status'] != 'accepted') {
+            throw Exception('Request accept नहीं हुई। कृपया refresh करके दोबारा प्रयास करें।');
+          }
+          p.connectionId = id;
+          p.connectionStatus = 'accepted';
+          p.connected = true;
+        } else if (status == 'accepted') {
           p.connectionId = id;
           p.connectionStatus = 'accepted';
           p.connected = true;
         } else {
-          p.connectionId = id;
-          p.connectionStatus = status == 'accepted' ? 'accepted' : 'none';
-          p.connected = status == 'accepted';
+          // A previously declined incoming request must not block a new
+          // outgoing request from this user.
+          await client.from('connections').delete().eq('id', id)
+              .eq('receiver_id', uid).eq('status', 'declined');
+          final row = await client.from('connections').insert({
+            'requester_id': uid,
+            'receiver_id': p.userId,
+            'status': 'pending',
+          }).select('id').single();
+          p.connectionId = row['id'].toString();
+          p.connectionStatus = 'pending_outgoing';
+          p.connected = false;
         }
       } else {
         final row = await client.from('connections').insert({
@@ -6597,7 +6635,7 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
     }
     if (person.userId == null || person.userId!.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('यह Demo profile है। वास्तविक सदस्य से Chat उपलब्ध नहीं है।')),
+        const SnackBar(content: Text('इस सदस्य की वास्तविक प्रोफ़ाइल उपलब्ध नहीं है।')),
       );
       return;
     }
@@ -6770,9 +6808,23 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
                 LocalizedText('पद-आधारित परिचय बैज', style: TextStyle(fontSize: 11, color: Colors.black54)),
               ],
               SizedBox(height: 4),
-              Text(p.role, style: const TextStyle(fontSize: 15, color: Colors.black87)),
-              SizedBox(height: 5),
-              if (_isRealPublicProfileValue(p.institution)) Text(p.institution.trim(), style: const TextStyle(color: Colors.black54)),
+              if (_isRealPublicProfileValue(p.role)) Text(p.role.trim(), style: const TextStyle(fontSize: 15, color: Colors.black87)),
+              if (_isRealPublicProfileValue(p.expertise)) Padding(
+                padding: const EdgeInsets.only(top: 5),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Icon(Icons.interests_outlined, size: 15, color: Colors.black54),
+                  const SizedBox(width: 5),
+                  Expanded(child: Text(p.expertise.trim(), style: const TextStyle(color: Colors.black54))),
+                ]),
+              ),
+              if (_isRealPublicProfileValue(p.location)) Padding(
+                padding: const EdgeInsets.only(top: 5),
+                child: Row(children: [
+                  const Icon(Icons.location_on_outlined, size: 15, color: Colors.black54),
+                  const SizedBox(width: 4),
+                  Expanded(child: Text(p.location.trim(), style: const TextStyle(color: Colors.black54))),
+                ]),
+              ),
               const SizedBox(height: 10),
               Row(children: [
                 _publicStat('$_connectionsCount', 'Connections', onTap: isOwnProfile ? _openOwnConnections : _openProfileConnections),
@@ -6790,11 +6842,6 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
                 )),
               ],
               SizedBox(height: 5),
-              if (_isRealPublicProfileValue(p.location)) Row(children: [
-                const Icon(Icons.location_on_outlined, size: 16, color: Colors.black54),
-                SizedBox(width: 4),
-                Text(p.location.trim(), style: const TextStyle(color: Colors.black54)),
-              ]),
               SizedBox(height: 16),
               if (_isBlockedByThem)
                 Container(width: double.infinity, padding: const EdgeInsets.all(12), margin: const EdgeInsets.only(bottom: 12), decoration: BoxDecoration(color: Colors.red.withOpacity(.08), borderRadius: BorderRadius.circular(12)), child: const Text('इस सदस्य ने आपको ब्लॉक किया है।', style: TextStyle(color: Colors.red, fontWeight: FontWeight.w600))),
@@ -6827,16 +6874,13 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
                 Expanded(
                   child: FilledButton.icon(
                     style: FilledButton.styleFrom(backgroundColor: navy),
-                    onPressed: _connectionUpdating || p.connected || p.connectionStatus == 'pending_outgoing' ? null : _togglePublicConnection,
+                    onPressed: _connectionUpdating || p.connected ? null : _togglePublicConnection,
                     icon: Icon(p.connected ? Icons.check : p.connectionStatus == 'pending_outgoing' ? Icons.hourglass_top_rounded : Icons.person_add_alt_1),
-                    label: Text(_connectionUpdating ? 'Please wait…' : p.connected ? 'Connected' : p.connectionStatus == 'pending_outgoing' ? 'Request Sent ✓' : p.connectionStatus == 'pending_incoming' ? 'Accept Request' : 'Connect'),
+                    label: Text(_connectionUpdating ? 'Please wait…' : p.connected ? 'Connected' : p.connectionStatus == 'pending_outgoing' ? 'Request Sent · Cancel' : p.connectionStatus == 'pending_incoming' ? 'Accept Request' : 'Connect'),
                   ),
                 ),
               ]),
               SizedBox(height: 18),
-              if (_isRealPublicProfileValue(p.expertise)) _publicSection('विशेषज्ञता', p.expertise.trim()),
-              if (_isRealPublicProfileValue(p.institution)) _publicSection('संस्था', p.institution.trim()),
-              if (_isRealPublicProfileValue(p.location)) _publicSection('स्थान', p.location.trim()),
               if (_isRealPublicProfileValue(p.about)) _publicSection('प्रोफ़ाइल परिचय', p.about.trim()),
               const SizedBox(height: 16),
               Container(
@@ -6846,21 +6890,11 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
               ),
               if (_postsLoading) const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator())),
               if (!_postsLoading && _memberPosts.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text('इस सदस्य की अभी कोई सार्वजनिक पोस्ट नहीं है।', style: TextStyle(color: Colors.black54))),
-              ..._memberPosts.map((post) {
-                final media = (post['media_urls'] as List?)?.whereType<String>().toList() ?? <String>[];
-                return Card(color: Colors.white, margin: const EdgeInsets.only(bottom: 10), child: Padding(padding: const EdgeInsets.all(13), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  if (postTimeLabel(DateTime.tryParse(post['created_at']?.toString() ?? '')?.toLocal()).isNotEmpty)
-                    Padding(padding: const EdgeInsets.only(bottom: 6),
-                      child: Text(
-                        postTimeLabel(DateTime.tryParse(post['created_at']?.toString() ?? '')?.toLocal()),
-                        style: const TextStyle(fontSize: 11, color: Colors.black45))),
-                  Text('${post['body'] ?? ''}', style: const TextStyle(height: 1.4)),
-                  if (media.isNotEmpty && '${post['post_type']}' == 'video') NetworkVideoPreview(url: media.first),
-                  if (media.isNotEmpty && '${post['post_type']}' != 'video') ...media.map((url) => Padding(padding: const EdgeInsets.only(top: 8), child: ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.network(url, width: double.infinity, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink())))),
-                  const SizedBox(height: 7),
-                  Row(children: [LocalizedText('${post['post_type'] ?? 'post'}', style: const TextStyle(fontSize: 11, color: Colors.black45)), const Spacer(), IconButton(tooltip: 'Share post', onPressed: () => SharePlus.instance.share(ShareParams(text: '${p.name}\n${post['body'] ?? ''}')), icon: const Icon(Icons.share_outlined, size: 18))]),
-                ])));
-              }),
+              ..._memberPosts.map((post) => _OwnProfilePostCard(
+                post: post,
+                authorName: p.name,
+                avatarUrl: p.avatarUrl,
+              )),
               SizedBox(height: 24),
             ]),
           ),
@@ -7439,15 +7473,16 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
       'achievements':achievements,'languages':languages,'updated_at':DateTime.now().toUtc().toIso8601String(),
     }).eq('user_id',user.id); } catch(e) { if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Portfolio save nahi hua: $e'))); }
   }
-  void _showVideoPreview(String title) {
-    showDialog(context: context, builder: (ctx) => AlertDialog(
-      title: LocalizedText('Video Portfolio'),
-      content: Column(mainAxisSize: MainAxisSize.min, children: [
-        Container(height: 145, width: double.infinity, decoration: BoxDecoration(color: navy, borderRadius: BorderRadius.circular(14)), child: const Icon(Icons.play_circle_fill, color: gold, size: 64)),
-        SizedBox(height: 12), Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-        SizedBox(height: 6), LocalizedText('यह demo video preview है। वास्तविक video upload/playback बाद में backend से जुड़ेगा।', style: TextStyle(fontSize: 12, color: Colors.black54)),
-      ]),
-      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: LocalizedText('बंद करें'))],
+  void _showVideoPreview(String url) {
+    final uri = Uri.tryParse(url.trim());
+    if (uri == null || !uri.hasScheme || !['http', 'https'].contains(uri.scheme)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('वीडियो लिंक सही नहीं है।')),
+      );
+      return;
+    }
+    Navigator.push(context, MaterialPageRoute(
+      builder: (_) => FullscreenVideoScreen(url: uri.toString()),
     ));
   }
   void _showAvatarPreview(String displayName) {
@@ -7537,9 +7572,13 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
           SizedBox(height: 4),
           Text(headline.trim(), style: const TextStyle(fontSize: 14, color: Colors.black87)),
         ],
-        if (institution.trim().isNotEmpty) ...[
-          SizedBox(height: 5),
-          Text(institution.trim(), style: const TextStyle(color: Colors.black54, fontSize: 13)),
+        if (interests.isNotEmpty) ...[
+          const SizedBox(height: 5),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Icon(Icons.interests_outlined, size: 15, color: Colors.black54),
+            const SizedBox(width: 4),
+            Expanded(child: Text(interests.join(' • '), style: const TextStyle(color: Colors.black54, fontSize: 13))),
+          ]),
         ],
         if (location.trim().isNotEmpty) ...[
           SizedBox(height: 5),
@@ -7593,28 +7632,43 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
         const LocalizedText('My Posts & Updates', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: navy)),
         if (_ownPostsLoading) const LinearProgressIndicator(minHeight: 2),
         if (!_ownPostsLoading && _ownPosts.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: LocalizedText('आपकी प्रकाशित पोस्ट यहाँ दिखाई देंगी।', style: TextStyle(color: Colors.black54))),
-        ..._ownPosts.map((post) => Card(
-          margin: const EdgeInsets.only(top: 8), clipBehavior: Clip.antiAlias,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            ListTile(
-              leading: CircleAvatar(backgroundColor: gold, backgroundImage: (_avatarUrl ?? '').isNotEmpty ? NetworkImage(_avatarUrl!) : null, child: (_avatarUrl ?? '').isEmpty ? const Icon(Icons.person, color: navy) : null),
-              title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold, color: navy)),
-              subtitle: Text(post['created_at']?.toString() ?? '', style: const TextStyle(fontSize: 11)),
-            ),
-            if ((post['body'] ?? '').toString().trim().isNotEmpty)
-              Padding(padding: const EdgeInsets.fromLTRB(14, 0, 14, 12), child: Text((post['body'] ?? '').toString(), style: const TextStyle(height: 1.4))),
-            if ((post['media_urls'] as List? ?? const []).isNotEmpty &&
-                (post['media_urls'] as List).first.toString().startsWith('http'))
-              Image.network((post['media_urls'] as List).first.toString(), width: double.infinity, fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => const SizedBox(height: 80, child: Center(child: Icon(Icons.broken_image_outlined)))),
-            Padding(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4), child: Row(children: [
-              const Icon(Icons.public, size: 15, color: Colors.black45),
-              const SizedBox(width: 5),
-              Expanded(child: Text('${post['post_type'] ?? 'post'}', style: const TextStyle(fontSize: 11, color: Colors.black54))),
-              IconButton(tooltip: tr('Share Post'), onPressed: () => SharePlus.instance.share(ShareParams(text: 'Sanskrit Professional Network\n$name\n${post['body'] ?? ''}\nPost ID: ${post['id']}')), icon: const Icon(Icons.share_outlined, size: 18)),
-            ])),
-          ]),
+        ..._ownPosts.map((post) => _OwnProfilePostCard(
+          post: post,
+          authorName: name,
+          avatarUrl: _avatarUrl,
         )),
+        if (videoPortfolio.isNotEmpty) ...[
+          _section(
+            tr('Video Portfolio'),
+            Icons.video_library_outlined,
+            Column(
+              children: videoPortfolio.where((url) => url.trim().isNotEmpty).map((url) =>
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: InkWell(
+                    onTap: () => _showVideoPreview(url),
+                    borderRadius: BorderRadius.circular(12),
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: cream,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: gold.withOpacity(.55)),
+                      ),
+                      child: Row(children: [
+                        const Icon(Icons.play_circle_fill, color: navy, size: 32),
+                        const SizedBox(width: 10),
+                        Expanded(child: Text(url, maxLines: 2, overflow: TextOverflow.ellipsis)),
+                        const Icon(Icons.open_in_full, color: navy, size: 18),
+                      ]),
+                    ),
+                  ),
+                ),
+              ).toList(),
+            ),
+          ),
+        ],
         if (about.trim().isNotEmpty && !about.trim().startsWith('अपने बारे में, संस्कृत के क्षेत्र में रुचि')) ...[
           const SizedBox(height: 12),
           _section(tr('परिचय | About'), Icons.info_outline, Text(about, style: const TextStyle(height: 1.45))),
@@ -8759,6 +8813,166 @@ class _FeedPostState extends State<FeedPost> {
     ]),
   ])));
 }
+
+class _ProfilePostBody extends StatefulWidget {
+  final String text;
+  const _ProfilePostBody({required this.text});
+  @override State<_ProfilePostBody> createState() => _ProfilePostBodyState();
+}
+class _ProfilePostBodyState extends State<_ProfilePostBody> {
+  bool _expanded = false;
+  @override Widget build(BuildContext context) {
+    final text = widget.text.trim();
+    if (text.isEmpty) return const SizedBox.shrink();
+    return LayoutBuilder(builder: (context, constraints) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: const TextStyle(height: 1.4)),
+        textDirection: Directionality.of(context), maxLines: 4,
+      )..layout(maxWidth: constraints.maxWidth);
+      final overflow = painter.didExceedMaxLines;
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SelectableText(text, maxLines: _expanded ? null : 4,
+          style: const TextStyle(height: 1.4),
+          // Text overflow is controlled by the collapsed maxLines.
+        ),
+        if (overflow) Align(alignment: Alignment.centerLeft, child: TextButton(
+          onPressed: () => setState(() => _expanded = !_expanded),
+          child: Text(_expanded ? 'Show less' : 'See more'),
+        )),
+      ]);
+    });
+  }
+}
+
+class _OwnProfilePostCard extends StatefulWidget {
+  final Map<String, dynamic> post;
+  final String authorName;
+  final String? avatarUrl;
+  const _OwnProfilePostCard({required this.post, required this.authorName, this.avatarUrl});
+  @override State<_OwnProfilePostCard> createState() => _OwnProfilePostCardState();
+}
+class _OwnProfilePostCardState extends State<_OwnProfilePostCard> {
+  bool _expanded = false, _liked = false, _busy = false, _translating = false;
+  int _likeCount = 0;
+  String? _translated;
+  String get _body => (widget.post['body'] ?? '').toString();
+  String get _id => (widget.post['id'] ?? '').toString();
+  SupabaseClient? get _client => SupabaseConfig.isConfigured ? Supabase.instance.client : null;
+
+  @override void initState() { super.initState(); _loadLikes(); }
+
+  Future<void> _loadLikes() async {
+    final client = _client; final user = client?.auth.currentUser;
+    if (client == null || user == null || _id.isEmpty) return;
+    try {
+      final rows = await client.from('post_likes').select('user_id').eq('post_id', _id);
+      final list = List<Map<String, dynamic>>.from(rows);
+      if (!mounted) return;
+      setState(() { _likeCount = list.length; _liked = list.any((r) => r['user_id'].toString() == user.id); });
+    } catch (e) { debugPrint('Profile post likes load failed: $e'); }
+  }
+
+  Future<void> _toggleLike() async {
+    final client = _client; final user = client?.auth.currentUser;
+    if (_busy) return;
+    if (client == null || user == null || _id.isEmpty) { _message('Like करने के लिए login करें।'); return; }
+    setState(() => _busy = true);
+    try {
+      if (_liked) {
+        await client.from('post_likes').delete().eq('post_id', _id).eq('user_id', user.id);
+        if (mounted) setState(() { _liked = false; if (_likeCount > 0) _likeCount--; });
+      } else {
+        await client.from('post_likes').upsert({'post_id': _id, 'user_id': user.id}, onConflict: 'post_id,user_id');
+        if (mounted) setState(() { _liked = true; _likeCount++; });
+      }
+    } catch (e) { _message('Like update नहीं हुआ: $e'); }
+    finally { if (mounted) setState(() => _busy = false); }
+  }
+
+  void _message(String value) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value))); }
+
+  Future<void> _showComments() async {
+    final client = _client; final user = client?.auth.currentUser;
+    if (client == null || user == null || _id.isEmpty) { _message('Comment करने के लिए login करें।'); return; }
+    final controller = TextEditingController();
+    bool commentsLoaded = false, commentsLoading = false;
+    List<Map<String, dynamic>> comments = [];
+    await showModalBottomSheet<void>(context: context, isScrollControlled: true, showDragHandle: true,
+      builder: (sheetContext) => StatefulBuilder(builder: (context, setSheetState) {
+        Future<void> load() async {
+          try {
+            final rows = await client.from('post_comments').select('id,body,author_id,created_at')
+              .eq('post_id', _id).order('created_at');
+            comments = List<Map<String, dynamic>>.from(rows);
+            if (sheetContext.mounted) setSheetState(() {});
+          } catch (e) { _message('Comments load नहीं हुए: $e'); }
+        }
+        Future<void> submit() async {
+          final body = controller.text.trim(); if (body.isEmpty || commentsLoading) return;
+          setSheetState(() => commentsLoading = true);
+          try {
+            await client.from('post_comments').insert({'post_id': _id, 'author_id': user.id, 'body': body});
+            controller.clear(); await load();
+          } catch (e) { _message('Comment भेजा नहीं गया: $e'); }
+          finally { if (sheetContext.mounted) setSheetState(() => commentsLoading = false); }
+        }
+        if (!commentsLoaded && !commentsLoading) { commentsLoaded = true; WidgetsBinding.instance.addPostFrameCallback((_) { if (sheetContext.mounted) load(); }); }
+        return Padding(padding: EdgeInsets.only(left: 16, right: 16, top: 8, bottom: MediaQuery.of(context).viewInsets.bottom + 16),
+          child: SizedBox(height: MediaQuery.of(context).size.height * .62, child: Column(children: [
+            const Text('Comments', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: navy)),
+            const SizedBox(height: 10), Expanded(child: comments.isEmpty ? const Center(child: Text('अभी कोई टिप्पणी नहीं है।')) : ListView.builder(itemCount: comments.length, itemBuilder: (_, i) => ListTile(dense: true, leading: const CircleAvatar(child: Icon(Icons.person)), title: Text((comments[i]['body'] ?? '').toString())))),
+            Row(children: [Expanded(child: TextField(controller: controller, minLines: 1, maxLines: 3, decoration: const InputDecoration(hintText: 'अपनी टिप्पणी लिखें...'))), IconButton(onPressed: commentsLoading ? null : submit, icon: commentsLoading ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.send, color: navy))]),
+          ])));
+      }));
+    controller.dispose();
+  }
+
+  Future<void> _translate() async {
+    final client = _client; final user = client?.auth.currentUser;
+    if (client == null || user == null) { _message('अनुवाद के लिए login करें।'); return; }
+    if (_body.trim().isEmpty) return;
+    const langs = {'हिन्दी':'hi-IN','English':'en-IN','संस्कृतम्':'sa-IN','বাংলা':'bn-IN','ગુજરાતી':'gu-IN','मराठी':'mr-IN','தமிழ்':'ta-IN','తెలుగు':'te-IN'};
+    String target = 'hi-IN';
+    final chosen = await showDialog<String>(context: context, builder: (ctx) => SimpleDialog(title: const Text('पोस्ट का अनुवाद'), children: langs.entries.map((e) => SimpleDialogOption(onPressed: () => Navigator.pop(ctx, e.value), child: Text(e.key))).toList()));
+    if (chosen == null || !mounted) return; target = chosen;
+    setState(() => _translating = true);
+    try {
+      final source = RegExp(r'[A-Za-z]').hasMatch(_body) ? 'en-IN' : 'hi-IN';
+      final response = await client.functions.invoke('translate-post', body: {'input': _body, 'source_language_code': source, 'target_language_code': target});
+      final value = response.data is Map ? response.data['translated_text']?.toString() : null;
+      if (response.status < 200 || response.status >= 300 || value == null || value.isEmpty) throw Exception('अनुवाद सेवा से सही उत्तर नहीं मिला।');
+      if (mounted) setState(() => _translated = value);
+    } catch (e) { _message('अनुवाद नहीं हुआ: $e'); }
+    finally { if (mounted) setState(() => _translating = false); }
+  }
+
+  @override Widget build(BuildContext context) {
+    final media = (widget.post['media_urls'] as List?)?.whereType<String>().toList() ?? <String>[];
+    final isVideo = (widget.post['post_type'] ?? '').toString().toLowerCase() == 'video';
+    final longText = _body.length > 260;
+    final hashtags = RegExp(r'#[A-Za-z0-9_\u0900-\u097F]+').allMatches(_body).map((m) => m.group(0)!).toList();
+    return Card(color: Colors.white, margin: const EdgeInsets.only(top: 8), clipBehavior: Clip.antiAlias,
+      child: Padding(padding: const EdgeInsets.all(13), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [CircleAvatar(backgroundColor: gold, backgroundImage: (widget.avatarUrl ?? '').isNotEmpty ? NetworkImage(widget.avatarUrl!) : null, child: (widget.avatarUrl ?? '').isEmpty ? const Icon(Icons.person, color: navy) : null), const SizedBox(width: 9), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(widget.authorName, style: const TextStyle(fontWeight: FontWeight.bold, color: navy)), Text(postTimeLabel(DateTime.tryParse(widget.post['created_at']?.toString() ?? '')?.toLocal()), style: const TextStyle(fontSize: 11, color: Colors.black54))])), const Icon(Icons.public, size: 17, color: Colors.black45)]),
+        if (_body.trim().isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Text(_translated ?? _body, maxLines: longText && !_expanded ? 7 : null, overflow: longText && !_expanded ? TextOverflow.ellipsis : TextOverflow.visible, style: const TextStyle(height: 1.45)),
+          if (longText) Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: () => setState(() => _expanded = !_expanded), child: Text(_expanded ? 'Show less' : 'See more'))),
+          if (hashtags.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 3), child: Wrap(spacing: 6, children: hashtags.map((tag) => Text(tag, style: const TextStyle(color: blue, fontWeight: FontWeight.w600))).toList())),
+          if (_translated != null) Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: () => setState(() => _translated = null), child: const Text('मूल पोस्ट दिखाएँ'))),
+        ],
+        if (media.isNotEmpty) ...media.map((url) => Padding(padding: const EdgeInsets.only(top: 8), child: isVideo ? NetworkVideoPreview(url: url) : ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.network(url, width: double.infinity, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox(height: 80, child: Center(child: Icon(Icons.broken_image_outlined))))))),
+        const Divider(height: 22),
+        Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
+          TextButton.icon(onPressed: _busy ? null : _toggleLike, icon: Icon(_liked ? Icons.thumb_up : Icons.thumb_up_outlined, color: _liked ? blue : Colors.black54), label: Text(_likeCount == 0 ? 'Like' : 'Like $_likeCount')),
+          TextButton.icon(onPressed: _showComments, icon: const Icon(Icons.mode_comment_outlined), label: const Text('Comment')),
+          TextButton.icon(onPressed: _translating ? null : _translate, icon: _translating ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.translate), label: const Text('Translate')),
+          TextButton.icon(onPressed: () => SharePlus.instance.share(ShareParams(text: 'Sanskrit Professional Network\n${widget.authorName}\n$_body\nPost ID: $_id')), icon: const Icon(Icons.share_outlined), label: const Text('Share')),
+        ]),
+      ])));
+  }
+}
+
 class _EmptyInfo extends StatelessWidget {
   final String text;
   const _EmptyInfo(this.text);
