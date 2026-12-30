@@ -371,7 +371,7 @@ class _JobsScreenState extends State<JobsScreen> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       leading: IconButton(tooltip: tr('Menu'), onPressed: () => mainNavigationScaffoldKey.currentState?.openDrawer(), icon: const Icon(Icons.menu)),
-      title: LocalizedText('Jobs & Opportunities', style: TextStyle(fontWeight: FontWeight.bold)),
+      title: LocalizedText('Jobs', style: TextStyle(fontWeight: FontWeight.bold)),
       actions: [
         PopupMenuButton<String>(
           tooltip: tr('Career tools'),
@@ -398,14 +398,6 @@ class _JobsScreenState extends State<JobsScreen> {
             SizedBox(height: 6), LocalizedText('Teaching • Research • Translation • Content • Online Classes', style: TextStyle(color: Colors.white70, fontSize: 12)),
           ])),
         SizedBox(height: 12),
-        Card(color: Colors.white, child: ListTile(
-          leading: Container(width: 44, height: 44, decoration: BoxDecoration(color: gold.withOpacity(.20), borderRadius: BorderRadius.circular(12)), child: const Icon(Icons.event_available, color: navy)),
-          title: LocalizedText('Events & Competitions', style: TextStyle(color: navy, fontWeight: FontWeight.bold)),
-          subtitle: LocalizedText('सम्मेलन • संगोष्ठी • कार्यशाला • प्रतियोगिताएँ'),
-          trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: navy),
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const EventsCompetitionsScreen())),
-        )),
-        SizedBox(height: 8),
         TextField(
           controller: _searchController,
           onChanged: (_) => setState(() {}),
@@ -611,4 +603,3 @@ bool _isRealPublicProfileValue(String? raw) {
   if (normalized == 'भारत' && value.length <= 5) return false;
   return true;
 }
-
