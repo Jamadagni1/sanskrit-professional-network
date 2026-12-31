@@ -34,14 +34,6 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
   final ScrollController _feedScrollController = ScrollController();
   bool _showFeedTopButton = false;
 
-  @override void initState() {
-    super.initState();
-    _feedScrollController.addListener(() {
-      final show = _feedScrollController.hasClients && _feedScrollController.offset > 650;
-      if (show != _showFeedTopButton && mounted) setState(() => _showFeedTopButton = show);
-    });
-  }
-
   @override void dispose() {
     _feedScrollController.dispose();
     super.dispose();
@@ -189,6 +181,10 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
   @override
   void initState() {
     super.initState();
+    _feedScrollController.addListener(() {
+      final show = _feedScrollController.hasClients && _feedScrollController.offset > 650;
+      if (show != _showFeedTopButton && mounted) setState(() => _showFeedTopButton = show);
+    });
     if (_backendFeedEnabled) {
       // Prevent the six local sample posts from flashing before live feed loads.
       posts.clear();
