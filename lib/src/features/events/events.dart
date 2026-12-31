@@ -213,8 +213,8 @@ class CommunityEventDetailScreen extends StatefulWidget {
 class _CommunityEventDetailScreenState extends State<CommunityEventDetailScreen>{
   final commentController=TextEditingController();
   List<Map<String,dynamic>> comments=[],interestedMembers=[];
-  bool loading=true,sending=false,interested=false,saved=false,liked=false;
-  int likeCount=0;
+  bool loading=true,sending=false,interested=false,saved=false,liked=false,registered=false;
+  int likeCount=0,registrationCount=0;
   String organizerHeadline='';
   String? get _uid=>Supabase.instance.client.auth.currentUser?.id;
   bool get _demo=>widget.event.id.startsWith('demo-');
