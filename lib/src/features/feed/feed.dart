@@ -31,14 +31,6 @@ class HomeFeedScreen extends StatefulWidget {
   @override State<HomeFeedScreen> createState() => _HomeFeedScreenState();
 }
 class _HomeFeedScreenState extends State<HomeFeedScreen> {
-  final ScrollController _feedScrollController = ScrollController();
-  bool _showFeedTopButton = false;
-
-  @override void dispose() {
-    _feedScrollController.dispose();
-    super.dispose();
-  }
-
 
   final Map<String, String> _translatedPostText = <String, String>{};
   final Set<String> _translatingPostIds = <String>{};
@@ -181,10 +173,6 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
   @override
   void initState() {
     super.initState();
-    _feedScrollController.addListener(() {
-      final show = _feedScrollController.hasClients && _feedScrollController.offset > 650;
-      if (show != _showFeedTopButton && mounted) setState(() => _showFeedTopButton = show);
-    });
     if (_backendFeedEnabled) {
       // Prevent the six local sample posts from flashing before live feed loads.
       posts.clear();
@@ -622,35 +610,6 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       ],
     ));
   }
-  Future<void> _showPostLikes(DemoPostData post) async {
-    final client = _feedClient;
-    if (client == null || post.id == null) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Likes देखने के लिए login करें।')));
-      return;
-    }
-    try {
-      final rows = await client.from('post_likes').select('user_id').eq('post_id', post.id!);
-      final ids = List<Map<String, dynamic>>.from(rows).map((r) => r['user_id'].toString()).toList();
-      List<Map<String, dynamic>> people = [];
-      if (ids.isNotEmpty) {
-        final profiles = await client.from('profiles').select('id,full_name,name,avatar_url').inFilter('id', ids);
-        people = List<Map<String, dynamic>>.from(profiles);
-      }
-      if (!mounted) return;
-      showModalBottomSheet<void>(context: context, showDragHandle: true, builder: (ctx) => SizedBox(
-        height: 360, child: Column(children: [
-          const Padding(padding: EdgeInsets.all(12), child: Text('People who liked this post', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
-          Expanded(child: people.isEmpty ? const Center(child: Text('No likes yet')) : ListView(children: people.map((p) => ListTile(
-            leading: CircleAvatar(backgroundImage: (p['avatar_url'] ?? '').toString().isNotEmpty ? NetworkImage(p['avatar_url'].toString()) : null, child: (p['avatar_url'] ?? '').toString().isEmpty ? const Icon(Icons.person) : null),
-            title: Text((p['full_name'] ?? p['name'] ?? 'Member').toString()),
-          )).toList())),
-        ]),
-      ));
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Likes load नहीं हुए: $e')));
-    }
-  }
-
   void _comment(DemoPostData post) {
     final c = TextEditingController();
     showModalBottomSheet(
@@ -755,7 +714,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
         Container(height: 44, width: 44, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(13)),
           child: const NotificationBellButton()),
       ])),
-      Expanded(child: Stack(children: [RefreshIndicator(onRefresh: _refreshFeed, child: ListView(controller: _feedScrollController, physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(14, 4, 14, 14), children: [
+      Expanded(child: RefreshIndicator(onRefresh: _refreshFeed, child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(14, 4, 14, 14), children: [
         Card(color: Colors.white, child: Padding(padding: const EdgeInsets.all(13), child: Column(children: [
           InkWell(onTap: () => _showCreatePost('Post'), child: Row(children: [
             CircleAvatar(radius: 22, backgroundColor: navy,
@@ -785,9 +744,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
         if (visiblePosts.isEmpty) const Padding(padding: EdgeInsets.all(28), child: Center(child: LocalizedText('इस श्रेणी में अभी कोई पोस्ट नहीं है।', style: TextStyle(color: Colors.black54))))
         else ...visiblePosts.map((post) => _postCard(post)),
         const SizedBox(height: 20),
-      ])),
-      if (_showFeedTopButton) Positioned(right: 16, bottom: 18, child: SafeArea(child: Material(elevation: 5, color: navy, shape: const CircleBorder(), child: IconButton(tooltip: 'Back to top', onPressed: () => _feedScrollController.animateTo(0, duration: const Duration(milliseconds: 450), curve: Curves.easeOutCubic), icon: const Icon(Icons.keyboard_arrow_up, color: gold, size: 26))))),
-      ])),
+      ]))),
     ])),
   );
   Widget _postCard(DemoPostData post) => Card(color: Colors.white, margin: const EdgeInsets.only(bottom: 13),
@@ -938,11 +895,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       SizedBox(height: 8),
       Text(post.tags, style: const TextStyle(color: blue, fontWeight: FontWeight.w600)),
       SizedBox(height: 5),
-      Row(children: [
-        InkWell(onTap: post.isBackend ? () => _showPostLikes(post) : null, child: Padding(padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4), child: Text('${post.likes} likes', style: const TextStyle(fontSize: 12, color: blue)))),
-        const SizedBox(width: 16),
-        InkWell(onTap: () => _comment(post), child: Padding(padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4), child: Text('${post.comments.length} comments', style: const TextStyle(fontSize: 12, color: blue)))),
-      ]),
+      LocalizedText('${post.likes} likes • ${post.comments.length} comments', style: const TextStyle(fontSize: 11, color: Colors.black54)),
       Divider(height: 18),
       Row(children: [
         Expanded(child: TextButton.icon(
@@ -956,7 +909,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
         Expanded(child: TextButton.icon(
           onPressed: () => _comment(post),
           icon: const Icon(Icons.mode_comment_outlined, size: 18),
-          label: const Text('Comment', maxLines: 1, softWrap: false, overflow: TextOverflow.visible),
+          label: LocalizedText('Comment', maxLines: 1, overflow: TextOverflow.ellipsis),
           style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 3)),
         )),
         Expanded(child: TextButton.icon(
@@ -1533,13 +1486,6 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         }
         if (!mounted) return;
         await Navigator.push(context, MaterialPageRoute(builder: (_) => const ConnectionsScreen()));
-        return;
-      }
-
-      // Official/admin broadcasts open the dedicated Official Messages inbox.
-      if (type.contains('official') || type.contains('announcement') || type.contains('broadcast')) {
-        if (!mounted) return;
-        await Navigator.push(context, MaterialPageRoute(builder: (_) => const OfficialMessagesScreen()));
         return;
       }
 
