@@ -610,6 +610,42 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       ],
     ));
   }
+  Future<void> _showPostLikes(DemoPostData post) async {
+    final client = _feedClient;
+    if (client == null || post.id == null) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Likes देखने के लिए login करें।')));
+      return;
+    }
+    try {
+      final rows = await client.from('post_likes').select('user_id,created_at')
+          .eq('post_id', post.id!).order('created_at', ascending: false);
+      final ids = List<Map<String, dynamic>>.from(rows)
+          .map((e) => e['user_id'].toString()).toSet().toList();
+      final profiles = ids.isEmpty ? <Map<String, dynamic>>[] :
+        List<Map<String, dynamic>>.from(await client.from('profiles')
+          .select('user_id,full_name,headline,avatar_url').inFilter('user_id', ids));
+      final byId = {for (final p in profiles) p['user_id'].toString(): p};
+      if (!mounted) return;
+      await showModalBottomSheet<void>(context: context, showDragHandle: true,
+        builder: (ctx) => SafeArea(child: SizedBox(height: 420, child: Column(children: [
+          const Padding(padding: EdgeInsets.all(12), child: Text('People who liked this post', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: navy))),
+          Expanded(child: ids.isEmpty ? const Center(child: Text('अभी किसी ने Like नहीं किया।')) : ListView.builder(
+            itemCount: ids.length, itemBuilder: (_, i) {
+              final p = byId[ids[i]] ?? {};
+              final avatar = p['avatar_url']?.toString() ?? '';
+              return ListTile(leading: CircleAvatar(backgroundImage: avatar.isNotEmpty ? NetworkImage(avatar) : null,
+                child: avatar.isEmpty ? const Icon(Icons.person) : null),
+                title: Text((p['full_name'] ?? 'Network Member').toString()),
+                subtitle: Text((p['headline'] ?? '').toString()));
+            })),
+        ]))));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Likes list load नहीं हुई: $e')));
+    }
+  }
+
   void _comment(DemoPostData post) {
     final c = TextEditingController();
     showModalBottomSheet(
@@ -895,7 +931,15 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       SizedBox(height: 8),
       Text(post.tags, style: const TextStyle(color: blue, fontWeight: FontWeight.w600)),
       SizedBox(height: 5),
-      LocalizedText('${post.likes} likes • ${post.comments.length} comments', style: const TextStyle(fontSize: 11, color: Colors.black54)),
+      Row(children: [
+        InkWell(onTap: () => _showPostLikes(post), child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 2),
+          child: Text('${post.likes} likes', style: const TextStyle(fontSize: 11, color: blue)))),
+        const SizedBox(width: 12),
+        InkWell(onTap: () => _comment(post), child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 2),
+          child: Text('${post.comments.length} comments', style: const TextStyle(fontSize: 11, color: blue)))),
+      ]),
       Divider(height: 18),
       Row(children: [
         Expanded(child: TextButton.icon(
