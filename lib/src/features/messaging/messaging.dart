@@ -743,6 +743,12 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
         ]),
       );
     }
+    if (type == 'video') {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: ChatInlineVideo(url: url, mine: message.mine),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: InkWell(
@@ -751,10 +757,9 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
           if (uri != null) await launchUrl(uri, mode: LaunchMode.externalApplication);
         },
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(type == 'video' ? Icons.play_circle_fill : Icons.insert_drive_file,
-            color: message.mine ? gold : navy, size: 30),
+          Icon(Icons.insert_drive_file, color: message.mine ? gold : navy, size: 30),
           const SizedBox(width: 6),
-          Flexible(child: Text(message.attachmentName ?? (type == 'video' ? 'Video' : 'Document'),
+          Flexible(child: Text(message.attachmentName ?? 'Document',
             maxLines: 2, overflow: TextOverflow.ellipsis,
             style: TextStyle(color: message.mine ? Colors.white : navy))),
         ]),
@@ -1121,4 +1126,94 @@ class _DemoChatScreenState extends State<DemoChatScreen> {
       )),
     ]),
   );
+}
+
+class ChatInlineVideo extends StatefulWidget {
+  final String url;
+  final bool mine;
+  const ChatInlineVideo({super.key, required this.url, required this.mine});
+
+  @override
+  State<ChatInlineVideo> createState() => _ChatInlineVideoState();
+}
+
+class _ChatInlineVideoState extends State<ChatInlineVideo> {
+  late final VideoPlayerController _controller;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = VideoPlayerController.networkUrl(Uri.parse(widget.url));
+    _controller.initialize().then((_) {
+      if (mounted) setState(() {});
+    }).catchError((_) {
+      if (mounted) setState(() => _failed = true);
+    });
+    _controller.addListener(_onVideoChanged);
+  }
+
+  void _onVideoChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _controller.removeListener(_onVideoChanged);
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final foreground = widget.mine ? Colors.white : navy;
+    if (_failed) {
+      return Text('Video load nahi hua', style: TextStyle(color: foreground));
+    }
+    if (!_controller.value.isInitialized) {
+      return const SizedBox(
+        width: 230, height: 145,
+        child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+      );
+    }
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        width: 250,
+        color: Colors.black,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          AspectRatio(
+            aspectRatio: _controller.value.aspectRatio > 0
+                ? _controller.value.aspectRatio : 16 / 9,
+            child: VideoPlayer(_controller),
+          ),
+          Row(children: [
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              color: Colors.white,
+              onPressed: () {
+                if (_controller.value.isPlaying) {
+                  _controller.pause();
+                } else {
+                  _controller.play();
+                }
+              },
+              icon: Icon(_controller.value.isPlaying
+                  ? Icons.pause_circle_filled : Icons.play_circle_fill),
+            ),
+            Expanded(
+              child: VideoProgressIndicator(
+                _controller, allowScrubbing: true,
+                colors: const VideoProgressColors(
+                  playedColor: gold, bufferedColor: Colors.white38,
+                  backgroundColor: Colors.white24,
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+          ]),
+        ]),
+      ),
+    );
+  }
 }
