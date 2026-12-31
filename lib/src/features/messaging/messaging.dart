@@ -320,6 +320,8 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
   final AudioRecorder _recorder = AudioRecorder();
   final AudioPlayer _audioPlayer = AudioPlayer();
   String? _playingMessageId;
+  PlatformFile? _pendingAttachment;
+  String? _pendingAttachmentType;
 
   SupabaseClient get _client => Supabase.instance.client;
   String get _conversationId => widget.chat.conversationId!;
@@ -554,6 +556,10 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
 
   Future<void> _sendMessage() async {
     if (!_connectionAllowed) return;
+    if (_pendingAttachment != null) {
+      await _uploadPendingAttachment();
+      return;
+    }
     final text = controller.text.trim();
     final user = _client.auth.currentUser;
     if (text.isEmpty || user == null || sending) return;
@@ -577,18 +583,13 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
     if (!_connectionAllowed || sending) return;
     try {
       final picked = await FilePicker.platform.pickFiles(
-        type: FileType.any,
-        allowMultiple: false,
-        withData: false,
+        type: FileType.any, allowMultiple: false, withData: false,
       );
       if (picked == null || picked.files.isEmpty) return;
       final file = picked.files.single;
-      final localPath = file.path;
-      if (localPath == null || localPath.isEmpty) {
+      if (file.path == null || file.path!.isEmpty) {
         throw Exception('File path nahi mila. Dobara select karein.');
       }
-      final user = _client.auth.currentUser;
-      if (user == null) throw Exception('Login required');
       final ext = (file.extension ?? '').toLowerCase();
       String type = 'document';
       if (['jpg', 'jpeg', 'png', 'webp', 'gif'].contains(ext)) {
@@ -601,14 +602,34 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
       if (file.size > 50 * 1024 * 1024) {
         throw Exception('File size 50 MB se kam honi chahiye.');
       }
-      setState(() => sending = true);
+      if (!mounted) return;
+      setState(() {
+        _pendingAttachment = file;
+        _pendingAttachmentType = type;
+      });
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('File select nahi hui: $e')));
+    }
+  }
+
+  Future<void> _uploadPendingAttachment() async {
+    final file = _pendingAttachment;
+    final type = _pendingAttachmentType;
+    if (file == null || type == null || sending) return;
+    final localPath = file.path;
+    final user = _client.auth.currentUser;
+    if (localPath == null || user == null) return;
+    setState(() => sending = true);
+    try {
+      final ext = (file.extension ?? '').toLowerCase();
       final safeName = file.name.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
       final storagePath = '$_conversationId/${user.id}/${DateTime.now().microsecondsSinceEpoch}_$safeName';
-      final contentType = file.extension == null ? 'application/octet-stream' : _chatMimeType(ext);
       await _client.storage.from('chat-media').upload(
-        storagePath,
-        io.File(localPath),
-        fileOptions: FileOptions(contentType: contentType, upsert: false),
+        storagePath, io.File(localPath),
+        fileOptions: FileOptions(
+          contentType: _chatMimeType(ext), upsert: false,
+        ),
       );
       await _client.from('messages').insert({
         'conversation_id': _conversationId,
@@ -617,6 +638,10 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
         'attachment_url': storagePath,
         'attachment_type': type,
         'attachment_name': file.name,
+      });
+      if (mounted) setState(() {
+        _pendingAttachment = null;
+        _pendingAttachmentType = null;
       });
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
@@ -743,12 +768,6 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
         ]),
       );
     }
-    if (type == 'video') {
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 6),
-        child: ChatInlineVideo(url: url, mine: message.mine),
-      );
-    }
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: InkWell(
@@ -757,9 +776,10 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
           if (uri != null) await launchUrl(uri, mode: LaunchMode.externalApplication);
         },
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Icons.insert_drive_file, color: message.mine ? gold : navy, size: 30),
+          Icon(type == 'video' ? Icons.play_circle_fill : Icons.insert_drive_file,
+            color: message.mine ? gold : navy, size: 30),
           const SizedBox(width: 6),
-          Flexible(child: Text(message.attachmentName ?? 'Document',
+          Flexible(child: Text(message.attachmentName ?? (type == 'video' ? 'Video' : 'Document'),
             maxLines: 2, overflow: TextOverflow.ellipsis,
             style: TextStyle(color: message.mine ? Colors.white : navy))),
         ]),
@@ -851,6 +871,19 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
                 ]),
               )));
           })),
+      if (_pendingAttachment != null)
+        Container(
+          width: double.infinity,
+          margin: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(color: gold.withOpacity(.14), borderRadius: BorderRadius.circular(10)),
+          child: Row(children: [
+            Icon(_pendingAttachmentType == 'video' ? Icons.videocam : _pendingAttachmentType == 'image' ? Icons.image : Icons.insert_drive_file, color: navy),
+            const SizedBox(width: 8),
+            Expanded(child: Text(_pendingAttachment!.name, maxLines: 1, overflow: TextOverflow.ellipsis)),
+            IconButton(tooltip: 'Remove attachment', onPressed: sending ? null : () => setState(() { _pendingAttachment = null; _pendingAttachmentType = null; }), icon: const Icon(Icons.close)),
+          ]),
+        ),
       SafeArea(top: false, child: Padding(padding: const EdgeInsets.fromLTRB(8, 7, 8, 9),
         child: Row(children: [
           IconButton(
@@ -1089,6 +1122,19 @@ class _DemoChatScreenState extends State<DemoChatScreen> {
           Expanded(child: Text(editingMessage != null ? 'Editing: ${editingMessage!.text}' : 'Replying: ${replyingTo!.text}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: navy, fontSize: 12, fontWeight: FontWeight.w600))),
           IconButton(visualDensity: VisualDensity.compact, onPressed: () => setState(() { replyingTo = null; editingMessage = null; controller.clear(); }), icon: const Icon(Icons.close, size: 18, color: navy)),
         ])),
+      if (_pendingAttachment != null)
+        Container(
+          width: double.infinity,
+          margin: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(color: gold.withOpacity(.14), borderRadius: BorderRadius.circular(10)),
+          child: Row(children: [
+            Icon(_pendingAttachmentType == 'video' ? Icons.videocam : _pendingAttachmentType == 'image' ? Icons.image : Icons.insert_drive_file, color: navy),
+            const SizedBox(width: 8),
+            Expanded(child: Text(_pendingAttachment!.name, maxLines: 1, overflow: TextOverflow.ellipsis)),
+            IconButton(tooltip: 'Remove attachment', onPressed: sending ? null : () => setState(() { _pendingAttachment = null; _pendingAttachmentType = null; }), icon: const Icon(Icons.close)),
+          ]),
+        ),
       SafeArea(top: false, child: Padding(
         padding: const EdgeInsets.fromLTRB(10, 7, 10, 9),
         child: Row(children: [
@@ -1126,94 +1172,4 @@ class _DemoChatScreenState extends State<DemoChatScreen> {
       )),
     ]),
   );
-}
-
-class ChatInlineVideo extends StatefulWidget {
-  final String url;
-  final bool mine;
-  const ChatInlineVideo({super.key, required this.url, required this.mine});
-
-  @override
-  State<ChatInlineVideo> createState() => _ChatInlineVideoState();
-}
-
-class _ChatInlineVideoState extends State<ChatInlineVideo> {
-  late final VideoPlayerController _controller;
-  bool _failed = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = VideoPlayerController.networkUrl(Uri.parse(widget.url));
-    _controller.initialize().then((_) {
-      if (mounted) setState(() {});
-    }).catchError((_) {
-      if (mounted) setState(() => _failed = true);
-    });
-    _controller.addListener(_onVideoChanged);
-  }
-
-  void _onVideoChanged() {
-    if (mounted) setState(() {});
-  }
-
-  @override
-  void dispose() {
-    _controller.removeListener(_onVideoChanged);
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final foreground = widget.mine ? Colors.white : navy;
-    if (_failed) {
-      return Text('Video load nahi hua', style: TextStyle(color: foreground));
-    }
-    if (!_controller.value.isInitialized) {
-      return const SizedBox(
-        width: 230, height: 145,
-        child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-      );
-    }
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        width: 250,
-        color: Colors.black,
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          AspectRatio(
-            aspectRatio: _controller.value.aspectRatio > 0
-                ? _controller.value.aspectRatio : 16 / 9,
-            child: VideoPlayer(_controller),
-          ),
-          Row(children: [
-            IconButton(
-              visualDensity: VisualDensity.compact,
-              color: Colors.white,
-              onPressed: () {
-                if (_controller.value.isPlaying) {
-                  _controller.pause();
-                } else {
-                  _controller.play();
-                }
-              },
-              icon: Icon(_controller.value.isPlaying
-                  ? Icons.pause_circle_filled : Icons.play_circle_fill),
-            ),
-            Expanded(
-              child: VideoProgressIndicator(
-                _controller, allowScrubbing: true,
-                colors: const VideoProgressColors(
-                  playedColor: gold, bufferedColor: Colors.white38,
-                  backgroundColor: Colors.white24,
-                ),
-              ),
-            ),
-            const SizedBox(width: 10),
-          ]),
-        ]),
-      ),
-    );
-  }
 }
