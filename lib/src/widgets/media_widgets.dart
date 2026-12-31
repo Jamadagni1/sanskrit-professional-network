@@ -295,34 +295,6 @@ class _OwnProfilePostCardState extends State<_OwnProfilePostCard> {
     } catch (e) { debugPrint('Profile post likes load failed: $e'); }
   }
 
-  Future<void> _showLikes() async {
-    final client = _client;
-    if (client == null || _id.isEmpty) { _message('Likes देखने के लिए login करें।'); return; }
-    try {
-      final rows = await client.from('post_likes').select('user_id,created_at')
-          .eq('post_id', _id).order('created_at', ascending: false);
-      final ids = List<Map<String, dynamic>>.from(rows)
-          .map((e) => e['user_id'].toString()).toSet().toList();
-      final profiles = ids.isEmpty ? <Map<String, dynamic>>[] :
-        List<Map<String, dynamic>>.from(await client.from('profiles')
-          .select('user_id,full_name,headline,avatar_url').inFilter('user_id', ids));
-      final byId = {for (final p in profiles) p['user_id'].toString(): p};
-      if (!mounted) return;
-      await showModalBottomSheet<void>(context: context, showDragHandle: true,
-        builder: (ctx) => SafeArea(child: SizedBox(height: 420, child: Column(children: [
-          const Padding(padding: EdgeInsets.all(12), child: Text('People who liked this post', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: navy))),
-          Expanded(child: ids.isEmpty ? const Center(child: Text('अभी किसी ने Like नहीं किया।')) : ListView.builder(
-            itemCount: ids.length, itemBuilder: (_, i) {
-              final p = byId[ids[i]] ?? {}; final avatar = p['avatar_url']?.toString() ?? '';
-              return ListTile(leading: CircleAvatar(backgroundImage: avatar.isNotEmpty ? NetworkImage(avatar) : null,
-                child: avatar.isEmpty ? const Icon(Icons.person) : null),
-                title: Text((p['full_name'] ?? 'Network Member').toString()),
-                subtitle: Text((p['headline'] ?? '').toString()));
-            })),
-        ]))));
-    } catch (e) { _message('Likes list load नहीं हुई: $e'); }
-  }
-
   Future<void> _toggleLike() async {
     final client = _client; final user = client?.auth.currentUser;
     if (_busy) return;
@@ -425,13 +397,10 @@ class _OwnProfilePostCardState extends State<_OwnProfilePostCard> {
         ],
         if (media.isNotEmpty) ...media.map((url) => Padding(padding: const EdgeInsets.only(top: 8), child: isVideo ? NetworkVideoPreview(url: url) : ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.network(url, width: double.infinity, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox(height: 80, child: Center(child: Icon(Icons.broken_image_outlined))))))),
         const Divider(height: 22),
-        Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
-          Expanded(child: Column(mainAxisSize: MainAxisSize.min, children: [
-            InkWell(onTap: _showLikes, child: Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Text('$_likeCount likes', style: const TextStyle(fontSize: 11, color: blue)))),
-            TextButton.icon(onPressed: _busy ? null : _toggleLike, icon: Icon(_liked ? Icons.thumb_up : Icons.thumb_up_outlined, color: _liked ? blue : Colors.black54), label: const Text('Like')),
-          ])),
-          Expanded(child: TextButton.icon(onPressed: _showComments, icon: const Icon(Icons.mode_comment_outlined), label: const Text('Comment'))),
-          TextButton.icon(onPressed: () => SharePlus.instance.share(ShareParams(text: 'Sanskrit Professional Network\n${widget.authorName}\n$_body\nपूरा पोस्ट ऐप में खोलें: sanskritnetwork://post/${Uri.encodeComponent(_id)}')), icon: const Icon(Icons.share_outlined), label: const Text('Share')),
+        Row(children: [
+          Expanded(child: TextButton.icon(onPressed: _busy ? null : _toggleLike, icon: Icon(_liked ? Icons.thumb_up : Icons.thumb_up_outlined, color: _liked ? blue : Colors.black54), label: Text(_likeCount == 0 ? 'Like' : 'Like $_likeCount', maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis), style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 2)))),
+          Expanded(child: TextButton.icon(onPressed: _showComments, icon: const Icon(Icons.mode_comment_outlined), label: const Text('Comment', maxLines: 1, softWrap: false, overflow: TextOverflow.visible), style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 2)))),
+          Expanded(child: TextButton.icon(onPressed: () => SharePlus.instance.share(ShareParams(text: 'Sanskrit Professional Network\n${widget.authorName}\n$_body\nपूरा पोस्ट ऐप में खोलें: sanskritnetwork://post/${Uri.encodeComponent(_id)}')), icon: const Icon(Icons.share_outlined), label: const Text('Share', maxLines: 1, softWrap: false), style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 2)))),
         ]),
       ])));
   }
