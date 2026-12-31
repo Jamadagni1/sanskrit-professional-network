@@ -864,8 +864,6 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
                 Flexible(child: Text(p.name, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: navy))),
                 if (p.badgeType.isNotEmpty) ...[SizedBox(width: 8), VerifiedBadge(type: p.badgeType)],
               ]),
-              const SizedBox(height: 7),
-              const SanskritLoverBadge(),
               if (p.badgeType.isNotEmpty) ...[
                 SizedBox(height: 7),
                 VerifiedBadge(type: p.badgeType, showLabel: true),
@@ -1633,8 +1631,6 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
       SizedBox(height: 10),
       Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [Flexible(child: Text(name, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: navy))), if (_designationBadge.isNotEmpty) ...[const SizedBox(width: 8), VerifiedBadge(type: _designationBadge)]]),
-        const SizedBox(height: 7),
-        const SanskritLoverBadge(),
         if (headline.trim().isNotEmpty) ...[
           SizedBox(height: 4),
           Text(headline.trim(), style: const TextStyle(fontSize: 14, color: Colors.black87)),
