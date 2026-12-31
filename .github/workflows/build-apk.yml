@@ -7,6 +7,9 @@ on:
       - main
       - master
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -320,9 +323,22 @@ jobs:
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         run: flutter build apk --release --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: sanskrit-professional-network-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
-          retention-days: 1
+      - name: Verify APK
+        run: |
+          APK="build/app/outputs/flutter-apk/app-release.apk"
+          if [ ! -s "$APK" ]; then
+            echo "APK was not created or is empty: $APK"
+            exit 1
+          fi
+          ls -lh "$APK"
+
+      - name: Upload APK to private GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="apk-build-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" \
+            build/app/outputs/flutter-apk/app-release.apk \
+            --title "APK Build ${GITHUB_RUN_NUMBER}" \
+            --notes "Automatically generated APK from commit ${GITHUB_SHA}." \
+            --target "$GITHUB_SHA"
