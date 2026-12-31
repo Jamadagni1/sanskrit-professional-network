@@ -183,6 +183,24 @@ jobs:
               path.write_text(content)
 
           print("Google Login Deep Link configured.")
+
+          # Route shared post links back into the app: sanskritnetwork://post/<post-id>
+          content = path.read_text()
+          start = content.find("<activity")
+          end = content.find("</activity>", start)
+          activity = content[start:end]
+          if 'android:scheme="sanskritnetwork"' not in activity:
+              post_filter = '''
+                  <intent-filter android:label="shared_post">
+                      <action android:name="android.intent.action.VIEW"/>
+                      <category android:name="android.intent.category.DEFAULT"/>
+                      <category android:name="android.intent.category.BROWSABLE"/>
+                      <data android:scheme="sanskritnetwork" android:host="post"/>
+                  </intent-filter>
+              '''
+              content = content[:end] + post_filter + content[end:]
+              path.write_text(content)
+          print("Shared post deep link configured.")
           PY
 
       - name: Generate Debug Keystore
@@ -307,3 +325,4 @@ jobs:
         with:
           name: sanskrit-professional-network-apk
           path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 1
