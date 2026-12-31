@@ -311,6 +311,20 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
     }
   }
 
+  Future<void> _acceptRequest(NetworkPerson p) async {
+    if(p.connectionId==null){_showConnectionMessage('Request refresh करें और फिर Accept करें।');return;}
+    final user=Supabase.instance.client.auth.currentUser;
+    if(user==null)return;
+    try{
+      final row=await Supabase.instance.client.from('connections').update({'status':'accepted','updated_at':DateTime.now().toUtc().toIso8601String()}).eq('id',p.connectionId!).eq('receiver_id',user.id).eq('status','pending').select('id,status').maybeSingle();
+      if(row==null)throw Exception('Pending request नहीं मिली।');
+      if(!mounted)return;
+      setState(()=>{p.connectionStatus='accepted',p.connected=true});
+      _showConnectionMessage('Connection request accept हो गई।');
+      await _loadSupabaseMembers();
+    }catch(e){_showConnectionMessage('Request accept नहीं हुई: $e');}
+  }
+
   Future<void> _connectionAction(NetworkPerson p) async {
     if (p.userId == null) {
       _showConnectionMessage('इस सदस्य की वास्तविक प्रोफ़ाइल उपलब्ध नहीं है।');
@@ -387,18 +401,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
           return;
         }
         if (status == 'pending') {
-          // Accept the existing incoming request instead of inserting a
-          // second row for the same pair.
-          final accepted = await client.from('connections')
-              .update({'status': 'accepted', 'updated_at': DateTime.now().toUtc().toIso8601String()})
-              .eq('id', id).eq('receiver_id', current.id).eq('status', 'pending')
-              .select('id,status').maybeSingle();
-          if (accepted == null || accepted['status'] != 'accepted') {
-            throw Exception('Request accept नहीं हुई। कृपया refresh करके दोबारा प्रयास करें।');
-          }
-          if (!mounted) return;
-          setState(() { p.connectionId = id; p.connectionStatus = 'accepted'; p.connected = true; });
-          _showConnectionMessage('Connection request accept हो गई।');
+          _showConnectionMessage('इस सदस्य की request पहले से आई हुई है। उसे Connections में जाकर Accept करें।');
           return;
         }
       }
@@ -511,7 +514,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
     if (_isRealPublicProfileValue(p.expertise)) SizedBox(height: 9), if (_isRealPublicProfileValue(p.expertise)) Row(children: [const Icon(Icons.auto_awesome_outlined, size: 15, color: blue), SizedBox(width: 6), Expanded(child: Text(p.expertise.trim(), style: const TextStyle(fontSize: 12, color: blue))) ]),
     Divider(height: 20),
     if (p.connectionStatus == 'pending_incoming' && _usingSupabase)
-      Row(children: [Expanded(child: OutlinedButton(onPressed: () => _declineRequest(p), child: const LocalizedText('Decline'))), SizedBox(width: 9), Expanded(child: FilledButton(onPressed: () => _connectionAction(p), style: FilledButton.styleFrom(backgroundColor: navy), child: const LocalizedText('Accept')))])
+      Row(children: [Expanded(child: OutlinedButton(onPressed: () => _declineRequest(p), child: const LocalizedText('Decline'))), SizedBox(width: 9), Expanded(child: FilledButton(onPressed: () => _acceptRequest(p), style: FilledButton.styleFrom(backgroundColor: navy), child: const LocalizedText('Accept')))])
     else
       Row(children: [Expanded(child: OutlinedButton.icon(onPressed: () => _followAction(p), icon: Icon(p.following ? Icons.check : Icons.add, size: 17), label: LocalizedText(p.following ? 'Following' : 'Follow'), style: OutlinedButton.styleFrom(foregroundColor: navy))), SizedBox(width: 9), Expanded(child: FilledButton.icon(onPressed: p.connectionStatus == 'accepted' ? null : () => _connectionAction(p), icon: Icon(p.connectionStatus == 'accepted' ? Icons.check : Icons.person_add_alt_1, size: 17), label: LocalizedText(p.connectionStatus == 'accepted' ? 'Connected' : p.connectionStatus == 'pending_outgoing' ? 'Request Sent' : 'Connect'), style: FilledButton.styleFrom(backgroundColor: navy)))])
   ])));
