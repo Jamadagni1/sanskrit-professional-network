@@ -793,18 +793,23 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
       ]))),
     );
     return Scaffold(
-    appBar: AppBar(title: Row(children: [
-      CircleAvatar(radius: 18, backgroundColor: widget.chat.avatarColor,
-        backgroundImage: widget.chat.avatarUrl != null && widget.chat.avatarUrl!.isNotEmpty ? NetworkImage(widget.chat.avatarUrl!) : null,
-        child: widget.chat.avatarUrl == null || widget.chat.avatarUrl!.isEmpty
-            ? Text(widget.chat.name.isEmpty ? '?' : widget.chat.name.substring(0, 1), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)) : null),
-      const SizedBox(width: 10),
-      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(widget.chat.name, style: const TextStyle(fontSize: 16, color: navy, fontWeight: FontWeight.bold)),
-        _otherOnline ? const LocalizedText('Online', style: TextStyle(fontSize: 10, color: Colors.green)) : Text(widget.chat.role, style: const TextStyle(fontSize: 10, color: Colors.black54)),
-      ])),
-      Container(width: 11, height: 11, decoration: BoxDecoration(color: _otherOnline ? Colors.green : Colors.grey, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 1.5))),
-    ])),
+    appBar: AppBar(title: InkWell(
+      borderRadius: BorderRadius.circular(24),
+      onTap: widget.chat.otherUserId == null ? null : () => _openPublicProfileFromAnywhere(
+        context, name: widget.chat.name, role: widget.chat.role, userId: widget.chat.otherUserId),
+      child: Row(children: [
+        CircleAvatar(radius: 18, backgroundColor: widget.chat.avatarColor,
+          backgroundImage: widget.chat.avatarUrl != null && widget.chat.avatarUrl!.isNotEmpty ? NetworkImage(widget.chat.avatarUrl!) : null,
+          child: widget.chat.avatarUrl == null || widget.chat.avatarUrl!.isEmpty
+              ? Text(widget.chat.name.isEmpty ? '?' : widget.chat.name.substring(0, 1), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)) : null),
+        const SizedBox(width: 10),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(widget.chat.name, style: const TextStyle(fontSize: 16, color: navy, fontWeight: FontWeight.bold)),
+          _otherOnline ? const LocalizedText('Online', style: TextStyle(fontSize: 10, color: Colors.green)) : Text(widget.chat.role, style: const TextStyle(fontSize: 10, color: Colors.black54)),
+        ])),
+        Container(width: 11, height: 11, decoration: BoxDecoration(color: _otherOnline ? Colors.green : Colors.grey, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 1.5))),
+      ]),
+    )),
     body: Column(children: [
       Container(width: double.infinity, padding: const EdgeInsets.all(8),
         color: gold.withOpacity(.15),
