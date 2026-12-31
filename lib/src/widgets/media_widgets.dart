@@ -305,7 +305,7 @@ class _OwnProfilePostCardState extends State<_OwnProfilePostCard> {
         await client.from('post_likes').delete().eq('post_id', _id).eq('user_id', user.id);
         if (mounted) setState(() { _liked = false; if (_likeCount > 0) _likeCount--; });
       } else {
-        await client.from('post_likes').upsert({'post_id': _id, 'user_id': user.id}, onConflict: 'post_id,user_id');
+        await client.from('post_likes').insert({'post_id': _id, 'user_id': user.id});
         if (mounted) setState(() { _liked = true; _likeCount++; });
       }
     } catch (e) { _message('Like update नहीं हुआ: $e'); }
@@ -400,7 +400,7 @@ class _OwnProfilePostCardState extends State<_OwnProfilePostCard> {
         Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
           TextButton.icon(onPressed: _busy ? null : _toggleLike, icon: Icon(_liked ? Icons.thumb_up : Icons.thumb_up_outlined, color: _liked ? blue : Colors.black54), label: Text(_likeCount == 0 ? 'Like' : 'Like $_likeCount')),
           TextButton.icon(onPressed: _showComments, icon: const Icon(Icons.mode_comment_outlined), label: const Text('Comment')),
-          TextButton.icon(onPressed: () => SharePlus.instance.share(ShareParams(text: 'Sanskrit Professional Network\n${widget.authorName}\n$_body\nPost ID: $_id')), icon: const Icon(Icons.share_outlined), label: const Text('Share')),
+          TextButton.icon(onPressed: () => SharePlus.instance.share(ShareParams(text: 'Sanskrit Professional Network\n${widget.authorName}\n$_body\nपूरा पोस्ट ऐप में खोलें: sanskritnetwork://post/${Uri.encodeComponent(_id)}')), icon: const Icon(Icons.share_outlined), label: const Text('Share')),
         ]),
       ])));
   }
