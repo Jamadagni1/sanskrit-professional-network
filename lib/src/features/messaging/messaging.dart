@@ -1,1655 +1,1175 @@
 part of '../../../main.dart';
 
-class DemoPostData {
-  final String name, role, tags, mediaType, mediaLabel;
-  final String? id;
-  final String? authorId;
-  final String? mediaUrl;
+class DemoChat {
+  final String name, role;
+  String lastMessage, time;
+  int unread;
+  final Color avatarColor;
+  /// Demo-only presence state; real presence requires the connected backend.
+  final bool isOnline;
+  /// Non-null only for conversations loaded from Supabase.
+  final String? conversationId;
+  final String? otherUserId;
   final String? avatarUrl;
-  final DateTime? createdAt;
-  final bool isBackend;
+  final List<ChatMessage> messages = [];
+  DemoChat(this.name, this.role, this.lastMessage, this.time, this.unread, this.avatarColor,
+      {this.isOnline = false, this.conversationId, this.otherUserId, this.avatarUrl});
+}
+class ChatMessage {
   String text;
-  int likes;
-  final List<String> comments;
-  final List<String?> commentIds;
-  final List<String?> commentAuthorIds;
-  bool liked;
-  bool saved;
-  DemoPostData({
-    required this.name, required this.role, required this.text, required this.tags,
-    this.mediaType = '', this.mediaLabel = '', this.likes = 0, this.liked = false, this.saved = false,
-    this.id, this.authorId, this.mediaUrl, this.avatarUrl, this.createdAt, this.isBackend = false,
-    List<String>? comments,
-    List<String?>? commentIds,
-    List<String?>? commentAuthorIds,
-  }) : comments = comments ?? [],
-       commentIds = commentIds ?? [],
-       commentAuthorIds = commentAuthorIds ?? [];
+  final String time;
+  final bool mine;
+  final String? id;
+  final DateTime? createdAt;
+  /// Demo receipt states: false/false = sent, true/false = delivered, true/true = read.
+  bool delivered;
+  bool read;
+  bool deletedForEveryone;
+  String? replyTo;
+  final String? attachmentUrl;
+  final String? attachmentType;
+  final String? attachmentName;
+  ChatMessage(this.text, this.time, this.mine,
+      {this.delivered = false, this.read = false,
+      this.deletedForEveryone = false, this.replyTo, this.id, this.createdAt,
+      this.attachmentUrl, this.attachmentType, this.attachmentName});
 }
-class HomeFeedScreen extends StatefulWidget {
-  const HomeFeedScreen({super.key});
-  @override State<HomeFeedScreen> createState() => _HomeFeedScreenState();
+class MessagesScreen extends StatefulWidget {
+  const MessagesScreen({super.key});
+  @override State<MessagesScreen> createState() => _MessagesScreenState();
 }
-class _HomeFeedScreenState extends State<HomeFeedScreen> {
-  final ScrollController _feedScrollController = ScrollController();
-  bool _showFeedTopButton = false;
+class _MessagesScreenState extends State<MessagesScreen> {
+  String query = '';
+  bool loading = false;
+  String? loadError;
+  List<DemoChat> liveChats = [];
+  final List<DemoChat> demoChats = <DemoChat>[];
 
-  @override void dispose() {
-    _feedScrollController.dispose();
-    super.dispose();
-  }
+  bool get _hasLiveSession =>
+      SupabaseConfig.isConfigured && Supabase.instance.client.auth.currentUser != null;
+  List<DemoChat> get chats => _hasLiveSession ? liveChats : <DemoChat>[];
 
-
-  final Map<String, String> _translatedPostText = <String, String>{};
-  final Set<String> _translatingPostIds = <String>{};
-  final Map<String, String> _translationTargets = <String, String>{};
-
-  static const Map<String, String> _translationLanguages = {
-    'English': 'en-IN', 'हिन्दी': 'hi-IN', 'संस्कृतम्': 'sa-IN',
-    'বাংলা': 'bn-IN', 'ગુજરાતી': 'gu-IN', 'मराठी': 'mr-IN',
-    'தமிழ்': 'ta-IN', 'తెలుగు': 'te-IN', 'ಕನ್ನಡ': 'kn-IN',
-    'മലയാളം': 'ml-IN', 'ਪੰਜਾਬੀ': 'pa-IN', 'ଓଡ଼ିଆ': 'od-IN',
-    'অসমীয়া': 'as-IN', 'اردو': 'ur-IN', 'नेपाली': 'ne-IN',
-    'मैथिली': 'mai-IN', 'कोंकणी': 'kok-IN', 'डोगरी': 'doi-IN',
-    'কাশ্মীরি': 'ks-IN', 'سنڌي': 'sd-IN', 'संथाली': 'sat-IN',
-    'बड़ो': 'brx-IN', 'মণিপুরী': 'mni-IN',
-  };
-
-  String _postTranslationKey(DemoPostData post) =>
-      post.id ?? 'local-${post.name}-${post.text.hashCode}';
-
-  String _defaultTargetLanguageCode() =>
-      appLanguage.value.toLowerCase().contains('english') ? 'en-IN' : 'hi-IN';
-
-  Future<void> _choosePostTranslation(DemoPostData post) async {
-    final key = _postTranslationKey(post);
-    String sourceCode = RegExp(r'[A-Za-z]').hasMatch(post.text) ? 'en-IN' : 'hi-IN';
-    String targetCode = _defaultTargetLanguageCode();
-    if (sourceCode == targetCode) targetCode = targetCode == 'en-IN' ? 'hi-IN' : 'en-IN';
-
-    final sourceChoice = ValueNotifier<String>(sourceCode);
-    final targetChoice = ValueNotifier<String>(targetCode);
-    final selected = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Translate post / पोस्ट का अनुवाद'),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Align(alignment: Alignment.centerLeft, child: Text('From / किस भाषा से')),
-          const SizedBox(height: 5),
-          ValueListenableBuilder<String>(
-            valueListenable: sourceChoice,
-            builder: (_, value, __) => DropdownButtonFormField<String>(
-              value: value, isExpanded: true,
-              items: _translationLanguages.entries.map((e) =>
-                DropdownMenuItem(value: e.value, child: Text(e.key))).toList(),
-              onChanged: (v) { if (v != null) sourceChoice.value = v; },
-            ),
-          ),
-          const SizedBox(height: 12),
-          const Align(alignment: Alignment.centerLeft, child: Text('To / किस भाषा में')),
-          const SizedBox(height: 5),
-          ValueListenableBuilder<String>(
-            valueListenable: targetChoice,
-            builder: (_, value, __) => DropdownButtonFormField<String>(
-              value: value, isExpanded: true,
-              items: _translationLanguages.entries.map((e) =>
-                DropdownMenuItem(value: e.value, child: Text(e.key))).toList(),
-              onChanged: (v) { if (v != null) targetChoice.value = v; },
-            ),
-          ),
-          const SizedBox(height: 10),
-          const Text('Up to 2,000 characters per request.',
-            style: TextStyle(fontSize: 12, color: Colors.black54)),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
-          ElevatedButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Translate')),
-        ],
-      ),
-    );
-
-    if (selected != true || !mounted) return;
-    final source = sourceChoice.value;
-    final target = targetChoice.value;
-    if (source == target) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Choose two different languages.')));
-      return;
-    }
-    final input = post.text.trim();
-    if (input.isEmpty) return;
-    if (input.length > 2000) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Post is over 2,000 characters. Please use shorter text.')));
-      return;
-    }
-    final client = Supabase.instance.client;
-    if (!SupabaseConfig.isConfigured || client.auth.currentSession == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please sign in to translate posts. / अनुवाद के लिए लॉगिन करें।')));
-      return;
-    }
-
-    setState(() => _translatingPostIds.add(key));
-    try {
-      final response = await client.functions.invoke('translate-post', body: {
-        'input': input,
-        'source_language_code': source,
-        'target_language_code': target,
-      });
-      final data = response.data;
-      final translated = data is Map ? data['translated_text']?.toString() : null;
-      if (response.status < 200 || response.status >= 300 || translated == null || translated.isEmpty) {
-        throw Exception('Translation service returned an invalid response.');
-      }
-      if (!mounted) return;
-      String targetLabel = 'Translation';
-      for (final entry in _translationLanguages.entries) {
-        if (entry.value == target) { targetLabel = entry.key; break; }
-      }
-      setState(() {
-        _translatedPostText[key] = translated;
-        _translationTargets[key] = targetLabel;
-      });
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Translation failed: ${e.toString().replaceFirst('Exception: ', '')}')));
-      debugPrint('Sarvam translation error: $e');
-    } finally {
-      if (mounted) setState(() => _translatingPostIds.remove(key));
-    }
-  }
-
-  void _hidePostTranslation(DemoPostData post) {
-    final key = _postTranslationKey(post);
-    setState(() {
-      _translatedPostText.remove(key);
-      _translationTargets.remove(key);
-    });
-  }
-
-  String feedFilter = 'सभी';
-  bool _feedLoading = false;
-  String? _feedError;
-  String? _composerAvatarUrl;
-  bool _composerAvatarLoading = false;
-  SupabaseClient? get _feedClient =>
-      SupabaseConfig.isConfigured ? Supabase.instance.client : null;
-  User? get _feedUser => _feedClient?.auth.currentUser;
-  bool get _backendFeedEnabled => _feedUser != null;
-
-  @override
-  void initState() {
+  @override void initState() {
     super.initState();
-    _feedScrollController.addListener(() {
-      final show = _feedScrollController.hasClients && _feedScrollController.offset > 650;
-      if (show != _showFeedTopButton && mounted) setState(() => _showFeedTopButton = show);
-    });
-    if (_backendFeedEnabled) {
-      // Prevent the six local sample posts from flashing before live feed loads.
-      posts.clear();
-    }
-    _loadComposerProfilePhoto();
-    if (_backendFeedEnabled) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _loadBackendFeed());
-    }
+    if (_hasLiveSession) _loadLiveChats();
   }
 
-  Future<void> _loadComposerProfilePhoto() async {
-    final client = _feedClient;
-    final user = _feedUser;
-    if (client == null || user == null) return;
-    if (mounted) setState(() => _composerAvatarLoading = true);
+  Future<void> _loadLiveChats() async {
+    final client = Supabase.instance.client;
+    final user = client.auth.currentUser;
+    if (user == null) return;
+    setState(() { loading = true; loadError = null; });
     try {
-      final row = await client.from('profiles')
-          .select('avatar_url')
-          .eq('user_id', user.id)
-          .maybeSingle();
-      if (!mounted) return;
-      setState(() {
-        _composerAvatarUrl = row?['avatar_url']?.toString();
-        _composerAvatarLoading = false;
-      });
-    } catch (e) {
-      debugPrint('Composer profile photo load error: $e');
-      if (mounted) setState(() => _composerAvatarLoading = false);
-    }
-  }
-
-  Future<void> _loadBackendFeed() async {
-    final client = _feedClient;
-    final user = _feedUser;
-    if (client == null || user == null) return;
-    if (mounted) setState(() { _feedLoading = true; _feedError = null; });
-    try {
-      final rawPosts = await client.from('posts').select(
-        'id,author_id,body,post_type,media_urls,created_at'
-      )
-       .neq('visibility', 'private')
-       .order('created_at', ascending: false)
-       .limit(100);
-
-      final postRows = List<Map<String, dynamic>>.from(rawPosts);
-      if (postRows.isEmpty) {
-        if (mounted) setState(() { posts.clear(); _feedLoading = false; });
-        return;
-      }
-
-      final postIds = postRows.map((e) => e['id'].toString()).toList();
-      final authorIds = postRows.map((e) => e['author_id'].toString()).toSet().toList();
-      final rawProfiles = await client.from('profiles').select(
-        'user_id,full_name,role,headline,institution,avatar_url'
-      ).inFilter('user_id', authorIds);
-      final profiles = <String, Map<String, dynamic>>{
-        for (final row in List<Map<String, dynamic>>.from(rawProfiles))
-          row['user_id'].toString(): row,
-      };
-
-      final rawComments = await client.from('post_comments').select(
-        'id,post_id,author_id,body'
-      ).inFilter('post_id', postIds).order('created_at');
-      final commentRows = List<Map<String, dynamic>>.from(rawComments);
-      final commentAuthorIds = commentRows.map((e) => e['author_id'].toString()).toSet().toList();
-      final commentProfiles = commentAuthorIds.isEmpty ? <String, Map<String, dynamic>>{} :
-        <String, Map<String, dynamic>>{
-          for (final row in List<Map<String, dynamic>>.from(await client.from('profiles')
-            .select('user_id,full_name').inFilter('user_id', commentAuthorIds)))
-            row['user_id'].toString(): row,
-        };
-
-      final rawLikes = await client.from('post_likes').select('post_id,user_id')
-        .inFilter('post_id', postIds);
-      final likeRows = List<Map<String, dynamic>>.from(rawLikes);
-      final rawSaved = await client.from('saved_posts').select('post_id')
-        .eq('user_id', user.id).inFilter('post_id', postIds);
-      final savedIds = List<Map<String, dynamic>>.from(rawSaved)
-        .map((e) => e['post_id'].toString()).toSet();
-
-      final loaded = <DemoPostData>[];
-      for (final row in postRows) {
-        final id = row['id'].toString();
-        final authorId = row['author_id'].toString();
-        final profile = profiles[authorId] ?? {};
-        final ownComments = commentRows.where((e) => e['post_id'].toString() == id);
-        final ownCommentRows = ownComments.toList();
-        final comments = ownCommentRows.map((e) {
-          final cp = commentProfiles[e['author_id'].toString()] ?? {};
-          final name = (cp['full_name'] ?? 'Member').toString();
-          return '$name: ${(e['body'] ?? '').toString()}';
-        }).toList();
-        final commentIds = ownCommentRows.map<String?>((e) => e['id']?.toString()).toList();
-        final commentAuthorIds = ownCommentRows.map<String?>((e) => e['author_id']?.toString()).toList();
-        final ownLikes = likeRows.where((e) => e['post_id'].toString() == id);
-        final liked = ownLikes.any((e) => e['user_id'].toString() == user.id);
-        final mediaUrls = List<String>.from(row['media_urls'] ?? const []);
-        final postType = (row['post_type'] ?? 'text').toString();
-        loaded.add(DemoPostData(
-          id: id, authorId: authorId, mediaUrl: mediaUrls.isNotEmpty ? mediaUrls.first : null,
-          createdAt: DateTime.tryParse(row['created_at']?.toString() ?? '')?.toLocal(),
-          isBackend: true,
-          name: (profile['full_name'] ?? 'Sanskrit Member').toString(),
-          role: (profile['headline'] ?? profile['institution'] ?? profile['role'] ?? 'Community Member').toString(),
+      final memberships = await client.from('conversation_members')
+          .select('conversation_id')
+          .eq('user_id', user.id);
+      final loaded = <DemoChat>[];
+      for (final membership in memberships) {
+        final conversationId = membership['conversation_id'] as String;
+        // Opening the Messages inbox confirms that incoming messages reached this account.
+        try {
+          await client.rpc('mark_conversation_messages_delivered', params: {
+            'p_conversation_id': conversationId,
+          });
+        } catch (e) {
+          debugPrint('Delivered receipt update failed: $e');
+        }
+        final members = await client.from('conversation_members')
+            .select('user_id, profiles(full_name,headline,institution,last_seen_at,avatar_url)')
+            .eq('conversation_id', conversationId);
+        final other = members.firstWhere(
+          (m) => m['user_id'] != user.id,
+          orElse: () => <String, dynamic>{},
+        );
+        if (other.isEmpty) continue;
+        final profile = other['profiles'] as Map<String, dynamic>? ?? {};
+        final name = (profile['full_name'] as String?)?.trim();
+        final role = [
+          (profile['headline'] as String?)?.trim() ?? '',
+          (profile['institution'] as String?)?.trim() ?? '',
+        ].where((v) => v.isNotEmpty).join(' • ');
+        final messageRows = await client.from('messages')
+            .select('body,created_at,sender_id,attachment_type,attachment_name')
+            .eq('conversation_id', conversationId)
+            .order('created_at', ascending: false)
+            .limit(1);
+        final last = messageRows.isEmpty ? null : messageRows.first;
+        final lastText = last == null ? 'नई बातचीत शुरू करें' : (last['attachment_type'] == 'audio' ? '🎤 Voice message' : (last['attachment_type'] != null ? '📎 ${last['attachment_name'] ?? 'Attachment'}' : (last['body'] as String? ?? '')));
+        final time = last == null ? '' : _chatTime(last['created_at'] as String?);
+        final lastSeen = DateTime.tryParse(profile['last_seen_at']?.toString() ?? '')?.toUtc();
+        final online = lastSeen != null && DateTime.now().toUtc().difference(lastSeen).inSeconds <= 65;
+        loaded.add(DemoChat(
+          name?.isNotEmpty == true ? name! : 'Sanskrit Network Member',
+          role.isEmpty ? 'सदस्य' : role,
+          lastText, time, 0, const Color(0xFF315A86),
+          isOnline: online,
+          conversationId: conversationId,
+          otherUserId: other['user_id'] as String?,
           avatarUrl: profile['avatar_url']?.toString(),
-          text: (row['body'] ?? '').toString(),
-          tags: '#Sanskrit #Community',
-          mediaType: mediaUrls.isNotEmpty ? postType : '',
-          mediaLabel: mediaUrls.isNotEmpty ? Uri.decodeComponent(mediaUrls.first.split('/').last.split('?').first) : '',
-          likes: ownLikes.length, liked: liked, saved: savedIds.contains(id),
-          comments: comments, commentIds: commentIds, commentAuthorIds: commentAuthorIds,
         ));
       }
-      if (mounted) setState(() {
-        posts
-          ..clear()
-          ..addAll(loaded);
-        _feedLoading = false;
-      });
+      loaded.sort((a, b) => b.time.compareTo(a.time));
+      if (mounted) setState(() { liveChats = loaded; loading = false; });
     } catch (e) {
-      if (mounted) setState(() {
-        _feedError = 'Feed load nahi ho saka: $e';
-        _feedLoading = false;
-      });
+      if (mounted) setState(() { loading = false; loadError = e.toString(); });
     }
   }
 
-  Future<void> _toggleBackendLike(DemoPostData post) async {
-    final client = _feedClient;
-    final user = _feedUser;
-    if (client == null || user == null || post.id == null) return;
+  String _chatTime(String? value) {
+    if (value == null) return '';
+    final date = DateTime.tryParse(value)?.toLocal();
+    if (date == null) return '';
+    final now = DateTime.now();
+    if (date.year == now.year && date.month == now.month && date.day == now.day) {
+      return TimeOfDay.fromDateTime(date).format(context);
+    }
+    return '${date.day}/${date.month}';
+  }
+
+  Future<void> _startNewChat() async {
+    final client = Supabase.instance.client;
+    final user = client.auth.currentUser;
+    if (user == null) return;
     try {
-      if (post.liked) {
-        await client.from('post_likes').delete()
-          .eq('post_id', post.id!).eq('user_id', user.id);
-        if (mounted) setState(() { post.liked = false; post.likes = post.likes > 0 ? post.likes - 1 : 0; });
-      } else {
-        await client.from('post_likes').insert({'post_id': post.id, 'user_id': user.id});
-        if (mounted) setState(() { post.liked = true; post.likes += 1; });
-      }
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Like update nahi hua: $e')));
-    }
-  }
-
-  Future<void> _toggleBackendSave(DemoPostData post) async {
-    final client = _feedClient;
-    final user = _feedUser;
-    if (client == null || user == null || post.id == null) return;
-    try {
-      if (post.saved) {
-        await client.from('saved_posts').delete()
-          .eq('post_id', post.id!).eq('user_id', user.id);
-      } else {
-        await client.from('saved_posts').insert({'post_id': post.id, 'user_id': user.id});
-      }
-      if (mounted) setState(() => post.saved = !post.saved);
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Save update nahi hua: $e')));
-    }
-  }
-  final Set<DemoPostData> _expandedPosts = <DemoPostData>{};
-  final List<DemoPostData> posts = <DemoPostData>[];
-  List<DemoPostData> get visiblePosts {
-    switch (feedFilter) {
-      case 'लेख':
-        return posts.where((p) => p.mediaType == 'document' || p.tags.toLowerCase().contains('लेख')).toList();
-      case 'कार्यक्रम':
-        return posts.where((p) => p.mediaType == 'event').toList();
-      case 'वीडियो':
-        return posts.where((p) => p.mediaType == 'video').toList();
-      case 'फोटो':
-        return posts.where((p) => p.mediaType == 'photo').toList();
-      default:
-        return posts;
-    }
-  }
-  Future<void> _refreshFeed() async {
-    if (_backendFeedEnabled) {
-      await _loadBackendFeed();
-    } else {
-      await Future.delayed(const Duration(milliseconds: 250));
-      if (mounted) setState(() {});
-    }
-  }
-  void _openSearch() => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProfessionalSearchScreen()));
-  void _showNotifications() {
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => const NotificationsScreen()),
-    );
-  }
-  void _showCreatePost(String type) {
-    final textController = TextEditingController();
-    String media = type == 'Photo' ? 'photo' : type == 'Video' ? 'video' : type == 'Event' ? 'event' : '';
-    String mediaLabel = media == 'photo' ? 'Photo' : media == 'video' ? 'Video' : media == 'event' ? 'Event' : '';
-    Uint8List? selectedBytes;
-    String? selectedFileName;
-    String? selectedMimeType;
-    bool uploading = false;
-
-    Future<void> chooseAttachment(StateSetter modalSetState, String kind) async {
-      try {
-        if (kind == 'photo') {
-          final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 85, maxWidth: 2200);
-          if (picked == null) return;
-          final bytes = await picked.readAsBytes();
-          modalSetState(() {
-            media = 'photo'; selectedBytes = bytes; selectedFileName = picked.name;
-            selectedMimeType = _mimeForName(picked.name, fallback: 'image/jpeg'); mediaLabel = picked.name;
-          });
-        } else if (kind == 'video') {
-          final picked = await ImagePicker().pickVideo(source: ImageSource.gallery, maxDuration: const Duration(minutes: 5));
-          if (picked == null) return;
-          final bytes = await picked.readAsBytes();
-          if (bytes.length > 20 * 1024 * 1024) throw Exception('Video 20 MB se chhota hona chahiye.');
-          modalSetState(() {
-            media = 'video'; selectedBytes = bytes; selectedFileName = picked.name;
-            selectedMimeType = _mimeForName(picked.name, fallback: 'video/mp4'); mediaLabel = picked.name;
-          });
-        } else if (kind == 'document') {
-          final result = await FilePicker.platform.pickFiles(
-            type: FileType.custom, allowedExtensions: ['pdf', 'doc', 'docx'], withData: true,
-          );
-          if (result == null || result.files.isEmpty) return;
-          final file = result.files.single;
-          final bytes = file.bytes;
-          if (bytes == null) throw Exception('File read nahi ho payi. Dobara select karein.');
-          if (bytes.length > 20 * 1024 * 1024) throw Exception('Document 20 MB se chhota hona chahiye.');
-          modalSetState(() {
-            media = 'document'; selectedBytes = bytes; selectedFileName = file.name;
-            selectedMimeType = _mimeForName(file.name, fallback: 'application/pdf'); mediaLabel = file.name;
-          });
-        }
-      } catch (e) {
-        if (mounted) ScaffoldMessenger.of(this.context).showSnackBar(SnackBar(content: Text('File select nahi hui: $e')));
-      }
-    }
-
-    showModalBottomSheet(
-      context: context, isScrollControlled: true, backgroundColor: Colors.white,
-      builder: (sheetContext) => StatefulBuilder(builder: (context, modalSetState) => Padding(
-        padding: EdgeInsets.fromLTRB(18, 20, 18, MediaQuery.of(context).viewInsets.bottom + 18),
-        child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [Expanded(child: LocalizedText('नई पोस्ट बनाएँ', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: navy))), IconButton(onPressed: uploading ? null : () => Navigator.pop(sheetContext), icon: const Icon(Icons.close))]),
-          SizedBox(height: 10),
-          TextField(controller: textController, autofocus: true, minLines: 3, maxLines: 6,
-            decoration: InputDecoration(hintText: tr('आज आप क्या साझा करना चाहेंगे?'), alignLabelWithHint: true)),
-          SizedBox(height: 12),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            _mediaChoice('Photo', Icons.photo, 'photo', media, (v) => chooseAttachment(modalSetState, v)),
-            _mediaChoice('Video', Icons.videocam, 'video', media, (v) => chooseAttachment(modalSetState, v)),
-            _mediaChoice('Event', Icons.event, 'event', media, (v) => modalSetState(() { media = v; selectedBytes = null; selectedFileName = null; mediaLabel = 'Event'; })),
-            _mediaChoice('Document', Icons.picture_as_pdf, 'document', media, (v) => chooseAttachment(modalSetState, v)),
-          ]),
-          if (selectedFileName != null) Container(width: double.infinity, margin: const EdgeInsets.only(top: 12), padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: cream, borderRadius: BorderRadius.circular(12), border: Border.all(color: gold)),
-            child: Row(children: [Icon(media == 'video' ? Icons.video_file : media == 'photo' ? Icons.image : Icons.picture_as_pdf, color: blue, size: 28), SizedBox(width: 10), Expanded(child: Text(selectedFileName!, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: navy, fontWeight: FontWeight.w600))), IconButton(onPressed: () => modalSetState(() { selectedBytes = null; selectedFileName = null; selectedMimeType = null; }), icon: const Icon(Icons.close))])),
-          if (_backendFeedEnabled) const Padding(padding: EdgeInsets.only(top: 8), child: Text('Photo, video aur PDF/DOC/DOCX file Supabase Storage mein upload hongi. 20 MB tak.', style: TextStyle(fontSize: 11, color: Colors.black54))),
-          SizedBox(height: 15),
-          SizedBox(width: double.infinity, child: FilledButton.icon(
-            style: FilledButton.styleFrom(backgroundColor: navy),
-            icon: uploading ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.send),
-            label: Text(uploading ? 'Uploading...' : 'Share Post'),
-            onPressed: uploading ? null : () async {
-              final body = textController.text.trim();
-              if (body.isEmpty && selectedBytes == null && media != 'event') {
-                ScaffoldMessenger.of(this.context).showSnackBar(const SnackBar(content: LocalizedText('पोस्ट में कुछ लिखें या attachment चुनें।')));
-                return;
-              }
-              final client = _feedClient;
-              final user = _feedUser;
-              if (client != null && user != null) {
-                if (media.isNotEmpty && media != 'event' && selectedBytes == null) {
-                  ScaffoldMessenger.of(this.context).showSnackBar(const SnackBar(content: Text('Pehle file select karein.')));
-                  return;
-                }
-                String? uploadedPath;
-                try {
-                  modalSetState(() => uploading = true);
-                  final List<String> mediaUrls = [];
-                  if (selectedBytes != null && selectedFileName != null) {
-                    final safeName = selectedFileName!.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
-                    uploadedPath = '${user.id}/posts/${DateTime.now().microsecondsSinceEpoch}_$safeName';
-                    await client.storage.from('post-media').uploadBinary(
-                      uploadedPath!, selectedBytes!,
-                      fileOptions: FileOptions(contentType: selectedMimeType ?? 'application/octet-stream', upsert: false),
-                    );
-                    mediaUrls.add(client.storage.from('post-media').getPublicUrl(uploadedPath!));
-                  }
-                  final postType = media.isEmpty || media == 'event' ? 'text' : media;
-                  await client.from('posts').insert({
-                    'author_id': user.id,
-                    'body': body,
-                    'post_type': postType,
-                    'media_urls': mediaUrls,
-                    'visibility': 'public',
-                  });
-                  if (!mounted) return;
-                  Navigator.pop(sheetContext);
-                  await _loadBackendFeed();
-                  ScaffoldMessenger.of(this.context).showSnackBar(const SnackBar(content: Text('Aapki post successfully publish ho gayi.')));
-                } catch (e) {
-                  if (uploadedPath != null) {
-                    try { await client.storage.from('post-media').remove([uploadedPath!]); } catch (_) {}
-                  }
-                  if (mounted) ScaffoldMessenger.of(this.context).showSnackBar(SnackBar(content: Text('Post/upload nahi hua: $e')));
-                } finally {
-                  if (mounted && sheetContext.mounted) modalSetState(() => uploading = false);
-                }
-                return;
-              }
-              ScaffoldMessenger.of(this.context).showSnackBar(
-                const SnackBar(content: Text('पोस्ट publish करने के लिए login और Supabase connection आवश्यक है।')),
-              );
-            },
-          )),
-        ])),
-      )),
-    ).whenComplete(textController.dispose);
-  }
-  String _mimeForName(String name, {required String fallback}) {
-    switch (name.split('.').last.toLowerCase()) {
-      case 'jpg': case 'jpeg': return 'image/jpeg';
-      case 'png': return 'image/png';
-      case 'webp': return 'image/webp';
-      case 'mp4': return 'video/mp4';
-      case 'pdf': return 'application/pdf';
-      case 'doc': return 'application/msword';
-      case 'docx': return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-      default: return fallback;
-    }
-  }
-  Widget _mediaChoice(String label, IconData icon, String value, String selected, ValueChanged<String> onTap) =>
-    OutlinedButton.icon(onPressed: () => onTap(value), icon: Icon(icon, size: 18), label: Text(label),
-      style: OutlinedButton.styleFrom(foregroundColor: selected == value ? Colors.white : navy,
-        backgroundColor: selected == value ? navy : Colors.white));
-  void _editPost(DemoPostData post) {
-    final controller = TextEditingController(text: post.text);
-    showDialog(context: context, builder: (ctx) => AlertDialog(
-      title: LocalizedText('Edit Post'),
-      content: TextField(controller: controller, minLines: 3, maxLines: 6, decoration: InputDecoration(hintText: tr('पोस्ट अपडेट करें...'))),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx), child: LocalizedText('Cancel')),
-        FilledButton(onPressed: () {
-          final updatedText = controller.text.trim();
-          if (updatedText.isNotEmpty) {
-            if (post.isBackend && post.id != null) {
-              _feedClient?.from('posts').update({'body': updatedText, 'updated_at': DateTime.now().toUtc().toIso8601String()})
-                .eq('id', post.id!).then((_) {
-                  if (mounted) setState(() => post.text = updatedText);
-                }).catchError((e) {
-                  if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Post update nahi hui: $e')));
-                });
-            } else {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('यह पोस्ट Supabase पर उपलब्ध नहीं है; कोई local बदलाव नहीं किया गया।')),
-              );
-            }
-          }
-          Navigator.pop(ctx);
-        }, child: LocalizedText('Save')),
-      ],
-    )).whenComplete(controller.dispose);
-  }
-  void _editComment(DemoPostData post, int index) {
-    if (index >= post.comments.length) return;
-    final current = post.comments[index];
-    final backendComment = post.isBackend && index < post.commentIds.length && post.commentIds[index] != null;
-    final user = _feedUser;
-    if (backendComment && (user == null || post.commentAuthorIds[index] != user.id)) return;
-    final prefix = current.contains(': ') ? current.substring(0, current.indexOf(': ') + 2) : '';
-    final controller = TextEditingController(text: prefix.isEmpty ? current : current.substring(prefix.length));
-    showDialog(context: context, builder: (ctx) => AlertDialog(
-      title: LocalizedText('Edit comment'),
-      content: TextField(controller: controller, autofocus: true, minLines: 1, maxLines: 4),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx), child: LocalizedText('Cancel')),
-        FilledButton(onPressed: () async {
-          final value = controller.text.trim();
-          if (value.isEmpty) return;
-          try {
-            if (backendComment) {
-              final saved = await _feedClient!.from('post_comments').update({
-                'body': value,
-              }).eq('id', post.commentIds[index]!).eq('author_id', user!.id)
-                .select('id').maybeSingle();
-              if (saved == null) throw Exception('Permission denied or comment not found.');
-              if (!mounted) return;
-              setState(() => post.comments[index] = value);
-              await _loadBackendFeed();
-            } else {
-              setState(() => post.comments[index] = '$prefix$value');
-            }
-            if (ctx.mounted) Navigator.pop(ctx);
-          } catch (e) {
-            if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('Comment update nahi hua: $e')));
-          }
-        }, child: LocalizedText('Save')),
-      ],
-    )).whenComplete(controller.dispose);
-  }
-
-  void _deleteComment(DemoPostData post, int index) {
-    if (index >= post.comments.length) return;
-    final backendComment = post.isBackend && index < post.commentIds.length && post.commentIds[index] != null;
-    final user = _feedUser;
-    if (backendComment && (user == null || post.commentAuthorIds[index] != user.id)) return;
-    showDialog(context: context, builder: (ctx) => AlertDialog(
-      title: LocalizedText('Delete comment?'),
-      content: LocalizedText('यह comment हट जाएगा।'),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx), child: LocalizedText('Cancel')),
-        FilledButton(onPressed: () async {
-          try {
-            if (backendComment) {
-              await _feedClient!.from('post_comments').delete()
-                .eq('id', post.commentIds[index]!).eq('author_id', user!.id);
-              if (!mounted) return;
-              await _loadBackendFeed();
-            } else {
-              setState(() {
-                post.comments.removeAt(index);
-                if (index < post.commentIds.length) post.commentIds.removeAt(index);
-                if (index < post.commentAuthorIds.length) post.commentAuthorIds.removeAt(index);
-              });
-            }
-            if (ctx.mounted) Navigator.pop(ctx);
-          } catch (e) {
-            if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('Comment delete nahi hua: $e')));
-          }
-        }, child: LocalizedText('Delete')),
-      ],
-    ));
-  }
-  void _comment(DemoPostData post) {
-    final c = TextEditingController();
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (ctx) => DraggableScrollableSheet(
-        expand: false,
-        initialChildSize: .78,
-        minChildSize: .45,
-        maxChildSize: .95,
-        builder: (sheetContext, scrollController) => StatefulBuilder(
-          builder: (sheetContext, refreshSheet) => Column(
-            children: [
-              const Padding(
-                padding: EdgeInsets.fromLTRB(16, 8, 16, 10),
-                child: Align(alignment: Alignment.centerLeft,
-                  child: Text('Comments', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: navy))),
-              ),
-              const Divider(height: 1),
-              Expanded(child: post.comments.isEmpty
-                ? const Center(child: Text('अभी कोई comment नहीं है। पहले comment करें।'))
-                : ListView.builder(
-                    controller: scrollController,
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    itemCount: post.comments.length,
-                    itemBuilder: (_, index) => ListTile(
-                      dense: false,
-                      leading: const CircleAvatar(child: Icon(Icons.person, size: 18)),
-                      title: Text(post.comments[index]),
-                      trailing: (post.isBackend
-                        ? (index < post.commentAuthorIds.length && post.commentAuthorIds[index] == _feedUser?.id)
-                        : post.comments[index].startsWith('आप: '))
-                        ? PopupMenuButton<String>(
-                            onSelected: (value) {
-                              if (value == 'edit') _editComment(post, index);
-                              if (value == 'delete') _deleteComment(post, index);
-                              refreshSheet(() {});
-                            },
-                            itemBuilder: (_) => const [
-                              PopupMenuItem(value: 'edit', child: Text('Edit comment')),
-                              PopupMenuItem(value: 'delete', child: Text('Delete comment')),
-                            ],
-                          ) : null,
-                    ),
-                  )),
-              const Divider(height: 1),
-              Padding(
-                padding: EdgeInsets.fromLTRB(12, 8, 12, MediaQuery.of(ctx).viewInsets.bottom + 10),
-                child: Row(children: [
-                  Expanded(child: TextField(
-                    controller: c,
-                    minLines: 1,
-                    maxLines: 4,
-                    decoration: const InputDecoration(hintText: 'अपना comment लिखें...', isDense: true),
-                  )),
-                  const SizedBox(width: 8),
-                  IconButton.filled(
-                    style: IconButton.styleFrom(backgroundColor: navy, foregroundColor: gold),
-                    onPressed: () async {
-                      final body = c.text.trim();
-                      if (body.isEmpty) return;
-                      final client = _feedClient;
-                      final user = _feedUser;
-                      if (client != null && user != null && post.id != null) {
-                        try {
-                          await client.from('post_comments').insert({'post_id': post.id, 'author_id': user.id, 'body': body});
-                          if (mounted) {
-                            Navigator.pop(ctx);
-                            await _loadBackendFeed();
-                          }
-                        } catch (e) {
-                          if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Comment nahi bheja ja saka: $e')));
-                        }
-                      } else {
-                        setState(() { post.comments.add('आप: $body'); post.commentIds.add(null); post.commentAuthorIds.add(_feedUser?.id); });
-                        _recordDemoNotification('नया comment', 'आपकी पोस्ट पर comment जोड़ा गया।', 'comment');
-                        refreshSheet(() {});
-                        c.clear();
-                      }
-                    },
-                    icon: const Icon(Icons.send),
-                  ),
-                ]),
-              ),
-            ],
-          ),
-        ),
-      ),
-    ).whenComplete(c.dispose);
-  }
-  @override Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(child: Column(children: [
-      Padding(padding: const EdgeInsets.fromLTRB(14, 10, 14, 8), child: Row(children: [
-        Container(height: 44, width: 44, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(13)),
-          child: IconButton(tooltip: tr('Menu'), onPressed: () => mainNavigationScaffoldKey.currentState?.openDrawer(), icon: const Icon(Icons.menu, color: navy))),
-        const SizedBox(width: 8),
-        Expanded(child: SizedBox(height: 44, child: TextField(readOnly: true, onTap: _openSearch,
-          decoration: InputDecoration(isDense: true, hint: LocalizedText('संस्कृत जगत में खोजें...'), prefixIcon: const Icon(Icons.search))))),
-        const SizedBox(width: 8),
-        Container(height: 44, width: 44, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(13)),
-          child: const NotificationBellButton()),
-      ])),
-      Expanded(child: Stack(children: [RefreshIndicator(onRefresh: _refreshFeed, child: ListView(controller: _feedScrollController, physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(14, 4, 14, 14), children: [
-        Card(color: Colors.white, child: Padding(padding: const EdgeInsets.all(13), child: Column(children: [
-          InkWell(onTap: () => _showCreatePost('Post'), child: Row(children: [
-            CircleAvatar(radius: 22, backgroundColor: navy,
-              backgroundImage: (_composerAvatarUrl != null && _composerAvatarUrl!.isNotEmpty) ? NetworkImage(_composerAvatarUrl!) : null,
-              child: (_composerAvatarUrl == null || _composerAvatarUrl!.isEmpty) ? Icon(_composerAvatarLoading ? Icons.hourglass_empty : Icons.person, color: gold) : null),
-            const SizedBox(width: 10), Expanded(child: LocalizedText('आज आप क्या साझा करना चाहेंगे?', style: TextStyle(color: Colors.black54))),
-            const Icon(Icons.edit_outlined, color: blue),
-          ])),
-          const Divider(height: 20),
-          Wrap(alignment: WrapAlignment.spaceAround, spacing: 8, children: [
-            TextButton.icon(onPressed: () => _showCreatePost('Photo'), icon: const Icon(Icons.image_outlined), label: LocalizedText('Photo')),
-            TextButton.icon(onPressed: () => _showCreatePost('Video'), icon: const Icon(Icons.videocam_outlined), label: LocalizedText('Video')),
-            TextButton.icon(onPressed: () => _showCreatePost('Article'), icon: const Icon(Icons.article_outlined), label: LocalizedText('Article')),
-            TextButton.icon(onPressed: () => _showCreatePost('Event'), icon: const Icon(Icons.event_outlined), label: LocalizedText('Event')),
-          ]),
-        ]))),
-        const SizedBox(height: 12),
-        LocalizedText('आपके लिए', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: navy)),
-        if (_feedLoading) const Padding(padding: EdgeInsets.all(18), child: Center(child: CircularProgressIndicator(color: gold))),
-        if (_feedError != null) Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(_feedError!, style: const TextStyle(color: Colors.red, fontSize: 12))),
-        const SizedBox(height: 8),
-        SizedBox(height: 42, child: ListView(scrollDirection: Axis.horizontal, children: ['सभी', 'लेख', 'कार्यक्रम', 'वीडियो', 'फोटो'].map((filter) => Padding(
-          padding: const EdgeInsets.only(right: 8), child: ChoiceChip(label: LocalizedText(filter), selected: feedFilter == filter,
-            selectedColor: navy, labelStyle: TextStyle(color: feedFilter == filter ? gold : navy, fontWeight: FontWeight.w600),
-            onSelected: (_) => setState(() => feedFilter = filter)),)).toList())),
-        const SizedBox(height: 10),
-        if (visiblePosts.isEmpty) const Padding(padding: EdgeInsets.all(28), child: Center(child: LocalizedText('इस श्रेणी में अभी कोई पोस्ट नहीं है।', style: TextStyle(color: Colors.black54))))
-        else ...visiblePosts.map((post) => _postCard(post)),
-        const SizedBox(height: 20),
-      ])),
-      if (_showFeedTopButton) Positioned(right: 16, bottom: 18, child: SafeArea(child: Material(elevation: 5, color: navy, shape: const CircleBorder(), child: IconButton(tooltip: 'Back to top', onPressed: () => _feedScrollController.animateTo(0, duration: const Duration(milliseconds: 450), curve: Curves.easeOutCubic), icon: const Icon(Icons.keyboard_arrow_up, color: gold, size: 26))))),
-      ])),
-    ])),
-  );
-  Widget _postCard(DemoPostData post) => Card(color: Colors.white, margin: const EdgeInsets.only(bottom: 13),
-    child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [
-        GestureDetector(
-          onTap: () => _openPublicProfileFromAnywhere(context, name: post.name, role: post.role, userId: post.authorId),
-          child: CircleAvatar(
-            radius: 22,
-            backgroundColor: navy,
-            child: post.avatarUrl != null && post.avatarUrl!.trim().isNotEmpty
-                ? ClipOval(
-                    child: Image.network(
-                      post.avatarUrl!,
-                      width: 44,
-                      height: 44,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => const Center(
-                        child: Icon(Icons.person, color: gold),
-                      ),
-                    ),
-                  )
-                : const Icon(Icons.person, color: gold),
-          ),
-        ),
-        SizedBox(width: 9),
-        Expanded(child: InkWell(
-          onTap: () => _openPublicProfileFromAnywhere(context, name: post.name, role: post.role, userId: post.authorId),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(post.name, style: const TextStyle(fontWeight: FontWeight.bold, color: navy)),
-            Text(post.role, style: const TextStyle(fontSize: 12, color: Colors.black54)),
-            if (postTimeLabel(post.createdAt).isNotEmpty)
-              Text(postTimeLabel(post.createdAt),
-                style: const TextStyle(fontSize: 11, color: Colors.black45)),
-          ]),
-        )), PopupMenuButton<String>(
-          onSelected: (value) {
-            if (value == 'edit') _editPost(post);
-            if (value == 'save') {
-              if (post.isBackend) { _toggleBackendSave(post); }
-              else { setState(() => post.saved = !post.saved); }
-            }
-            if (value == 'delete') {
-              showDialog(context: context, builder: (dialogContext) => AlertDialog(
-                title: const Text('Delete post?'),
-                content: const Text('यह पोस्ट स्थायी रूप से हट जाएगी।'),
-                actions: [
-                  TextButton(onPressed: () => Navigator.pop(dialogContext), child: const LocalizedText('Cancel')),
-                  FilledButton(onPressed: () async {
-                    Navigator.pop(dialogContext);
-                    if (post.isBackend && post.id != null) {
-                      final client = _feedClient;
-                      final user = _feedUser;
-                      if (client == null || user == null) return;
-                      try {
-                        await client.from('posts').delete()
-                          .eq('id', post.id!).eq('author_id', user.id);
-                        if (mounted) setState(() => posts.remove(post));
-                      } catch (e) {
-                        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Post delete nahi hui: $e')));
-                      }
-                    } else {
-                      setState(() => posts.remove(post));
-                      _recordDemoNotification('Post deleted', 'आपकी feed से एक पोस्ट हटाई गई।', 'post');
-                    }
-                  }, child: const LocalizedText('Delete')),
-                ],
-              ));
-            }
-          },
-          itemBuilder: (_) => [
-            if (!post.isBackend || post.authorId == _feedUser?.id)
-              const PopupMenuItem(value: 'edit', child: LocalizedText('Edit post')),
-            PopupMenuItem(value: 'save', child: Text(post.saved ? 'Remove from saved' : 'Save post')),
-            if (!post.isBackend || post.authorId == _feedUser?.id)
-              const PopupMenuItem(value: 'delete', child: LocalizedText('Delete post')),
-          ],
-        )]),
-      SizedBox(height: 12),
-      if (post.text.isNotEmpty) ...[
-        // SelectionArea enables normal long-press selection and copy on mobile/web.
-        LayoutBuilder(builder: (context, constraints) {
-          final painter = TextPainter(
-            text: TextSpan(text: post.text, style: const TextStyle(height: 1.4)),
-            textDirection: Directionality.of(context),
-            maxLines: 4,
-          )..layout(maxWidth: constraints.maxWidth);
-          final hasOverflow = painter.didExceedMaxLines;
-          return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            GestureDetector(
-              onLongPress: () async {
-                await Clipboard.setData(ClipboardData(text: post.text));
-                if (!context.mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Post text copied')));
-              },
-              child: SelectionArea(child: Text(post.text,
-                maxLines: _expandedPosts.contains(post) ? null : 4,
-                overflow: _expandedPosts.contains(post) ? TextOverflow.visible : TextOverflow.ellipsis,
-                style: const TextStyle(height: 1.4))),
-            ),
-            if (hasOverflow) Align(alignment: Alignment.centerLeft, child: TextButton(
-              onPressed: () => setState(() {
-                if (_expandedPosts.contains(post)) { _expandedPosts.remove(post); }
-                else { _expandedPosts.add(post); }
-              }),
-              child: Text(tr(_expandedPosts.contains(post) ? 'Show less' : 'Read more')),
-            )),
-          ]);
-        }),
-        Builder(builder: (context) {
-          final key = _postTranslationKey(post);
-          final translated = _translatedPostText[key];
-          final busy = _translatingPostIds.contains(key);
-          return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Align(alignment: Alignment.centerLeft, child: TextButton.icon(
-              onPressed: busy ? null : (translated == null
-                  ? () => _choosePostTranslation(post)
-                  : () => _hidePostTranslation(post)),
-              icon: busy
-                  ? const SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Icon(Icons.translate, size: 16),
-              label: Text(busy ? 'Translating…' : (translated == null ? 'Translate post' : 'Show original')),
-              style: TextButton.styleFrom(padding: EdgeInsets.zero),
-            )),
-            if (translated != null)
-              Container(
-                width: double.infinity,
-                margin: const EdgeInsets.only(top: 4, bottom: 5),
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF5F7FA),
-                  borderRadius: BorderRadius.circular(9),
-                  border: Border.all(color: navy.withOpacity(.10)),
-                ),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Translation / अनुवाद • ${_translationTargets[key] ?? ''}',
-                    style: const TextStyle(fontSize: 11, color: Colors.black54, fontWeight: FontWeight.w600)),
-                  const SizedBox(height: 4),
-                  SelectableText(translated, style: const TextStyle(height: 1.4)),
-                ]),
-              ),
-          ]);
-        }),
-      ],
-      if (post.mediaType.isNotEmpty) _mediaPreview(post),
-      SizedBox(height: 8),
-      Text(post.tags, style: const TextStyle(color: blue, fontWeight: FontWeight.w600)),
-      SizedBox(height: 5),
-      LocalizedText('${post.likes} likes • ${post.comments.length} comments', style: const TextStyle(fontSize: 11, color: Colors.black54)),
-      Divider(height: 18),
-      Row(children: [
-        Expanded(child: TextButton.icon(
-          onPressed: post.isBackend
-              ? () => _toggleBackendLike(post)
-              : () => setState(() { post.liked = !post.liked; post.likes += post.liked ? 1 : -1; if (post.liked) _recordDemoNotification('Post liked', 'आपने ${post.name} की पोस्ट पसंद की।', 'like'); }),
-          icon: Icon(post.liked ? Icons.thumb_up : Icons.thumb_up_outlined, size: 18, color: post.liked ? blue : Colors.black54),
-          label: Text(post.liked ? 'Liked' : 'Like', maxLines: 1, overflow: TextOverflow.ellipsis),
-          style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 3)),
-        )),
-        Expanded(child: TextButton.icon(
-          onPressed: () => _comment(post),
-          icon: const Icon(Icons.mode_comment_outlined, size: 18),
-          label: const Text('Comment', maxLines: 1, softWrap: false, overflow: TextOverflow.visible),
-          style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 3)),
-        )),
-        Expanded(child: TextButton.icon(
-          onPressed: () async {
-            final body = post.text.trim();
-            final mediaLink = (post.mediaUrl ?? '').trim();
-            final postLink = post.id == null
-                ? ''
-                : 'sanskritnetwork://post/${Uri.encodeComponent(post.id!)}';
-            final shareText = [
-              'Sanskrit Professional Network',
-              if (body.isNotEmpty) body,
-              if (post.mediaType == 'video') '🎬 Video Post',
-              if (post.mediaType == 'photo') '🖼 Photo Post',
-              if (post.mediaType == 'document') '📄 Document Post',
-              if (postLink.isNotEmpty) 'पूरा पोस्ट ऐप में खोलें: $postLink',
-              if (mediaLink.startsWith('https://')) 'Media: $mediaLink',
-            ].join('\n\n');
-            // Share the post deep link as text, not the media attachment. This
-            // prevents the receiver from opening only the photo/video file.
-            await SharePlus.instance.share(ShareParams(text: shareText));
-          },
-          icon: const Icon(Icons.share_outlined, size: 18),
-          label: LocalizedText('Share', maxLines: 1, overflow: TextOverflow.ellipsis),
-          style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 3)),
-        )),
-        SizedBox(width: 38, child: IconButton(
-          tooltip: post.saved ? 'Saved' : 'Save post',
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints.tightFor(width: 36, height: 40),
-          onPressed: post.isBackend
-              ? () => _toggleBackendSave(post)
-              : () => setState(() => post.saved = !post.saved),
-          icon: Icon(post.saved ? Icons.bookmark : Icons.bookmark_border, color: post.saved ? blue : Colors.black54),
-        )),
-      ]),
-    ])));
-  Widget _mediaPreview(DemoPostData post) {
-    final url = post.mediaUrl ?? ''; 
-    final isVideo = post.mediaType == 'video';
-    final isPhoto = post.mediaType == 'photo';
-    final isDocument = post.mediaType == 'document';
-    if (post.isBackend && url.startsWith('http')) {
-      if (isPhoto) return Padding(
-        padding: const EdgeInsets.only(top: 10),
-        child: GestureDetector(
-          onTap: () => Navigator.push(context, MaterialPageRoute(
-            builder: (_) => FullscreenPhotoScreen(url: url))),
-          child: ClipRRect(borderRadius: BorderRadius.circular(13), child: Image.network(
-            url, width: double.infinity, height: 230, fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) => const _MediaLoadError('Photo load nahi hui'),
-          )),
-        ),
-      );
-      if (isVideo) return Padding(
-        padding: const EdgeInsets.only(top: 10),
-        child: NetworkVideoPreview(url: url),
-      );
-      if (isDocument) return Container(
-        margin: const EdgeInsets.only(top: 10), padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(color: cream, borderRadius: BorderRadius.circular(12), border: Border.all(color: gold)),
-        child: Row(children: [const Icon(Icons.picture_as_pdf, size: 34, color: navy), const SizedBox(width: 10), Expanded(child: Text(Uri.decodeComponent(url.split('/').last), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: navy, fontWeight: FontWeight.w600))), TextButton(onPressed: () async {
-          final uri = Uri.tryParse(url);
-          if (uri != null && await canLaunchUrl(uri)) { await launchUrl(uri, mode: LaunchMode.externalApplication); }
-        }, child: const Text('Open'))]),
-      );
-    }
-    final icon = isVideo ? Icons.play_circle_fill : post.mediaType == 'event' ? Icons.event : isDocument ? Icons.picture_as_pdf : Icons.image;
-    return Container(height: 155, width: double.infinity, margin: const EdgeInsets.only(top: 11), decoration: BoxDecoration(
-      color: isPhoto ? const Color(0xFFE7E1D5) : navy.withOpacity(.08), borderRadius: BorderRadius.circular(13)),
-      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-        Icon(icon, size: 42, color: isVideo ? navy : blue),
-        SizedBox(height: 7),
-        Text(post.mediaLabel, style: const TextStyle(fontWeight: FontWeight.w600, color: navy)),
-        LocalizedText('मीडिया उपलब्ध नहीं है।', style: TextStyle(fontSize: 10, color: Colors.black54)),
-      ]),
-    );
-  }
-}
-class SavedPostsScreen extends StatefulWidget {
-  const SavedPostsScreen({super.key});
-  @override
-  State<SavedPostsScreen> createState() => _SavedPostsScreenState();
-}
-class _SavedPostsScreenState extends State<SavedPostsScreen> {
-  List<DemoPostData> _saved = [];
-  bool _loading = true;
-  String? _error;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadSaved();
-  }
-
-  Future<void> _loadSaved() async {
-    final configured = SupabaseConfig.isConfigured;
-    final user = configured ? Supabase.instance.client.auth.currentUser : null;
-    if (user == null) {
-      if (mounted) setState(() { _saved = []; _loading = false; });
-      return;
-    }
-    try {
-      final client = Supabase.instance.client;
-      final savedRows = await client.from('saved_posts').select('post_id')
-        .eq('user_id', user.id).order('created_at', ascending: false);
-      final ids = List<Map<String, dynamic>>.from(savedRows)
-        .map((r) => r['post_id'].toString()).toList();
-      if (ids.isEmpty) {
-        if (mounted) setState(() { _saved = []; _loading = false; });
+      final rows = await client.from('profiles')
+          .select('user_id,full_name,headline,institution,avatar_url')
+          .neq('user_id', user.id)
+          .order('full_name');
+      if (!mounted) return;
+      if (rows.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('अभी कोई अन्य registered member उपलब्ध नहीं है।')));
         return;
       }
-      final postRows = await client.from('posts').select(
-        'id,author_id,body,post_type,media_urls,created_at')
-        .inFilter('id', ids);
-      final rows = List<Map<String, dynamic>>.from(postRows);
-      final authorIds = rows.map((r) => r['author_id'].toString()).toSet().toList();
-      final profileRows = authorIds.isEmpty ? <Map<String, dynamic>>[] :
-        List<Map<String, dynamic>>.from(await client.from('profiles')
-          .select('user_id,full_name,headline,institution').inFilter('user_id', authorIds));
-      final profiles = {for (final r in profileRows) r['user_id'].toString(): r};
-      final ordered = <DemoPostData>[];
-      for (final id in ids) {
-        for (final row in rows.where((r) => r['id'].toString() == id)) {
-          final profile = profiles[row['author_id'].toString()] ?? {};
-          final media = List<String>.from(row['media_urls'] ?? const []);
-          ordered.add(DemoPostData(
-            id: id, authorId: row['author_id'].toString(), isBackend: true,
-            name: (profile['full_name'] ?? 'Sanskrit Member').toString(),
-            role: (profile['headline'] ?? profile['institution'] ?? 'Community Member').toString(),
-            text: (row['body'] ?? '').toString(), tags: '#Sanskrit #Community',
-            mediaType: media.isEmpty ? '' : (row['post_type'] ?? '').toString(),
-            mediaUrl: media.isEmpty ? null : media.first,
-            mediaLabel: media.isEmpty ? '' : Uri.decodeComponent(media.first.split('/').last),
-            saved: true,
-          ));
+      final selected = await showModalBottomSheet<Map<String, dynamic>>(
+        context: context, isScrollControlled: true, showDragHandle: true,
+        builder: (sheetContext) => SafeArea(
+          child: SizedBox(height: MediaQuery.of(sheetContext).size.height * .7,
+            child: Column(children: [
+              const Padding(padding: EdgeInsets.all(16), child: Text('नई बातचीत शुरू करें',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: navy))),
+              Expanded(child: ListView.builder(
+                itemCount: rows.length,
+                itemBuilder: (_, i) {
+                  final row = rows[i] as Map<String, dynamic>;
+                  final name = (row['full_name'] as String?)?.trim();
+                  final subtitle = [
+                    (row['headline'] as String?)?.trim() ?? '',
+                    (row['institution'] as String?)?.trim() ?? '',
+                  ].where((v) => v.isNotEmpty).join(' • ');
+                  return ListTile(
+                    leading: CircleAvatar(
+                      backgroundColor: navy,
+                      backgroundImage: (row['avatar_url']?.toString().isNotEmpty == true)
+                          ? NetworkImage(row['avatar_url'].toString()) : null,
+                      child: (row['avatar_url']?.toString().isNotEmpty == true) ? null :
+                        Text((name?.isNotEmpty == true ? name![0] : 'S'), style: const TextStyle(color: Colors.white)),
+                    ),
+                    title: Text(name?.isNotEmpty == true ? name! : 'Member'),
+                    subtitle: Text(subtitle.isEmpty ? 'Sanskrit Network member' : subtitle),
+                    onTap: () => Navigator.pop(sheetContext, row),
+                  );
+                },
+              )),
+            ]),
+          ),
+        ),
+      );
+      if (selected == null || !mounted) return;
+      final otherId = selected['user_id'] as String;
+      // Reuse an existing one-to-one conversation if one already exists.
+      for (final chat in liveChats) {
+        if (chat.otherUserId == otherId && chat.conversationId != null) {
+          Navigator.push(context, MaterialPageRoute(
+            builder: (_) => SupabaseChatScreen(chat: chat))).then((_) => _loadLiveChats());
+          return;
         }
       }
-      if (mounted) setState(() { _saved = ordered; _loading = false; });
-    } catch (e) {
-      if (mounted) setState(() { _error = '$e'; _loading = false; });
-    }
-  }
-
-  Future<void> _removeSaved(DemoPostData post) async {
-    final user = SupabaseConfig.isConfigured ? Supabase.instance.client.auth.currentUser : null;
-    try {
-      if (user != null && post.id != null) {
-        await Supabase.instance.client.from('saved_posts').delete()
-          .eq('user_id', user.id).eq('post_id', post.id!);
-      } else {
-        throw Exception('Login required to update saved posts.');
-      }
-      if (mounted) setState(() => _saved.remove(post));
+      final created = await client.from('conversations')
+          .insert({'created_by': user.id}).select('id').single();
+      final conversationId = created['id'] as String;
+      await client.from('conversation_members').insert([
+        {'conversation_id': conversationId, 'user_id': user.id},
+        {'conversation_id': conversationId, 'user_id': otherId},
+      ]);
+      final profile = selected;
+      final name = (profile['full_name'] as String?)?.trim();
+      final role = [
+        (profile['headline'] as String?)?.trim() ?? '',
+        (profile['institution'] as String?)?.trim() ?? '',
+      ].where((v) => v.isNotEmpty).join(' • ');
+      final chat = DemoChat(name?.isNotEmpty == true ? name! : 'Member',
+        role.isEmpty ? 'सदस्य' : role, 'नई बातचीत शुरू करें', '',
+        0, const Color(0xFF315A86),
+        conversationId: conversationId, otherUserId: otherId, avatarUrl: profile['avatar_url']?.toString());
+      if (!mounted) return;
+      Navigator.push(context, MaterialPageRoute(
+        builder: (_) => SupabaseChatScreen(chat: chat))).then((_) => _loadLiveChats());
+      await _loadLiveChats();
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Saved post remove nahi hui: $e')));
-    }
-  }
-
-  void _openOriginal(DemoPostData post) {
-    Navigator.push(context, MaterialPageRoute(builder: (_) => SavedOriginalPostScreen(post: post)));
-  }
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const LocalizedText('Saved Posts | सुरक्षित पोस्ट')),
-    body: _loading ? const Center(child: CircularProgressIndicator(color: gold))
-      : _error != null ? Center(child: Padding(
-          padding: const EdgeInsets.all(20), child: Text('Saved posts load nahi hue: $_error')))
-      : _saved.isEmpty ? Center(child: Padding(
-          padding: const EdgeInsets.all(28), child: Column(mainAxisSize: MainAxisSize.min, children: const [
-            Icon(Icons.bookmark_border, size: 58, color: Colors.black26),
-            SizedBox(height: 12),
-            LocalizedText('अभी कोई पोस्ट सुरक्षित नहीं है।',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: navy)),
-            SizedBox(height: 5),
-            LocalizedText('Feed में bookmark icon दबाकर पोस्ट यहाँ जोड़ें।',
-              textAlign: TextAlign.center, style: TextStyle(color: Colors.black54)),
-          ])))
-      : RefreshIndicator(onRefresh: _loadSaved, child: ListView.builder(
-          padding: const EdgeInsets.all(14), itemCount: _saved.length,
-          itemBuilder: (context, index) {
-            final post = _saved[index];
-            return Card(color: Colors.white, margin: const EdgeInsets.only(bottom: 12),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(12),
-                onTap: () => _openOriginal(post),
-                child: Padding(padding: const EdgeInsets.all(14), child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Row(children: [
-                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(post.name, style: const TextStyle(fontWeight: FontWeight.bold, color: navy)),
-                        Text(post.role, style: const TextStyle(fontSize: 12, color: Colors.black54)),
-                        if (postTimeLabel(post.createdAt).isNotEmpty)
-                          Text(postTimeLabel(post.createdAt),
-                            style: const TextStyle(fontSize: 11, color: Colors.black45)),
-                      ])),
-                      const Icon(Icons.open_in_new, color: blue),
-                    ]),
-                    const SizedBox(height: 10),
-                    Text(post.text, maxLines: 4, overflow: TextOverflow.ellipsis),
-                    if (post.mediaUrl != null) Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Text('Media attached • ${post.mediaLabel}',
-                        maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: blue, fontSize: 12))),
-                    const SizedBox(height: 8),
-                    Row(children: [
-                      const Expanded(child: Text('Open original post',
-                        style: TextStyle(color: blue, fontWeight: FontWeight.w600))),
-                      TextButton.icon(onPressed: () => _removeSaved(post),
-                        icon: const Icon(Icons.bookmark_remove_outlined),
-                        label: const LocalizedText('Remove')),
-                    ]),
-                  ])),
-              ));
-          },
-        )),
-  );
-}
-
-class SavedOriginalPostScreen extends StatelessWidget {
-  final DemoPostData post;
-  const SavedOriginalPostScreen({super.key, required this.post});
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Original Post')),
-    body: ListView(padding: const EdgeInsets.all(16), children: [
-      Text(post.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: navy)),
-      Text(post.role, style: const TextStyle(color: Colors.black54)),
-      if (postTimeLabel(post.createdAt).isNotEmpty)
-        Padding(padding: const EdgeInsets.only(top: 3),
-          child: Text(postTimeLabel(post.createdAt),
-            style: const TextStyle(fontSize: 12, color: Colors.black45))),
-      const SizedBox(height: 16),
-      SelectableText(post.text, style: const TextStyle(height: 1.5)),
-      if (post.mediaUrl != null && post.mediaType == 'photo')
-        Padding(padding: const EdgeInsets.only(top: 14), child: Image.network(post.mediaUrl!)),
-      if (post.mediaUrl != null && post.mediaType == 'video')
-        Padding(padding: const EdgeInsets.only(top: 14),
-          child: NetworkVideoPreview(url: post.mediaUrl!)),
-      if (post.mediaUrl != null && post.mediaType == 'document')
-        Padding(padding: const EdgeInsets.only(top: 14), child: SelectableText(post.mediaUrl!)),
-      const SizedBox(height: 14),
-      Text(post.tags, style: const TextStyle(color: blue)),
-      const SizedBox(height: 10),
-      const Text('This is the saved copy of the original post. Open the Feed to like or comment.',
-        style: TextStyle(color: Colors.black54)),
-    ]),
-  );
-}
-class SharedPostScreen extends StatefulWidget {
-  final String postId;
-  const SharedPostScreen({super.key, required this.postId});
-  @override State<SharedPostScreen> createState() => _SharedPostScreenState();
-}
-
-class _SharedPostScreenState extends State<SharedPostScreen> {
-  bool loading = true;
-  String? error;
-  Map<String, dynamic>? post;
-  Map<String, dynamic>? author;
-
-  @override void initState() { super.initState(); _load(); }
-
-  Future<void> _load() async {
-    if (!SupabaseConfig.isConfigured || Supabase.instance.client.auth.currentUser == null) {
-      if (mounted) setState(() { loading = false; error = 'पूरा पोस्ट देखने के लिए पहले ऐप में login करें।'; });
-      return;
-    }
-    try {
-      final client = Supabase.instance.client;
-      final row = await client.from('posts').select('id,author_id,body,post_type,media_urls,created_at')
-        .eq('id', widget.postId).maybeSingle();
-      if (row == null) throw Exception('यह पोस्ट उपलब्ध नहीं है या हटाई जा चुकी है।');
-      final profile = await client.from('profiles').select('user_id,full_name,headline,role,institution,avatar_url')
-        .eq('user_id', row['author_id'].toString()).maybeSingle();
-      if (!mounted) return;
-      setState(() { post = Map<String, dynamic>.from(row); author = profile == null ? {} : Map<String, dynamic>.from(profile); loading = false; });
-    } catch (e) {
-      if (mounted) setState(() { error = 'पोस्ट नहीं खुल सकी: $e'; loading = false; });
+        SnackBar(content: Text('नई बातचीत शुरू नहीं हो सकी: $e')));
     }
   }
 
   @override Widget build(BuildContext context) {
-    final data = post;
-    final media = (data?['media_urls'] as List?)?.whereType<String>().toList() ?? <String>[];
-    final kind = (data?['post_type'] ?? '').toString();
-    return Scaffold(appBar: AppBar(title: const Text('Shared Post')),
-      body: loading ? const Center(child: CircularProgressIndicator()) : data == null
-        ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(error ?? 'पोस्ट उपलब्ध नहीं है।', textAlign: TextAlign.center)))
-        : ListView(padding: const EdgeInsets.all(16), children: [
-            ListTile(contentPadding: EdgeInsets.zero,
-              leading: CircleAvatar(backgroundColor: gold,
-                backgroundImage: (author?['avatar_url'] ?? '').toString().isNotEmpty ? NetworkImage(author!['avatar_url'].toString()) : null,
-                child: (author?['avatar_url'] ?? '').toString().isEmpty ? const Icon(Icons.person, color: navy) : null),
-              title: Text((author?['full_name'] ?? 'Sanskrit Member').toString(), style: const TextStyle(fontWeight: FontWeight.bold, color: navy)),
-              subtitle: Text((author?['headline'] ?? author?['institution'] ?? author?['role'] ?? '').toString())),
-            Text((data['body'] ?? '').toString(), style: const TextStyle(height: 1.5, fontSize: 15)),
-            ...media.map((url) => Padding(padding: const EdgeInsets.only(top: 14), child: kind == 'video'
-              ? NetworkVideoPreview(url: url)
-              : kind == 'document' ? SelectableText(url)
-              : ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.network(url, fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) => const Text('Media load नहीं हो पाया।'))))),
-          ]));
+    final visible = chats.where((c) => '${c.name} ${c.role}'.toLowerCase().contains(query.toLowerCase())).toList();
+    final unreadTotal = chats.fold<int>(0, (sum, c) => sum + c.unread);
+    return Scaffold(
+      appBar: AppBar(
+        leading: IconButton(tooltip: tr('Menu'), onPressed: () => mainNavigationScaffoldKey.currentState?.openDrawer(), icon: const Icon(Icons.menu)),
+        title: LocalizedText('सन्देशाः', style: TextStyle(fontWeight: FontWeight.bold)),
+        actions: [
+          if (_hasLiveSession) IconButton(tooltip: 'Refresh', onPressed: _loadLiveChats, icon: const Icon(Icons.refresh)),
+          Padding(padding: const EdgeInsets.only(right: 16), child: Center(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(color: gold.withOpacity(.25), borderRadius: BorderRadius.circular(18)),
+              child: LocalizedText('$unreadTotal unread', style: const TextStyle(color: navy, fontSize: 11, fontWeight: FontWeight.bold)),
+            ),
+          )),
+        ],
+      ),
+      floatingActionButton: _hasLiveSession
+          ? FloatingActionButton(onPressed: _startNewChat, backgroundColor: navy,
+              child: const Icon(Icons.edit, color: gold))
+          : null,
+      body: Column(children: [
+        Padding(padding: const EdgeInsets.fromLTRB(15, 6, 15, 12),
+          child: TextField(onChanged: (v) => setState(() => query = v),
+            decoration: InputDecoration(hintText: tr('बातचीत या व्यक्ति खोजें...'), prefixIcon: const Icon(Icons.search)))),
+        Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 9),
+          child: Row(children: [
+            Expanded(child: LocalizedText('हाल की बातचीत', style: TextStyle(color: navy, fontSize: 17, fontWeight: FontWeight.bold))),
+            LocalizedText('${visible.length} chats', style: const TextStyle(color: Colors.black45, fontSize: 12)),
+          ])),
+        if (loading) const LinearProgressIndicator(minHeight: 2),
+        if (loadError != null) Padding(padding: const EdgeInsets.all(10),
+          child: Text('Messages load nahi ho paaye: $loadError', style: const TextStyle(color: Colors.red, fontSize: 11))),
+        Expanded(child: visible.isEmpty
+          ? Center(child: LocalizedText(_hasLiveSession
+              ? (loading ? 'बातचीत लोड हो रही है...' : 'अभी कोई बातचीत नहीं है। नई बातचीत शुरू करें।')
+              : 'कोई बातचीत नहीं मिली।'))
+          : ListView.separated(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
+              itemCount: visible.length,
+              separatorBuilder: (_, __) => const Divider(height: 1, indent: 76),
+              itemBuilder: (context, index) {
+                final chat = visible[index];
+                return ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
+                  leading: Stack(clipBehavior: Clip.none, children: [
+                    CircleAvatar(radius: 26, backgroundColor: chat.avatarColor,
+                      backgroundImage: chat.avatarUrl != null && chat.avatarUrl!.isNotEmpty ? NetworkImage(chat.avatarUrl!) : null,
+                      child: chat.avatarUrl == null || chat.avatarUrl!.isEmpty
+                          ? Text(chat.name.isEmpty ? '?' : chat.name.substring(0, 1), style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.bold))
+                          : null),
+                    if (chat.isOnline) Positioned(right: -1, bottom: -1, child: Container(width: 13, height: 13, decoration: BoxDecoration(color: Colors.green, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)))),
+                  ]),
+                  title: Text(chat.name, style: const TextStyle(fontWeight: FontWeight.bold, color: navy)),
+                  subtitle: Padding(padding: const EdgeInsets.only(top: 4),
+                    child: Text(chat.lastMessage, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.black54))),
+                  trailing: Text(chat.time, style: const TextStyle(fontSize: 11, color: Colors.black45)),
+                  onTap: () {
+                    if (chat.conversationId != null) {
+                      Navigator.push(context, MaterialPageRoute(
+                        builder: (_) => SupabaseChatScreen(chat: chat)))
+                        .then((_) => _loadLiveChats());
+                    } else {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('यह conversation live database से जुड़ी नहीं है।')),
+                      );
+                    }
+                  },
+                );
+              },
+            )),
+      ]),
+    );
   }
 }
 
-class NotificationBellButton extends StatefulWidget {
-  const NotificationBellButton({super.key});
-  @override State<NotificationBellButton> createState() => _NotificationBellButtonState();
+Future<bool> _hasAcceptedConnection(String firstUserId, String secondUserId) async {
+  if (firstUserId.isEmpty || secondUserId.isEmpty || firstUserId == secondUserId) return false;
+  final rows = await Supabase.instance.client.from('connections').select('id')
+    .eq('status', 'accepted')
+    .or('and(requester_id.eq.$firstUserId,receiver_id.eq.$secondUserId),and(requester_id.eq.$secondUserId,receiver_id.eq.$firstUserId)')
+    .limit(1);
+  return rows.isNotEmpty;
 }
-class _NotificationBellButtonState extends State<NotificationBellButton> {
-  int unread = 0;
+
+class SupabaseChatScreen extends StatefulWidget {
+  final DemoChat chat;
+  const SupabaseChatScreen({super.key, required this.chat});
+  @override State<SupabaseChatScreen> createState() => _SupabaseChatScreenState();
+}
+
+class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
+  final controller = TextEditingController();
+  final scrollController = ScrollController();
+  final List<ChatMessage> messages = [];
   RealtimeChannel? channel;
-  @override void initState() {
-    super.initState();
-    _refreshCount();
-  }
-  Future<void> _refreshCount() async {
-    if (!SupabaseConfig.isConfigured) return;
-    final client = Supabase.instance.client;
-    final user = client.auth.currentUser;
-    if (user == null) return;
-    try {
-      final rows = await client.from('notifications').select('id')
-        .eq('user_id', user.id).eq('is_read', false);
-      if (mounted) setState(() => unread = rows.length);
-      channel ??= client.channel('notification-bell-${user.id}')
-        ..onPostgresChanges(event: PostgresChangeEvent.insert, schema: 'public', table: 'notifications',
-          filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'user_id', value: user.id),
-          callback: (_) { if (mounted) setState(() => unread++); })
-        ..onPostgresChanges(event: PostgresChangeEvent.update, schema: 'public', table: 'notifications',
-          filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'user_id', value: user.id),
-          callback: (_) => _refreshCount())
-        ..subscribe();
-    } catch (_) { /* Notifications screen displays the actionable backend error. */ }
-  }
-  @override void dispose() {
-    if (channel != null && SupabaseConfig.isConfigured) Supabase.instance.client.removeChannel(channel!);
-    super.dispose();
-  }
-  @override Widget build(BuildContext context) => Stack(clipBehavior: Clip.none, children: [
-    IconButton(tooltip: tr('Notifications'), onPressed: () async {
-      await Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen()));
-      _refreshCount();
-    }, icon: Icon(unread > 0 ? Icons.notifications_active : Icons.notifications_none, color: unread > 0 ? blue : navy)),
-    if (unread > 0) Positioned(right: 3, top: 3, child: Container(
-      constraints: const BoxConstraints(minWidth: 17, minHeight: 17),
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-      decoration: BoxDecoration(color: Colors.red, borderRadius: BorderRadius.circular(10), border: Border.all(color: Colors.white, width: 1.5)),
-      child: Text(unread > 99 ? '99+' : '$unread', textAlign: TextAlign.center,
-        style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold)),
-    )),
-  ]);
-}
+  bool loading = true;
+  bool _connectionAllowed = false;
+  bool sending = false;
+  bool recording = false;
+  bool _otherOnline = false;
+  Timer? _presenceTimer;
+  String? error;
+  final AudioRecorder _recorder = AudioRecorder();
+  final AudioPlayer _audioPlayer = AudioPlayer();
+  String? _playingMessageId;
+  PlatformFile? _pendingAttachment;
+  String? _pendingAttachmentType;
 
-class NotificationsScreen extends StatefulWidget {
-  const NotificationsScreen({super.key});
-  @override
-  State<NotificationsScreen> createState() => _NotificationsScreenState();
-}
-
-class _NotificationsScreenState extends State<NotificationsScreen> {
-  List<DemoNotificationData> liveItems = [];
-  bool loading = false;
-  bool usingSupabase = false;
-  String? loadError;
-  RealtimeChannel? _channel;
-
-  List<DemoNotificationData> get items {
-    // A signed-in account must never see local demo notifications while the
-    // Supabase query is still loading (or if that query fails).
-    if (SupabaseConfig.isConfigured &&
-        Supabase.instance.client.auth.currentUser != null) {
-      return liveItems;
-    }
-    if (usingSupabase) return liveItems;
-    if (SupabaseConfig.isConfigured) return const [];
-    return _notificationItems().reversed.toList();
-  }
+  SupabaseClient get _client => Supabase.instance.client;
+  String get _conversationId => widget.chat.conversationId!;
 
   @override
   void initState() {
     super.initState();
-    _loadNotifications();
+    _authorizeChatAndStart();
   }
 
-  Future<void> _loadNotifications() async {
-    if (!SupabaseConfig.isConfigured) return;
-    final client = Supabase.instance.client;
-    final user = client.auth.currentUser;
-    if (user == null) return; // Guest users have no locally fabricated notifications.
-    setState(() => loading = true);
+  Future<void> _authorizeChatAndStart() async {
+    final uid = _client.auth.currentUser?.id;
+    final other = widget.chat.otherUserId;
     try {
-      final rows = await client.from('notifications')
-          .select('id,title,body,notification_type,related_id,is_read,created_at')
-          .eq('user_id', user.id)
-          .order('created_at', ascending: false)
-          .limit(100);
-      final loaded = rows.map<DemoNotificationData>((raw) {
-        final row = Map<String, dynamic>.from(raw);
-        return DemoNotificationData(
-          id: row['id'].toString(),
-          title: row['title']?.toString() ?? 'सूचना',
-          message: row['body']?.toString() ?? '',
-          type: row['notification_type']?.toString() ?? 'general',
-          relatedId: row['related_id']?.toString(),
-          createdAt: DateTime.tryParse(row['created_at']?.toString() ?? '')?.toLocal(),
-          isRead: row['is_read'] == true,
+      if (uid == null || other == null || !await _hasAcceptedConnection(uid, other)) {
+        if (mounted) setState(() { _connectionAllowed = false; loading = false; error = 'Chat केवल accepted connections के बीच उपलब्ध है।'; });
+        return;
+      }
+      if (!mounted) return;
+      setState(() => _connectionAllowed = true);
+      _loadMessages();
+      _refreshOtherPresence();
+      _presenceTimer = Timer.periodic(const Duration(seconds: 20), (_) { _sendPresenceHeartbeat(); _refreshOtherPresence(); });
+      _sendPresenceHeartbeat();
+      channel = _client.channel('chat-$_conversationId')
+      ..onPostgresChanges(
+        event: PostgresChangeEvent.insert,
+        schema: 'public', table: 'messages',
+        filter: PostgresChangeFilter(
+          type: PostgresChangeFilterType.eq,
+          column: 'conversation_id', value: _conversationId),
+        callback: (payload) {
+          unawaited(_addRow(payload.newRecord));
+          if (payload.newRecord['sender_id']?.toString() !=
+              _client.auth.currentUser?.id) {
+            _markIncomingDeliveredAndRead();
+          }
+        },
+      )
+      ..onPostgresChanges(
+        event: PostgresChangeEvent.update,
+        schema: 'public', table: 'messages',
+        filter: PostgresChangeFilter(
+          type: PostgresChangeFilterType.eq,
+          column: 'conversation_id', value: _conversationId),
+        callback: (payload) => _updateReceipt(payload.newRecord),
+      )
+      ..subscribe();
+    } catch (e) {
+      if (mounted) setState(() { _connectionAllowed = false; loading = false; error = 'Connection verify nahi ho saka: $e'; });
+    }
+  }
+
+  Future<void> _sendPresenceHeartbeat() async {
+    final id = _client.auth.currentUser?.id;
+    if (id == null) return;
+    try { await _client.from('profiles').update({'last_seen_at': DateTime.now().toUtc().toIso8601String()}).eq('user_id', id); } catch (_) {}
+  }
+
+  Future<void> _refreshOtherPresence() async {
+    final id = widget.chat.otherUserId;
+    if (id == null || id.isEmpty) return;
+    try {
+      final row = await _client.from('profiles').select('last_seen_at').eq('user_id', id).maybeSingle();
+      final seen = DateTime.tryParse(row?['last_seen_at']?.toString() ?? '')?.toUtc();
+      final online = seen != null && DateTime.now().toUtc().difference(seen).inSeconds <= 65;
+      if (mounted && online != _otherOnline) setState(() => _otherOnline = online);
+    } catch (_) {}
+  }
+
+  Future<void> _addRow(Map<String, dynamic> row) async {
+    final id = row['id']?.toString();
+    if (id == null) return;
+    final index = messages.indexWhere((m) => m.id == id);
+    final senderId = row['sender_id']?.toString();
+    final currentId = _client.auth.currentUser?.id;
+    final created = DateTime.tryParse(row['created_at']?.toString() ?? '')?.toLocal();
+    final deliveredAt = row['delivered_at']?.toString();
+    final readAt = row['read_at']?.toString();
+    final storagePath = row['attachment_url']?.toString();
+    String? playableUrl;
+    if (storagePath != null && storagePath.isNotEmpty) {
+      try {
+        playableUrl = await _client.storage
+            .from('chat-media')
+            .createSignedUrl(storagePath, 3600);
+      } catch (e) {
+        debugPrint('Chat attachment URL error: $e');
+      }
+    }
+    if (!mounted) return;
+    final message = ChatMessage(
+      row['body']?.toString() ?? '',
+      created == null ? '' : TimeOfDay.fromDateTime(created).format(context),
+      senderId == currentId,
+      id: id,
+      createdAt: created,
+      delivered: deliveredAt != null,
+      read: readAt != null,
+      attachmentUrl: playableUrl,
+      attachmentType: row['attachment_type']?.toString(),
+      attachmentName: row['attachment_name']?.toString(),
+      deletedForEveryone: row['body']?.toString() == 'यह संदेश हटा दिया गया',
+    );
+    setState(() {
+      if (index >= 0) {
+        messages[index].delivered = message.delivered;
+        messages[index].read = message.read;
+      } else {
+        messages.add(message);
+      }
+      messages.sort((a, b) => (a.createdAt ?? DateTime(2000))
+          .compareTo(b.createdAt ?? DateTime(2000)));
+      if (messages.isNotEmpty) {
+        widget.chat.lastMessage = messages.last.attachmentType == 'audio'
+            ? '🎤 Voice message'
+            : messages.last.attachmentType != null
+                ? '📎 ${messages.last.attachmentName ?? 'Attachment'}'
+                : messages.last.text;
+        widget.chat.time = messages.last.time;
+      }
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (scrollController.hasClients) {
+        scrollController.animateTo(
+          scrollController.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOut,
         );
-      }).toList();
-      if (!mounted) return;
-      setState(() {
-        liveItems = loaded;
-        usingSupabase = true;
-        loading = false;
-        loadError = null;
-      });
-      _channel = client.channel('notifications-${user.id}')
-        ..onPostgresChanges(
-          event: PostgresChangeEvent.insert,
-          schema: 'public',
-          table: 'notifications',
-          filter: PostgresChangeFilter(
-            type: PostgresChangeFilterType.eq,
-            column: 'user_id',
-            value: user.id,
-          ),
-          callback: (payload) {
-            final row = Map<String, dynamic>.from(payload.newRecord);
-            final id = row['id']?.toString();
-            if (id == null || liveItems.any((n) => n.id == id) || !mounted) return;
-            setState(() {
-              liveItems.insert(0, DemoNotificationData(
-                id: id,
-                title: row['title']?.toString() ?? 'सूचना',
-                message: row['body']?.toString() ?? '',
-                type: row['notification_type']?.toString() ?? 'general',
-                relatedId: row['related_id']?.toString(),
-                createdAt: DateTime.tryParse(row['created_at']?.toString() ?? '')?.toLocal(),
-                isRead: row['is_read'] == true,
-              ));
-            });
-          },
-        )
-        ..subscribe();
+      }
+    });
+  }
+
+  void _updateReceipt(Map<String, dynamic> row) {
+    final id = row['id']?.toString();
+    if (id == null || !mounted) return;
+    final index = messages.indexWhere((m) => m.id == id);
+    if (index < 0) return;
+    setState(() {
+      messages[index].delivered = row['delivered_at'] != null;
+      messages[index].read = row['read_at'] != null;
+      if (row['body'] != null) { messages[index].text = row['body'].toString(); messages[index].deletedForEveryone = row['body'].toString() == 'यह संदेश हटा दिया गया'; }
+    });
+  }
+
+  Future<void> _loadMessages() async {
+    try {
+      final rows = await _client.from('messages')
+        .select('id,body,sender_id,created_at,delivered_at,read_at,attachment_url,attachment_type,attachment_name')
+        .eq('conversation_id', _conversationId)
+        .order('created_at');
+      for (final row in rows) {
+        await _addRow(Map<String, dynamic>.from(row));
+      }
+      if (mounted) setState(() { loading = false; error = null; });
+      await _markIncomingDeliveredAndRead();
     } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        loading = false;
-        loadError = e.toString();
-      });
+      if (mounted) setState(() { loading = false; error = e.toString(); });
     }
   }
 
-  Future<void> _markRead(DemoNotificationData item) async {
-    if (item.isRead) return;
-    if (!usingSupabase) {
-      setState(() => item.isRead = true);
+  Future<void> _markIncomingDeliveredAndRead() async {
+    try {
+      await _client.rpc('mark_conversation_messages_read', params: {
+        'p_conversation_id': _conversationId,
+      });
+    } catch (e) {
+      // Keep the conversation usable if receipt RPC has not been installed yet.
+      debugPrint('Message receipt update failed: $e');
+    }
+  }
+
+  Future<void> _editSupabaseMessage(ChatMessage message) async {
+    if (!message.mine || message.deletedForEveryone || message.id == null || message.attachmentType != null) return;
+    final editController = TextEditingController(text: message.text);
+    final updated = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
+      title: const LocalizedText('Edit message'),
+      content: TextField(controller: editController, autofocus: true, minLines: 1, maxLines: 5),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const LocalizedText('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, editController.text.trim()), child: const LocalizedText('Save'))],
+    ));
+    editController.dispose();
+    if (updated == null || updated.isEmpty || updated == message.text) return;
+    try {
+      final saved = await _client.from('messages')
+          .update({'body': updated, 'delivered_at': null, 'read_at': null})
+          .eq('id', message.id!)
+          .eq('sender_id', _client.auth.currentUser!.id)
+          .select('id')
+          .maybeSingle();
+      if (saved == null) throw Exception('Database permission denied or message not found.');
+      if (mounted) setState(() { message.text = updated; message.delivered = false; message.read = false; });
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Message edit nahi hua: $e')));
+    }
+  }
+
+  Future<void> _deleteSupabaseMessage(ChatMessage message) async {
+    if (!message.mine || message.id == null) return;
+    final confirm = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const LocalizedText('Delete message?'), content: const Text('यह संदेश बातचीत से सभी के लिए हट जाएगा।'),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const LocalizedText('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const LocalizedText('Delete'))],
+    ));
+    if (confirm != true) return;
+    try {
+      final saved = await _client.from('messages')
+          .update({
+            'body': 'यह संदेश हटा दिया गया',
+            'attachment_url': null,
+            'attachment_type': null,
+            'attachment_name': null,
+          })
+          .eq('id', message.id!)
+          .eq('sender_id', _client.auth.currentUser!.id)
+          .select('id')
+          .maybeSingle();
+      if (saved == null) throw Exception('Database permission denied or message not found.');
+      if (mounted) setState(() { message.text = 'यह संदेश हटा दिया गया'; message.deletedForEveryone = true; });
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Message delete nahi hua: $e')));
+    }
+  }
+
+  void _showSupabaseMessageActions(ChatMessage message) {
+    showModalBottomSheet(context: context, showDragHandle: true, builder: (sheet) => SafeArea(child: Wrap(children: [
+      if (message.mine && !message.deletedForEveryone && message.attachmentType == null) ListTile(leading: const Icon(Icons.edit_outlined), title: const LocalizedText('Edit message'), onTap: () { Navigator.pop(sheet); _editSupabaseMessage(message); }),
+      if (message.mine) ListTile(leading: const Icon(Icons.delete_outline, color: Colors.red), title: const LocalizedText('Delete for everyone'), onTap: () { Navigator.pop(sheet); _deleteSupabaseMessage(message); }),
+      ListTile(leading: const Icon(Icons.close), title: const LocalizedText('Cancel'), onTap: () => Navigator.pop(sheet)),
+    ])));
+  }
+
+  Future<void> _sendMessage() async {
+    if (!_connectionAllowed) return;
+    if (_pendingAttachment != null) {
+      await _uploadPendingAttachment();
       return;
     }
-    final user = Supabase.instance.client.auth.currentUser;
-    if (user == null) return;
+    final text = controller.text.trim();
+    final user = _client.auth.currentUser;
+    if (text.isEmpty || user == null || sending) return;
+    setState(() => sending = true);
     try {
-      await Supabase.instance.client.from('notifications')
-          .update({'is_read': true})
-          .eq('id', item.id)
-          .eq('user_id', user.id);
-      if (mounted) setState(() => item.isRead = true);
+      await _client.from('messages').insert({
+        'conversation_id': _conversationId,
+        'sender_id': user.id,
+        'body': text,
+      });
+      controller.clear();
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('सूचना अपडेट नहीं हुई: $e')));
+        SnackBar(content: Text('संदेश नहीं भेजा जा सका: $e')));
+    } finally {
+      if (mounted) setState(() => sending = false);
     }
   }
 
-  Future<void> _openNotificationDestination(DemoNotificationData item) async {
-    if (!usingSupabase) return;
-    final client = Supabase.instance.client;
-    final user = client.auth.currentUser;
-    if (user == null) return;
-    final type = item.type.toLowerCase().replaceAll('-', '_').replaceAll(' ', '_');
-    final relatedId = item.relatedId?.trim();
-
-    Future<void> openProfile(String profileId) async {
-      final rows = await client.from('profiles')
-          .select('user_id,full_name,role,headline,institution,location,expertise,research_interests,about,avatar_url,cover_url')
-          .eq('user_id', profileId).limit(1);
-      if (rows.isEmpty) throw Exception('संबंधित Profile नहीं मिली।');
-      final row = Map<String, dynamic>.from(rows.first);
-      final person = NetworkPerson(
-        row['full_name']?.toString().trim().isNotEmpty == true
-            ? row['full_name'].toString().trim() : 'Network Member',
-        row['headline']?.toString().trim().isNotEmpty == true ? row['headline'].toString() : (row['role']?.toString() ?? ''),
-        row['institution']?.toString() ?? '',
-        ((row['research_interests'] as List?) ?? const []).map((e) => e.toString()).where((e) => e.trim().isNotEmpty).join(' • ').trim().isNotEmpty
-            ? ((row['research_interests'] as List).map((e) => e.toString()).where((e) => e.trim().isNotEmpty).join(' • '))
-            : (row['expertise'] ?? '').toString(),
-        (row['location'] ?? '').toString(),
-        userId: row['user_id']?.toString(),
-        about: (row['about'] ?? '').toString(),
-        badgeType: '',
-        avatarUrl: row['avatar_url']?.toString(),
-        coverUrl: row['cover_url']?.toString(),
+  Future<void> _sendPickedAttachment() async {
+    if (!_connectionAllowed || sending) return;
+    try {
+      final picked = await FilePicker.platform.pickFiles(
+        type: FileType.any, allowMultiple: false, withData: false,
       );
+      if (picked == null || picked.files.isEmpty) return;
+      final file = picked.files.single;
+      if (file.path == null || file.path!.isEmpty) {
+        throw Exception('File path nahi mila. Dobara select karein.');
+      }
+      final ext = (file.extension ?? '').toLowerCase();
+      String type = 'document';
+      if (['jpg', 'jpeg', 'png', 'webp', 'gif'].contains(ext)) {
+        type = 'image';
+      } else if (['mp4', 'mov', 'm4v', 'webm'].contains(ext)) {
+        type = 'video';
+      } else if (['mp3', 'm4a', 'aac', 'wav', 'ogg'].contains(ext)) {
+        type = 'audio';
+      }
+      if (file.size > 50 * 1024 * 1024) {
+        throw Exception('File size 50 MB se kam honi chahiye.');
+      }
       if (!mounted) return;
-      await Navigator.push(context, MaterialPageRoute(
-        builder: (_) => PublicProfessionalProfileScreen(person: person)));
-    }
-
-    try {
-      // Message notifications store the conversation ID in related_id.
-      if (type.contains('message') || type.contains('chat')) {
-        if (relatedId == null || relatedId.isEmpty) throw Exception('Chat की जानकारी उपलब्ध नहीं है।');
-        String? conversationId;
-        final messageRows = await client.from('messages')
-            .select('conversation_id').eq('id', relatedId).limit(1);
-        if (messageRows.isNotEmpty) {
-          conversationId = messageRows.first['conversation_id'].toString();
-        } else {
-          final conversationRows = await client.from('conversations')
-              .select('id').eq('id', relatedId).limit(1);
-          if (conversationRows.isNotEmpty) conversationId = relatedId;
-        }
-        if (conversationId == null) throw Exception('Conversation नहीं मिली।');
-        final memberRows = await client.from('conversation_members')
-            .select('user_id').eq('conversation_id', conversationId)
-            .neq('user_id', user.id).limit(1);
-        final otherId = memberRows.isEmpty ? null : memberRows.first['user_id'].toString();
-        String name = 'Member';
-        String role = 'Sanskrit Network member';
-        String? otherAvatarUrl;
-        if (otherId != null) {
-          final profileRows = await client.from('profiles')
-              .select('full_name,headline,institution,avatar_url').eq('user_id', otherId).limit(1);
-          if (profileRows.isNotEmpty) {
-            final profile = profileRows.first;
-            otherAvatarUrl = profile['avatar_url']?.toString();
-            name = profile['full_name']?.toString().trim().isNotEmpty == true
-                ? profile['full_name'].toString().trim() : name;
-            role = [profile['headline']?.toString() ?? '', profile['institution']?.toString() ?? '']
-                .where((v) => v.trim().isNotEmpty).join(' • ');
-            if (role.isEmpty) role = 'Sanskrit Network member';
-          }
-        }
-        if (!mounted) return;
-        await Navigator.push(context, MaterialPageRoute(builder: (_) => SupabaseChatScreen(
-          chat: DemoChat(name, role, item.message, '', 0, navy,
-              conversationId: conversationId, otherUserId: otherId, avatarUrl: otherAvatarUrl))));
-        return;
-      }
-
-      // A profile-share notification should carry the shared member's auth UID.
-      if (type.contains('profile') || type.contains('share_profile')) {
-        if (relatedId == null || relatedId.isEmpty) throw Exception('Shared Profile की जानकारी उपलब्ध नहीं है।');
-        await openProfile(relatedId);
-        return;
-      }
-
-      // Connection request/accepted notifications reference a row in connections.
-      if (type.contains('connection')) {
-        if (relatedId != null && relatedId.isNotEmpty) {
-          final rows = await client.from('connections')
-              .select('requester_id,receiver_id,status').eq('id', relatedId).limit(1);
-          if (rows.isNotEmpty) {
-            final row = rows.first;
-            final otherId = row['requester_id'].toString() == user.id
-                ? row['receiver_id'].toString() : row['requester_id'].toString();
-            // Open the member profile for a direct, useful destination; Connections
-            // remains one tap away from the profile's network controls.
-            try { await openProfile(otherId); return; } catch (_) { /* fallback below */ }
-          }
-        }
-        if (!mounted) return;
-        await Navigator.push(context, MaterialPageRoute(builder: (_) => const ConnectionsScreen()));
-        return;
-      }
-
-      // Official/admin broadcasts open the dedicated Official Messages inbox.
-      if (type.contains('official') || type.contains('announcement') || type.contains('broadcast')) {
-        if (!mounted) return;
-        await Navigator.push(context, MaterialPageRoute(builder: (_) => const OfficialMessagesScreen()));
-        return;
-      }
-
-      if (type.contains('support') || type.contains('ticket')) {
-        if (!mounted) return;
-        await Navigator.push(context, MaterialPageRoute(builder: (_) => SupportChatScreen(ticketId: relatedId)));
-        return;
-      }
-
-      // Job application and job status notifications open the Jobs area.
-      if (type.contains('job') || type.contains('application')) {
-        if (!mounted) return;
-        await Navigator.push(context, MaterialPageRoute(builder: (_) => const JobsScreen()));
-        return;
-      }
-
-      // Post/comment/like notifications return the user to the community feed.
-      if (type.contains('post') || type.contains('comment') || type.contains('like')) {
-        if (!mounted) return;
-        await Navigator.push(context, MaterialPageRoute(builder: (_) => const HomeFeedScreen()));
-      }
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Notification नहीं खुल सकी: $e')));
-    }
-  }
-
-  Future<void> _markAllRead() async {
-    if (!usingSupabase) {
       setState(() {
-        for (final item in _notificationItems()) {
-          item.isRead = true;
-        }
-      });
-      return;
-    }
-    final user = Supabase.instance.client.auth.currentUser;
-    if (user == null) return;
-    try {
-      await Supabase.instance.client.from('notifications')
-          .update({'is_read': true})
-          .eq('user_id', user.id)
-          .eq('is_read', false);
-      if (mounted) setState(() {
-        for (final item in liveItems) { item.isRead = true; }
+        _pendingAttachment = file;
+        _pendingAttachmentType = type;
       });
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('सभी सूचनाएँ अपडेट नहीं हुईं: $e')));
+        SnackBar(content: Text('File select nahi hui: $e')));
     }
   }
 
-  @override
-  void dispose() {
-    if (_channel != null) {
-      Supabase.instance.client.removeChannel(_channel!);
+  Future<void> _uploadPendingAttachment() async {
+    final file = _pendingAttachment;
+    final type = _pendingAttachmentType;
+    if (file == null || type == null || sending) return;
+    final localPath = file.path;
+    final user = _client.auth.currentUser;
+    if (localPath == null || user == null) return;
+    setState(() => sending = true);
+    try {
+      final ext = (file.extension ?? '').toLowerCase();
+      final safeName = file.name.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+      final storagePath = '$_conversationId/${user.id}/${DateTime.now().microsecondsSinceEpoch}_$safeName';
+      await _client.storage.from('chat-media').upload(
+        storagePath, io.File(localPath),
+        fileOptions: FileOptions(
+          contentType: _chatMimeType(ext), upsert: false,
+        ),
+      );
+      await _client.from('messages').insert({
+        'conversation_id': _conversationId,
+        'sender_id': user.id,
+        'body': '',
+        'attachment_url': storagePath,
+        'attachment_type': type,
+        'attachment_name': file.name,
+      });
+      if (mounted) setState(() {
+        _pendingAttachment = null;
+        _pendingAttachmentType = null;
+      });
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Attachment send nahi hua: $e')));
+    } finally {
+      if (mounted) setState(() => sending = false);
     }
+  }
+
+  String _chatMimeType(String ext) {
+    const types = {
+      'jpg': 'image/jpeg', 'jpeg': 'image/jpeg', 'png': 'image/png',
+      'webp': 'image/webp', 'gif': 'image/gif', 'mp4': 'video/mp4',
+      'mov': 'video/quicktime', 'm4v': 'video/x-m4v', 'webm': 'video/webm',
+      'pdf': 'application/pdf', 'doc': 'application/msword',
+      'docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'xls': 'application/vnd.ms-excel',
+      'xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'ppt': 'application/vnd.ms-powerpoint',
+      'pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      'txt': 'text/plain', 'mp3': 'audio/mpeg', 'm4a': 'audio/mp4',
+      'aac': 'audio/aac', 'wav': 'audio/wav', 'ogg': 'audio/ogg',
+    };
+    return types[ext] ?? 'application/octet-stream';
+  }
+
+  Future<void> _startVoiceRecording() async {
+    if (!_connectionAllowed || recording || sending) return;
+    try {
+      final allowed = await _recorder.hasPermission();
+      if (!allowed) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Voice message ke liye microphone permission dein.')));
+        return;
+      }
+      final user = _client.auth.currentUser;
+      if (user == null) throw Exception('Login required');
+      final path = '${io.Directory.systemTemp.path}/spn_voice_${DateTime.now().microsecondsSinceEpoch}.m4a';
+      await _recorder.start(const RecordConfig(encoder: AudioEncoder.aacLc), path: path);
+      if (mounted) setState(() { recording = true; });
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Recording start nahi hui: $e')));
+    }
+  }
+
+  Future<void> _stopAndSendVoice() async {
+    if (!recording || sending) return;
+    setState(() { recording = false; sending = true; });
+    try {
+      final path = await _recorder.stop();
+      final user = _client.auth.currentUser;
+      if (path == null || user == null) return;
+      final file = io.File(path);
+      if (!await file.exists() || await file.length() < 500) return;
+      final storagePath = '$_conversationId/${user.id}/${DateTime.now().microsecondsSinceEpoch}_voice.m4a';
+      await _client.storage.from('chat-media').upload(
+        storagePath, file,
+        fileOptions: const FileOptions(contentType: 'audio/mp4', upsert: false),
+      );
+      await _client.from('messages').insert({
+        'conversation_id': _conversationId,
+        'sender_id': user.id,
+        'body': '',
+        'attachment_url': storagePath,
+        'attachment_type': 'audio',
+        'attachment_name': 'Voice message',
+      });
+      try { await file.delete(); } catch (_) {}
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Voice message send nahi hua: $e')));
+    } finally {
+      if (mounted) setState(() => sending = false);
+    }
+  }
+
+  Widget _attachmentView(ChatMessage message) {
+    if (message.deletedForEveryone) return const SizedBox.shrink();
+    final url = message.attachmentUrl;
+    final type = message.attachmentType;
+    if (url == null || type == null) return const SizedBox.shrink();
+    if (type == 'image') {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: GestureDetector(
+          onTap: () => showDialog(context: context, builder: (_) => Dialog(
+            child: InteractiveViewer(child: Image.network(url, fit: BoxFit.contain)))),
+          child: ClipRRect(borderRadius: BorderRadius.circular(10),
+            child: Image.network(url, width: 220, height: 170, fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => const Text('Image load nahi hui'))),
+        ),
+      );
+    }
+    if (type == 'audio') {
+      final isPlaying = _playingMessageId == message.id;
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            onPressed: () async {
+              try {
+                if (isPlaying) {
+                  await _audioPlayer.stop();
+                  if (mounted) setState(() => _playingMessageId = null);
+                } else {
+                  await _audioPlayer.stop();
+                  await _audioPlayer.play(UrlSource(url));
+                  if (mounted) setState(() => _playingMessageId = message.id);
+                  _audioPlayer.onPlayerComplete.first.then((_) {
+                    if (mounted) setState(() => _playingMessageId = null);
+                  });
+                }
+              } catch (e) {
+                if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('Audio play nahi hua: $e')));
+              }
+            },
+            icon: Icon(isPlaying ? Icons.stop_circle : Icons.play_circle_fill,
+              size: 34, color: message.mine ? gold : navy),
+          ),
+          Text('Voice message', style: TextStyle(color: message.mine ? Colors.white : navy)),
+        ]),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: InkWell(
+        onTap: () async {
+          final uri = Uri.tryParse(url);
+          if (uri != null) await launchUrl(uri, mode: LaunchMode.externalApplication);
+        },
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(type == 'video' ? Icons.play_circle_fill : Icons.insert_drive_file,
+            color: message.mine ? gold : navy, size: 30),
+          const SizedBox(width: 6),
+          Flexible(child: Text(message.attachmentName ?? (type == 'video' ? 'Video' : 'Document'),
+            maxLines: 2, overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: message.mine ? Colors.white : navy))),
+        ]),
+      ),
+    );
+  }
+
+  Widget _receipt(ChatMessage message) {
+    if (!message.mine) return const SizedBox.shrink();
+    if (message.read) {
+      return const Icon(Icons.done_all, size: 15, color: Color(0xFF42A5F5));
+    }
+    if (message.delivered) {
+      return const Icon(Icons.done_all, size: 15, color: Colors.white60);
+    }
+    return const Icon(Icons.check, size: 15, color: Colors.white60);
+  }
+
+  @override void dispose() {
+    _presenceTimer?.cancel();
+    if (channel != null) _client.removeChannel(channel!);
+    controller.dispose();
+    scrollController.dispose();
+    _recorder.dispose();
+    _audioPlayer.dispose();
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final currentItems = items;
-    final unread = currentItems.where((n) => !n.isRead).length;
+  @override Widget build(BuildContext context) {
+    if (!_connectionAllowed && !loading) return Scaffold(
+      appBar: AppBar(title: Text(widget.chat.name)),
+      body: Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Icon(Icons.lock_outline, size: 54, color: navy), const SizedBox(height: 12),
+        Text(error ?? 'Chat केवल accepted connections के बीच उपलब्ध है।', textAlign: TextAlign.center),
+        const SizedBox(height: 12), FilledButton(onPressed: () => Navigator.pop(context), child: const Text('वापस जाएँ')),
+      ]))),
+    );
     return Scaffold(
-      appBar: AppBar(
-        title: LocalizedText('Notifications | सूचनाएँ'),
-        actions: [
-          TextButton(
-            onPressed: unread == 0 ? null : _markAllRead,
-            child: LocalizedText('Mark all read'),
-          ),
-        ],
-      ),
-      body: loading
-          ? const Center(child: CircularProgressIndicator())
-          : loadError != null
-              ? Center(child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    const Icon(Icons.cloud_off, size: 38, color: Colors.black45),
-                    const SizedBox(height: 10),
-                    const Text('सूचनाएँ लोड नहीं हो सकीं।'),
-                    const SizedBox(height: 6),
-                    Text(loadError!, textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 11, color: Colors.black54)),
-                    TextButton(onPressed: _loadNotifications, child: const Text('फिर प्रयास करें')),
+    appBar: AppBar(title: InkWell(
+      borderRadius: BorderRadius.circular(24),
+      onTap: widget.chat.otherUserId == null ? null : () => _openPublicProfileFromAnywhere(
+        context, name: widget.chat.name, role: widget.chat.role, userId: widget.chat.otherUserId),
+      child: Row(children: [
+        CircleAvatar(radius: 18, backgroundColor: widget.chat.avatarColor,
+          backgroundImage: widget.chat.avatarUrl != null && widget.chat.avatarUrl!.isNotEmpty ? NetworkImage(widget.chat.avatarUrl!) : null,
+          child: widget.chat.avatarUrl == null || widget.chat.avatarUrl!.isEmpty
+              ? Text(widget.chat.name.isEmpty ? '?' : widget.chat.name.substring(0, 1), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)) : null),
+        const SizedBox(width: 10),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(widget.chat.name, style: const TextStyle(fontSize: 16, color: navy, fontWeight: FontWeight.bold)),
+          _otherOnline ? const LocalizedText('Online', style: TextStyle(fontSize: 10, color: Colors.green)) : Text(widget.chat.role, style: const TextStyle(fontSize: 10, color: Colors.black54)),
+        ])),
+        Container(width: 11, height: 11, decoration: BoxDecoration(color: _otherOnline ? Colors.green : Colors.grey, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 1.5))),
+      ]),
+    )),
+    body: Column(children: [
+      Container(width: double.infinity, padding: const EdgeInsets.all(8),
+        color: gold.withOpacity(.15),
+        child: const Text('संदेश आपके खाते में सुरक्षित हैं',
+          textAlign: TextAlign.center, style: TextStyle(fontSize: 10, color: navy))),
+      if (loading) const LinearProgressIndicator(minHeight: 2),
+      if (error != null) Padding(padding: const EdgeInsets.all(8),
+        child: Text('Messages load error: $error', style: const TextStyle(color: Colors.red, fontSize: 11))),
+      Expanded(child: messages.isEmpty
+        ? Center(child: Text(loading ? 'संदेश लोड हो रहे हैं...' : 'बातचीत शुरू करें।',
+            style: const TextStyle(color: Colors.black54)))
+        : ListView.builder(controller: scrollController, padding: const EdgeInsets.all(14),
+          itemCount: messages.length, itemBuilder: (context, index) {
+            final m = messages[index];
+            return Align(alignment: m.mine ? Alignment.centerRight : Alignment.centerLeft,
+              child: GestureDetector(onLongPress: () => _showSupabaseMessageActions(m), child: Container(
+                constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .78),
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.fromLTRB(13, 10, 13, 7),
+                decoration: BoxDecoration(color: m.mine ? navy : Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  border: m.mine ? null : Border.all(color: Colors.black12)),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  _attachmentView(m),
+                  if (m.text.isNotEmpty)
+                    Align(alignment: Alignment.centerLeft,
+                      child: Text(m.text, style: TextStyle(color: m.mine ? Colors.white : navy, fontSize: 14))),
+                  const SizedBox(height: 4),
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    Text(m.time, style: TextStyle(color: m.mine ? Colors.white60 : Colors.black38, fontSize: 9)),
+                    if (m.mine) const SizedBox(width: 4),
+                    if (m.mine) _receipt(m),
                   ]),
-                ))
-              : currentItems.isEmpty
-                  ? Center(child: LocalizedText('अभी कोई notification नहीं है।'))
-                  : ListView.separated(
-                      padding: const EdgeInsets.all(12),
-                      itemCount: currentItems.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 7),
-                      itemBuilder: (context, index) {
-                        final n = currentItems[index];
-                        final icon = n.type.contains('job')
-                            ? Icons.work_outline
-                            : n.type.contains('connection')
-                                ? Icons.people_outline
-                                : n.type.contains('message')
-                                    ? Icons.chat_bubble_outline
-                                    : Icons.notifications_none;
-                        return Card(
-                          color: n.isRead ? Colors.white : gold.withOpacity(.12),
-                          child: ListTile(
-                            leading: CircleAvatar(
-                              backgroundColor: navy,
-                              child: Icon(icon, color: gold),
-                            ),
-                            title: Text(n.title, style: const TextStyle(
-                                fontWeight: FontWeight.w600, color: navy)),
-                            subtitle: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(n.message),
-                                const SizedBox(height: 3),
-                                Text(
-                                  '${n.createdAt.day}/${n.createdAt.month}/${n.createdAt.year}  ${TimeOfDay.fromDateTime(n.createdAt).format(context)}',
-                                  style: const TextStyle(fontSize: 10, color: Colors.black45),
-                                ),
-                              ],
-                            ),
-                            trailing: n.isRead
-                                ? const Icon(Icons.check, color: Colors.black26)
-                                : const Icon(Icons.circle, size: 9, color: blue),
-                            onTap: () async {
-                              await _markRead(n);
-                              await _openNotificationDestination(n);
-                            },
-                          ),
-                        );
-                      },
-                    ),
-      bottomNavigationBar: Padding(
-        padding: const EdgeInsets.all(12),
-        child: OutlinedButton.icon(
-          onPressed: unread == 0 ? null : _markAllRead,
-          icon: const Icon(Icons.done_all),
-          label: LocalizedText('सभी पढ़े हुए करें ($unread unread)'),
+                ]),
+              )));
+          })),
+      if (_pendingAttachment != null)
+        Container(
+          width: double.infinity,
+          margin: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(color: gold.withOpacity(.14), borderRadius: BorderRadius.circular(10)),
+          child: Row(children: [
+            Icon(_pendingAttachmentType == 'video' ? Icons.videocam : _pendingAttachmentType == 'image' ? Icons.image : Icons.insert_drive_file, color: navy),
+            const SizedBox(width: 8),
+            Expanded(child: Text(_pendingAttachment!.name, maxLines: 1, overflow: TextOverflow.ellipsis)),
+            IconButton(tooltip: 'Remove attachment', onPressed: sending ? null : () => setState(() { _pendingAttachment = null; _pendingAttachmentType = null; }), icon: const Icon(Icons.close)),
+          ]),
+        ),
+      SafeArea(top: false, child: Padding(padding: const EdgeInsets.fromLTRB(8, 7, 8, 9),
+        child: Row(children: [
+          IconButton(
+            tooltip: 'Photo, video ya document attach karein',
+            onPressed: sending ? null : _sendPickedAttachment,
+            icon: const Icon(Icons.attach_file_rounded, color: navy)),
+          Expanded(child: TextField(controller: controller, minLines: 1, maxLines: 4,
+            textInputAction: TextInputAction.send, onSubmitted: (_) => _sendMessage(),
+            decoration: const InputDecoration(hintText: 'सन्देश लिखें...',
+              contentPadding: EdgeInsets.symmetric(horizontal: 13, vertical: 12)))),
+          const SizedBox(width: 3),
+          IconButton(
+            tooltip: recording ? 'Recording band karke bhejein' : 'Voice message record karein',
+            onPressed: sending ? null : (recording ? _stopAndSendVoice : _startVoiceRecording),
+            icon: Icon(recording ? Icons.stop_circle : Icons.mic,
+              color: recording ? Colors.red : navy, size: 27)),
+          CircleAvatar(radius: 22, backgroundColor: navy,
+            child: IconButton(onPressed: sending ? null : _sendMessage,
+              icon: sending
+                ? const SizedBox(width: 17, height: 17, child: CircularProgressIndicator(strokeWidth: 2, color: gold))
+                : const Icon(Icons.send_rounded, color: gold, size: 19))),
+        ]))),
+    ]),
+  );
+  }
+}
+class DemoChatScreen extends StatefulWidget {
+  final DemoChat chat;
+  const DemoChatScreen({super.key, required this.chat});
+  @override State<DemoChatScreen> createState() => _DemoChatScreenState();
+}
+class _DemoChatScreenState extends State<DemoChatScreen> {
+  final controller = TextEditingController();
+  final scrollController = ScrollController();
+  late final List<ChatMessage> messages;
+  ChatMessage? replyingTo;
+  ChatMessage? editingMessage;
+  @override void initState() {
+    super.initState();
+    messages = widget.chat.messages;
+  }
+  @override void dispose() {
+    controller.dispose();
+    scrollController.dispose();
+    super.dispose();
+  }
+  void sendMessage() {
+    final text = controller.text.trim();
+    if (text.isEmpty) return;
+    final sentAt = TimeOfDay.now().format(context);
+    final outgoing = ChatMessage(text, sentAt, true, replyTo: replyingTo?.text);
+    setState(() {
+      if (editingMessage != null) {
+        editingMessage!.text = text;
+        editingMessage!.delivered = false;
+        editingMessage!.read = false;
+        editingMessage = null;
+      } else {
+        messages.add(outgoing);
+      }
+      replyingTo = null;
+      widget.chat.lastMessage = text;
+      widget.chat.time = sentAt;
+      _recordDemoNotification('नया संदेश', '${widget.chat.name} के साथ बातचीत में संदेश भेजा।', 'message');
+      controller.clear();
+    });
+    // Simulated receipts for the demo. Supabase realtime will replace these timers later.
+    Future.delayed(const Duration(milliseconds: 1200), () {
+      if (!mounted || !messages.contains(outgoing)) return;
+      setState(() => outgoing.delivered = true);
+    });
+    Future.delayed(const Duration(seconds: 3), () {
+      if (!mounted || !messages.contains(outgoing)) return;
+      setState(() { outgoing.delivered = true; outgoing.read = true; });
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (scrollController.hasClients) scrollController.animateTo(
+        scrollController.position.maxScrollExtent,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOut,
+      );
+    });
+  }
+  void _showMessageActions(ChatMessage message) {
+    showModalBottomSheet(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Wrap(children: [
+          if (message.mine && !message.deletedForEveryone)
+            ListTile(leading: const Icon(Icons.edit_outlined, color: navy), title: LocalizedText('Edit message'), onTap: () {
+              Navigator.pop(sheetContext);
+              setState(() { editingMessage = message; replyingTo = null; controller.text = message.text; });
+            }),
+          if (!message.deletedForEveryone)
+            ListTile(leading: const Icon(Icons.reply, color: navy), title: LocalizedText('Reply'), onTap: () {
+              Navigator.pop(sheetContext);
+              setState(() { replyingTo = message; editingMessage = null; });
+            }),
+          ListTile(leading: const Icon(Icons.delete_outline, color: Colors.deepOrange), title: LocalizedText('Delete for me'), onTap: () {
+            Navigator.pop(sheetContext);
+            setState(() {
+              messages.remove(message);
+              if (messages.isEmpty) { widget.chat.lastMessage = ''; }
+              else { widget.chat.lastMessage = messages.last.text; }
+            });
+          }),
+          if (message.mine && !message.deletedForEveryone)
+            ListTile(leading: const Icon(Icons.delete_forever_outlined, color: Colors.red), title: LocalizedText('Delete for everyone'), onTap: () {
+              Navigator.pop(sheetContext);
+              setState(() { message.text = 'यह संदेश हटा दिया गया'; message.deletedForEveryone = true; message.replyTo = null; });
+            }),
+          ListTile(leading: const Icon(Icons.close), title: LocalizedText('Cancel'), onTap: () => Navigator.pop(sheetContext)),
+        ]),
+      ),
+    );
+  }
+  void _showEmojiPicker() {
+    const emojiGroups = <String, List<String>>{
+      'हास्य / Funny': ['😂','🤣','😄','😜','🤭','😎','🙃','🤓'],
+      'प्रेम / Love': ['❤️','😍','🥰','😘','💕','💐','🌹','💖'],
+      'प्रसन्नता / Happy': ['😊','😁','😇','🎉','✨','🌞','🙌','🥳'],
+      'दुःख / Sad': ['😢','😭','🥺','😔','💔','🫂'],
+      'भक्ति / Devotion': ['🙏','🕉️','🔱','🪔','📿','🌺','ॐ'],
+      'ज्ञान / Study': ['📚','📖','🧠','✍️','🎓','🔍','🪷'],
+      'आश्चर्य / Surprise': ['😮','🤔','😲','🤯','🙄','😱'],
+    };
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.of(context).size.height * .55,
+          child: ListView(
+            padding: const EdgeInsets.all(14),
+            children: emojiGroups.entries.map((group) => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(group.key, style: const TextStyle(color: navy, fontWeight: FontWeight.bold))),
+                Wrap(spacing: 8, runSpacing: 8, children: group.value.map((emoji) => InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () { controller.text += emoji; controller.selection = TextSelection.collapsed(offset: controller.text.length); Navigator.pop(sheetContext); },
+                  child: Padding(padding: const EdgeInsets.all(8), child: Text(emoji, style: const TextStyle(fontSize: 27))),
+                )).toList()),
+              ],
+            )).toList(),
+          ),
         ),
       ),
     );
   }
+  @override Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      titleSpacing: 0,
+      title: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => _openPublicProfileFromAnywhere(context, name: widget.chat.name, role: widget.chat.role, userId: widget.chat.otherUserId),
+        child: Row(children: [
+          Stack(clipBehavior: Clip.none, children: [
+            CircleAvatar(backgroundColor: widget.chat.avatarColor,
+              backgroundImage: widget.chat.avatarUrl != null && widget.chat.avatarUrl!.isNotEmpty ? NetworkImage(widget.chat.avatarUrl!) : null,
+              child: widget.chat.avatarUrl == null || widget.chat.avatarUrl!.isEmpty ? Text(widget.chat.name.isEmpty ? '?' : widget.chat.name.substring(0, 1), style: const TextStyle(color: Colors.white)) : null),
+            if (widget.chat.isOnline) Positioned(right: -1, bottom: -1, child: Container(width: 12, height: 12, decoration: BoxDecoration(color: const Color(0xFF22C55E), shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)))),
+          ]),
+          SizedBox(width: 10),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(widget.chat.name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: navy)),
+            Row(children: [
+              if (widget.chat.isOnline) Container(width: 7, height: 7, decoration: const BoxDecoration(color: Color(0xFF22C55E), shape: BoxShape.circle)),
+              if (widget.chat.isOnline) SizedBox(width: 4),
+              Flexible(child: Text(widget.chat.role, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: Colors.black54))),
+            ]),
+          ])),
+        ]),
+      ),
+      actions: [
+        IconButton(
+          tooltip: tr('View Profile'),
+          onPressed: () => _openPublicProfileFromAnywhere(
+            context,
+            name: widget.chat.name,
+            role: widget.chat.role,
+            userId: widget.chat.otherUserId,
+          ),
+          icon: const Icon(Icons.person_outline),
+        ),
+      ],
+    ),
+    body: Column(children: [
+      Container(width: double.infinity, padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12), color: gold.withOpacity(.15), child: LocalizedText('इस बातचीत के लिए live Supabase conversation उपलब्ध नहीं है।', textAlign: TextAlign.center, style: TextStyle(fontSize: 10, color: navy))),
+      Expanded(child: ListView.builder(
+        controller: scrollController,
+        padding: const EdgeInsets.all(14),
+        itemCount: messages.length,
+        itemBuilder: (context, index) {
+          final m = messages[index];
+          return GestureDetector(
+            onLongPress: () => _showMessageActions(m),
+            child: Align(
+              alignment: m.mine ? Alignment.centerRight : Alignment.centerLeft,
+              child: Container(
+                constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .78),
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.fromLTRB(13, 10, 13, 7),
+                decoration: BoxDecoration(
+                  color: m.mine ? navy : Colors.white,
+                  borderRadius: BorderRadius.only(
+                    topLeft: const Radius.circular(15), topRight: const Radius.circular(15),
+                    bottomLeft: Radius.circular(m.mine ? 15 : 3), bottomRight: Radius.circular(m.mine ? 3 : 15),
+                  ),
+                  border: m.mine ? null : Border.all(color: Colors.black12),
+                ),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  if (m.replyTo != null && !m.deletedForEveryone)
+                    Container(width: double.infinity, margin: const EdgeInsets.only(bottom: 6), padding: const EdgeInsets.all(7), decoration: BoxDecoration(color: m.mine ? Colors.white.withOpacity(.12) : gold.withOpacity(.18), borderRadius: BorderRadius.circular(7)), child: LocalizedText('↪ ${m.replyTo}', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: m.mine ? Colors.white70 : navy, fontSize: 11))),
+                  Align(alignment: Alignment.centerLeft, child: Text(m.text, style: TextStyle(color: m.mine ? (m.deletedForEveryone ? Colors.white60 : Colors.white) : (m.deletedForEveryone ? Colors.black38 : navy), fontSize: 14, fontStyle: m.deletedForEveryone ? FontStyle.italic : FontStyle.normal))),
+                  SizedBox(height: 4),
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    if (m.mine && !m.deletedForEveryone) Padding(padding: const EdgeInsets.only(right: 4), child: LocalizedText('Long press for options', style: const TextStyle(color: Colors.white38, fontSize: 8))),
+                    Text(m.time, style: TextStyle(color: m.mine ? Colors.white60 : Colors.black38, fontSize: 9)),
+                    if (m.mine && !m.deletedForEveryone) ...[
+                      SizedBox(width: 4),
+                      Icon(m.read || m.delivered ? Icons.done_all_rounded : Icons.done_rounded, size: 14,
+                        color: m.read ? const Color(0xFF69D5FF) : (m.delivered ? Colors.white70 : Colors.white54)),
+                    ],
+                  ]),
+                ]),
+              ),
+            ),
+          );
+        },
+      )),
+      if (replyingTo != null || editingMessage != null)
+        Container(color: gold.withOpacity(.18), padding: const EdgeInsets.fromLTRB(14, 7, 6, 7), child: Row(children: [
+          Expanded(child: Text(editingMessage != null ? 'Editing: ${editingMessage!.text}' : 'Replying: ${replyingTo!.text}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: navy, fontSize: 12, fontWeight: FontWeight.w600))),
+          IconButton(visualDensity: VisualDensity.compact, onPressed: () => setState(() { replyingTo = null; editingMessage = null; controller.clear(); }), icon: const Icon(Icons.close, size: 18, color: navy)),
+        ])),
+      if (_pendingAttachment != null)
+        Container(
+          width: double.infinity,
+          margin: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(color: gold.withOpacity(.14), borderRadius: BorderRadius.circular(10)),
+          child: Row(children: [
+            Icon(_pendingAttachmentType == 'video' ? Icons.videocam : _pendingAttachmentType == 'image' ? Icons.image : Icons.insert_drive_file, color: navy),
+            const SizedBox(width: 8),
+            Expanded(child: Text(_pendingAttachment!.name, maxLines: 1, overflow: TextOverflow.ellipsis)),
+            IconButton(tooltip: 'Remove attachment', onPressed: sending ? null : () => setState(() { _pendingAttachment = null; _pendingAttachmentType = null; }), icon: const Icon(Icons.close)),
+          ]),
+        ),
+      SafeArea(top: false, child: Padding(
+        padding: const EdgeInsets.fromLTRB(10, 7, 10, 9),
+        child: Row(children: [
+          IconButton(
+            tooltip: tr('Demo attachment'),
+            onPressed: () {
+              showModalBottomSheet(
+                context: context,
+                builder: (sheetContext) => SafeArea(child: Wrap(children: [
+                  ListTile(leading: const Icon(Icons.image, color: blue), title: LocalizedText('Photo भेजें (Demo)'), onTap: () { Navigator.pop(sheetContext); setState(() => messages.add(ChatMessage('🖼️ Photo attachment (Demo)', TimeOfDay.now().format(context), true))); }),
+                  ListTile(leading: const Icon(Icons.videocam, color: blue), title: LocalizedText('Video भेजें (Demo)'), onTap: () { Navigator.pop(sheetContext); setState(() => messages.add(ChatMessage('🎬 Video attachment (Demo)', TimeOfDay.now().format(context), true))); }),
+                  ListTile(leading: const Icon(Icons.insert_drive_file, color: blue), title: LocalizedText('Document भेजें (Demo)'), onTap: () { Navigator.pop(sheetContext); setState(() => messages.add(ChatMessage('📎 Document attachment (Demo)', TimeOfDay.now().format(context), true))); }),
+                ])),
+              );
+            },
+            icon: const Icon(Icons.add_circle_outline, color: navy),
+          ),
+          Expanded(child: TextField(
+            controller: controller,
+            minLines: 1, maxLines: 4,
+            textInputAction: TextInputAction.send,
+            onSubmitted: (_) => sendMessage(),
+            decoration: InputDecoration(
+              hintText: tr('सन्देश लिखें...'),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
+              suffixIcon: IconButton(
+                icon: const Icon(Icons.emoji_emotions_outlined),
+                onPressed: _showEmojiPicker,
+              ),
+            ),
+          )),
+          SizedBox(width: 7),
+          CircleAvatar(radius: 23, backgroundColor: navy, child: IconButton(onPressed: sendMessage, icon: const Icon(Icons.send_rounded, color: gold, size: 20))),
+        ]),
+      )),
+    ]),
+  );
 }
