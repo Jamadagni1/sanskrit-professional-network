@@ -1122,6 +1122,19 @@ class _DemoChatScreenState extends State<DemoChatScreen> {
           Expanded(child: Text(editingMessage != null ? 'Editing: ${editingMessage!.text}' : 'Replying: ${replyingTo!.text}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: navy, fontSize: 12, fontWeight: FontWeight.w600))),
           IconButton(visualDensity: VisualDensity.compact, onPressed: () => setState(() { replyingTo = null; editingMessage = null; controller.clear(); }), icon: const Icon(Icons.close, size: 18, color: navy)),
         ])),
+      if (_pendingAttachment != null)
+        Container(
+          width: double.infinity,
+          margin: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(color: gold.withOpacity(.14), borderRadius: BorderRadius.circular(10)),
+          child: Row(children: [
+            Icon(_pendingAttachmentType == 'video' ? Icons.videocam : _pendingAttachmentType == 'image' ? Icons.image : Icons.insert_drive_file, color: navy),
+            const SizedBox(width: 8),
+            Expanded(child: Text(_pendingAttachment!.name, maxLines: 1, overflow: TextOverflow.ellipsis)),
+            IconButton(tooltip: 'Remove attachment', onPressed: sending ? null : () => setState(() { _pendingAttachment = null; _pendingAttachmentType = null; }), icon: const Icon(Icons.close)),
+          ]),
+        ),
       SafeArea(top: false, child: Padding(
         padding: const EdgeInsets.fromLTRB(10, 7, 10, 9),
         child: Row(children: [
