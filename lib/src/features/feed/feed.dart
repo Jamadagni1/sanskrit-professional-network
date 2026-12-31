@@ -622,6 +622,35 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       ],
     ));
   }
+  Future<void> _showPostLikes(DemoPostData post) async {
+    final client = _feedClient;
+    if (client == null || post.id == null) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Likes देखने के लिए login करें।')));
+      return;
+    }
+    try {
+      final rows = await client.from('post_likes').select('user_id').eq('post_id', post.id!);
+      final ids = List<Map<String, dynamic>>.from(rows).map((r) => r['user_id'].toString()).toList();
+      List<Map<String, dynamic>> people = [];
+      if (ids.isNotEmpty) {
+        final profiles = await client.from('profiles').select('id,full_name,name,avatar_url').inFilter('id', ids);
+        people = List<Map<String, dynamic>>.from(profiles);
+      }
+      if (!mounted) return;
+      showModalBottomSheet<void>(context: context, showDragHandle: true, builder: (ctx) => SizedBox(
+        height: 360, child: Column(children: [
+          const Padding(padding: EdgeInsets.all(12), child: Text('People who liked this post', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
+          Expanded(child: people.isEmpty ? const Center(child: Text('No likes yet')) : ListView(children: people.map((p) => ListTile(
+            leading: CircleAvatar(backgroundImage: (p['avatar_url'] ?? '').toString().isNotEmpty ? NetworkImage(p['avatar_url'].toString()) : null, child: (p['avatar_url'] ?? '').toString().isEmpty ? const Icon(Icons.person) : null),
+            title: Text((p['full_name'] ?? p['name'] ?? 'Member').toString()),
+          )).toList())),
+        ]),
+      ));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Likes load नहीं हुए: $e')));
+    }
+  }
+
   void _comment(DemoPostData post) {
     final c = TextEditingController();
     showModalBottomSheet(
@@ -909,7 +938,11 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       SizedBox(height: 8),
       Text(post.tags, style: const TextStyle(color: blue, fontWeight: FontWeight.w600)),
       SizedBox(height: 5),
-      LocalizedText('${post.likes} likes • ${post.comments.length} comments', style: const TextStyle(fontSize: 11, color: Colors.black54)),
+      Row(children: [
+        InkWell(onTap: post.isBackend ? () => _showPostLikes(post) : null, child: Padding(padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4), child: Text('${post.likes} likes', style: const TextStyle(fontSize: 12, color: blue)))),
+        const SizedBox(width: 16),
+        InkWell(onTap: () => _comment(post), child: Padding(padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4), child: Text('${post.comments.length} comments', style: const TextStyle(fontSize: 12, color: blue)))),
+      ]),
       Divider(height: 18),
       Row(children: [
         Expanded(child: TextButton.icon(
