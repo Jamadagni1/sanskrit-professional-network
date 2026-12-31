@@ -237,12 +237,13 @@ class _CommunityEventDetailScreenState extends State<CommunityEventDetailScreen>
       final memberProfiles=memberIds.isEmpty?<Map<String,dynamic>>[]:List<Map<String,dynamic>>.from(await c.from('profiles').select('user_id,full_name,headline,institution').inFilter('user_id',memberIds));
       final mp={for(final p in memberProfiles)p['user_id'].toString():p};
       final isSaved=uid==null?false:(await c.from('saved_community_events_v289').select('event_id').eq('event_id',widget.event.id).eq('user_id',uid).maybeSingle())!=null;
+      final registrations=List<Map<String,dynamic>>.from(await c.from('community_event_registrations_v289').select('user_id').eq('event_id',widget.event.id));
       if(!mounted)return;
       setState((){
         comments=rows.map((r){final p=pm[r['author_id'].toString()]??{};return {...r,'display_name':p['full_name']??'Member','display_headline':p['headline']??p['institution']??''};}).toList();
         interestedMembers=ir.map((r){final p=mp[r['user_id'].toString()]??{};return {...r,'display_name':p['full_name']??'Member','display_headline':p['headline']??p['institution']??''};}).toList();
         organizerHeadline='${organizer?['headline']??organizer?['institution']??''}';
-        interested=uid!=null&&ir.any((r)=>r['user_id']==uid);saved=isSaved;
+        interested=uid!=null&&ir.any((r)=>r['user_id']==uid);saved=isSaved;registered=uid!=null&&registrations.any((r)=>r['user_id']==uid);registrationCount=registrations.length;
         liked=uid!=null&&likeRows.any((r)=>r['user_id']==uid);likeCount=likeRows.length;loading=false;
       });
     }catch(e){if(mounted)setState(()=>loading=false);debugPrint('Event detail load: $e');}
@@ -276,6 +277,23 @@ class _CommunityEventDetailScreenState extends State<CommunityEventDetailScreen>
     try{await Supabase.instance.client.from('community_event_interests_v289').upsert({'event_id':widget.event.id,'user_id':uid,'message':ctl.text.trim()},onConflict:'event_id,user_id');await _load();}
     catch(e){_notice('Interest save nahi hua: $e');}
     ctl.dispose();
+  }
+  Future<void> _toggleRegistration() async {
+    final uid=_uid;
+    if(uid==null){_notice('Register करने के लिए login करें।');return;}
+    try{
+      final c=Supabase.instance.client;
+      if(registered){
+        await c.from('community_event_registrations_v289').delete().eq('event_id',widget.event.id).eq('user_id',uid);
+        if(mounted)setState(()=>registered=false);
+        _notice('Registration cancel कर दी गई।');
+      }else{
+        await c.from('community_event_registrations_v289').insert({'event_id':widget.event.id,'user_id':uid});
+        if(mounted)setState(()=>registered=true);
+        _notice('आपका registration सफल रहा।');
+      }
+      await _load();
+    }catch(e){_notice('Registration नहीं हो पाया: $e');}
   }
   Future<void> _toggleLike() async {
     final uid = _uid;
@@ -367,7 +385,9 @@ class _CommunityEventDetailScreenState extends State<CommunityEventDetailScreen>
             if(!_demo)TextButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>EventMemberProfileScreen(userId:e.organizerId))),child:const LocalizedText('Profile')),
             if(!_owner&&!_demo)IconButton(onPressed:()=>_startChat(e.organizerId),icon:const Icon(Icons.chat_outlined))
           ]))),
-        if(!_demo)Row(children:[Expanded(child:OutlinedButton.icon(onPressed:_toggleLike,icon:Icon(liked?Icons.favorite:Icons.favorite_border,color:Colors.red),label:Text('$likeCount Like${likeCount==1?'':'s'}'))),const SizedBox(width:8),Expanded(child:FilledButton.tonal(onPressed:_toggleInterest,child:Text(interested?'Update Interest & Comment':'I’m Interested')))]),
+        if(!_demo)Row(children:[Expanded(child:OutlinedButton.icon(onPressed:_toggleLike,icon:Icon(liked?Icons.favorite:Icons.favorite_border,color:Colors.red),label:Text('$likeCount Like${likeCount==1?'':'s'}'))),const SizedBox(width:8),Expanded(child:FilledButton.tonal(onPressed:_toggleRegistration,child:Text(registered?'Registered ✓':'Participate / Register')))]),
+        if(!_demo)Align(alignment:Alignment.centerLeft,child:Text('$registrationCount registrations',style:const TextStyle(fontSize:12,color:Colors.black54))),
+        if(!_demo)TextButton.icon(onPressed:_toggleInterest,icon:const Icon(Icons.forum_outlined),label:Text(interested?'Update Interest & Comment':'I’m Interested')),
         if(!_demo)TextButton.icon(onPressed:_showInterested,icon:const Icon(Icons.people_outline),label:Text('${interestedMembers.length} Interested Members')),
         const Divider(height:28),const LocalizedText('Discussion & Comments',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold,color:navy)),
         if(!_demo)Row(children:[Expanded(child:TextField(controller:commentController,minLines:1,maxLines:3,decoration:const InputDecoration(hintText:'अपना comment लिखें...'))),IconButton(onPressed:sending?null:_postComment,icon:sending?const CircularProgressIndicator():const Icon(Icons.send,color:navy))]),
