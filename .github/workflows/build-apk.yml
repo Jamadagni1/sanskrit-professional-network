@@ -325,3 +325,4 @@ jobs:
         with:
           name: sanskrit-professional-network-apk
           path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 1
