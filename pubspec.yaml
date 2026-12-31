@@ -19,6 +19,7 @@ dependencies:
   record: ^6.2.1
   audioplayers: ^6.8.1
   shared_preferences: ^2.5.3
+  app_links: ^6.4.1
 
 dev_dependencies:
   flutter_test:
