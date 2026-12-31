@@ -276,7 +276,7 @@ class _OwnProfilePostCard extends StatefulWidget {
 }
 class _OwnProfilePostCardState extends State<_OwnProfilePostCard> {
   bool _expanded = false, _liked = false, _busy = false, _translating = false;
-  int _likeCount = 0;
+  int _likeCount = 0, _commentCount = 0;
   String? _translated;
   String get _body => (widget.post['body'] ?? '').toString();
   String get _id => (widget.post['id'] ?? '').toString();
@@ -289,9 +289,10 @@ class _OwnProfilePostCardState extends State<_OwnProfilePostCard> {
     if (client == null || user == null || _id.isEmpty) return;
     try {
       final rows = await client.from('post_likes').select('user_id').eq('post_id', _id);
+      final commentRows = await client.from('post_comments').select('id').eq('post_id', _id);
       final list = List<Map<String, dynamic>>.from(rows);
       if (!mounted) return;
-      setState(() { _likeCount = list.length; _liked = list.any((r) => r['user_id'].toString() == user.id); });
+      setState(() { _likeCount = list.length; _commentCount = List<Map<String, dynamic>>.from(commentRows).length; _liked = list.any((r) => r['user_id'].toString() == user.id); });
     } catch (e) { debugPrint('Profile post likes load failed: $e'); }
   }
 
@@ -313,6 +314,30 @@ class _OwnProfilePostCardState extends State<_OwnProfilePostCard> {
   }
 
   void _message(String value) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value))); }
+
+  Future<void> _showLikes() async {
+    final client = _client;
+    if (client == null || _id.isEmpty) return;
+    try {
+      final rows = await client.from('post_likes').select('user_id').eq('post_id', _id);
+      final ids = List<Map<String, dynamic>>.from(rows).map((r) => r['user_id'].toString()).toList();
+      List<Map<String, dynamic>> people = [];
+      if (ids.isNotEmpty) {
+        final result = await client.from('profiles').select('id,full_name,name,avatar_url').inFilter('id', ids);
+        people = List<Map<String, dynamic>>.from(result);
+      }
+      if (!mounted) return;
+      showModalBottomSheet<void>(context: context, showDragHandle: true, builder: (ctx) => SizedBox(
+        height: 350, child: Column(children: [
+          const Padding(padding: EdgeInsets.all(12), child: Text('People who liked this post', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
+          Expanded(child: people.isEmpty ? const Center(child: Text('No likes yet')) : ListView(children: people.map((p) => ListTile(
+            leading: CircleAvatar(backgroundImage: (p['avatar_url'] ?? '').toString().isNotEmpty ? NetworkImage(p['avatar_url'].toString()) : null, child: (p['avatar_url'] ?? '').toString().isEmpty ? const Icon(Icons.person) : null),
+            title: Text((p['full_name'] ?? p['name'] ?? 'Member').toString()),
+          )).toList())),
+        ]),
+      ));
+    } catch (e) { _message('Likes load नहीं हुए: $e'); }
+  }
 
   Future<void> _showComments() async {
     final client = _client; final user = client?.auth.currentUser;
@@ -397,6 +422,11 @@ class _OwnProfilePostCardState extends State<_OwnProfilePostCard> {
         ],
         if (media.isNotEmpty) ...media.map((url) => Padding(padding: const EdgeInsets.only(top: 8), child: isVideo ? NetworkVideoPreview(url: url) : ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.network(url, width: double.infinity, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox(height: 80, child: Center(child: Icon(Icons.broken_image_outlined))))))),
         const Divider(height: 22),
+        Row(children: [
+          InkWell(onTap: _showLikes, child: Padding(padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 4), child: Text('$_likeCount likes', style: const TextStyle(fontSize: 12, color: blue)))),
+          const Spacer(),
+          InkWell(onTap: _showComments, child: Padding(padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 4), child: Text('$_commentCount comments', style: const TextStyle(fontSize: 12, color: blue)))),
+        ]),
         Row(children: [
           Expanded(child: TextButton.icon(onPressed: _busy ? null : _toggleLike, icon: Icon(_liked ? Icons.thumb_up : Icons.thumb_up_outlined, color: _liked ? blue : Colors.black54), label: Text(_likeCount == 0 ? 'Like' : 'Like $_likeCount', maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis), style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 2)))),
           Expanded(child: TextButton.icon(onPressed: _showComments, icon: const Icon(Icons.mode_comment_outlined), label: const Text('Comment', maxLines: 1, softWrap: false, overflow: TextOverflow.visible), style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 2)))),
