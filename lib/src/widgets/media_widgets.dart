@@ -276,7 +276,7 @@ class _OwnProfilePostCard extends StatefulWidget {
 }
 class _OwnProfilePostCardState extends State<_OwnProfilePostCard> {
   bool _expanded = false, _liked = false, _busy = false, _translating = false;
-  int _likeCount = 0;
+  int _likeCount = 0, _commentCount = 0;
   String? _translated;
   String get _body => (widget.post['body'] ?? '').toString();
   String get _id => (widget.post['id'] ?? '').toString();
@@ -290,8 +290,13 @@ class _OwnProfilePostCardState extends State<_OwnProfilePostCard> {
     try {
       final rows = await client.from('post_likes').select('user_id').eq('post_id', _id);
       final list = List<Map<String, dynamic>>.from(rows);
+      final commentRows = await client.from('post_comments').select('id').eq('post_id', _id);
       if (!mounted) return;
-      setState(() { _likeCount = list.length; _liked = list.any((r) => r['user_id'].toString() == user.id); });
+      setState(() {
+        _likeCount = list.length;
+        _commentCount = (commentRows as List).length;
+        _liked = list.any((r) => r['user_id'].toString() == user.id);
+      });
     } catch (e) { debugPrint('Profile post likes load failed: $e'); }
   }
 
@@ -314,39 +319,83 @@ class _OwnProfilePostCardState extends State<_OwnProfilePostCard> {
 
   void _message(String value) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value))); }
 
+  Future<void> _showLikes() async {
+    final client = _client;
+    if (client == null || _id.isEmpty) return;
+    try {
+      final rows = await client.from('post_likes').select('user_id').eq('post_id', _id);
+      final ids = List<Map<String, dynamic>>.from(rows)
+          .map((r) => (r['user_id'] ?? '').toString()).where((v) => v.isNotEmpty).toList();
+      final people = ids.isEmpty ? <Map<String, dynamic>>[] :
+        List<Map<String, dynamic>>.from(await client.from('profiles')
+          .select('user_id,full_name,avatar_url,role').inFilter('user_id', ids));
+      if (!mounted) return;
+      await showModalBottomSheet<void>(context: context, showDragHandle: true,
+        builder: (ctx) => SizedBox(height: 420, child: Column(children: [
+          const Padding(padding: EdgeInsets.all(14), child: Text('Likes',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: navy))),
+          Expanded(child: people.isEmpty ? const Center(child: Text('अभी कोई like नहीं है।')) :
+            ListView(children: people.map((p) {
+              final avatar = (p['avatar_url'] ?? '').toString();
+              return ListTile(
+                leading: CircleAvatar(backgroundColor: navy,
+                  backgroundImage: avatar.isNotEmpty ? NetworkImage(avatar) : null,
+                  child: avatar.isEmpty ? const Icon(Icons.person, color: gold) : null),
+                title: Text((p['full_name'] ?? 'Member').toString()),
+                subtitle: Text((p['role'] ?? '').toString()),
+              );
+            }).toList())),
+        ])));
+    } catch (e) { _message('Likes load नहीं हुए: $e'); }
+  }
+
   Future<void> _showComments() async {
-    final client = _client; final user = client?.auth.currentUser;
-    if (client == null || user == null || _id.isEmpty) { _message('Comment करने के लिए login करें।'); return; }
-    final controller = TextEditingController();
-    bool commentsLoaded = false, commentsLoading = false;
-    List<Map<String, dynamic>> comments = [];
-    await showModalBottomSheet<void>(context: context, isScrollControlled: true, showDragHandle: true,
-      builder: (sheetContext) => StatefulBuilder(builder: (context, setSheetState) {
-        Future<void> load() async {
-          try {
-            final rows = await client.from('post_comments').select('id,body,author_id,created_at')
-              .eq('post_id', _id).order('created_at');
-            comments = List<Map<String, dynamic>>.from(rows);
-            if (sheetContext.mounted) setSheetState(() {});
-          } catch (e) { _message('Comments load नहीं हुए: $e'); }
-        }
-        Future<void> submit() async {
-          final body = controller.text.trim(); if (body.isEmpty || commentsLoading) return;
-          setSheetState(() => commentsLoading = true);
-          try {
-            await client.from('post_comments').insert({'post_id': _id, 'author_id': user.id, 'body': body});
-            controller.clear(); await load();
-          } catch (e) { _message('Comment भेजा नहीं गया: $e'); }
-          finally { if (sheetContext.mounted) setSheetState(() => commentsLoading = false); }
-        }
-        if (!commentsLoaded && !commentsLoading) { commentsLoaded = true; WidgetsBinding.instance.addPostFrameCallback((_) { if (sheetContext.mounted) load(); }); }
-        return Padding(padding: EdgeInsets.only(left: 16, right: 16, top: 8, bottom: MediaQuery.of(context).viewInsets.bottom + 16),
-          child: SizedBox(height: MediaQuery.of(context).size.height * .62, child: Column(children: [
-            const Text('Comments', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: navy)),
-            const SizedBox(height: 10), Expanded(child: comments.isEmpty ? const Center(child: Text('अभी कोई टिप्पणी नहीं है।')) : ListView.builder(itemCount: comments.length, itemBuilder: (_, i) => ListTile(dense: true, leading: const CircleAvatar(child: Icon(Icons.person)), title: Text((comments[i]['body'] ?? '').toString())))),
-            Row(children: [Expanded(child: TextField(controller: controller, minLines: 1, maxLines: 3, decoration: const InputDecoration(hintText: 'अपनी टिप्पणी लिखें...'))), IconButton(onPressed: commentsLoading ? null : submit, icon: commentsLoading ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.send, color: navy))]),
+    final client = _client;
+    if (client == null || _id.isEmpty) return;
+    try {
+      final rows = await client.from('post_comments').select('id,body,author_id,created_at')
+        .eq('post_id', _id).order('created_at');
+      final comments = List<Map<String, dynamic>>.from(rows);
+      if (!mounted) return;
+      await showModalBottomSheet<void>(context: context, showDragHandle: true,
+        builder: (ctx) => SizedBox(height: MediaQuery.of(ctx).size.height * .65,
+          child: Column(children: [
+            const Padding(padding: EdgeInsets.all(14), child: Text('Comments',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: navy))),
+            Expanded(child: comments.isEmpty ? const Center(child: Text('अभी कोई comment नहीं है।')) :
+              ListView(children: comments.map((c) => ListTile(
+                leading: const CircleAvatar(child: Icon(Icons.person)),
+                title: Text((c['body'] ?? '').toString()),
+              )).toList())),
           ])));
-      }));
+    } catch (e) { _message('Comments load नहीं हुए: $e'); }
+  }
+
+  Future<void> _openCommentComposer() async {
+    final client = _client; final user = client?.auth.currentUser;
+    if (client == null || user == null || _id.isEmpty) {
+      _message('Comment करने के लिए login करें।'); return;
+    }
+    final controller = TextEditingController();
+    await showModalBottomSheet<void>(context: context, isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.fromLTRB(16, 12, 16, MediaQuery.of(ctx).viewInsets.bottom + 16),
+        child: Row(children: [
+          Expanded(child: TextField(controller: controller, autofocus: true,
+            minLines: 1, maxLines: 4,
+            decoration: const InputDecoration(hintText: 'अपनी टिप्पणी लिखें...'))),
+          IconButton(icon: const Icon(Icons.send, color: navy), onPressed: () async {
+            final body = controller.text.trim(); if (body.isEmpty) return;
+            try {
+              await client.from('post_comments').insert({'post_id': _id, 'author_id': user.id, 'body': body});
+              if (!mounted) return;
+              Navigator.pop(ctx);
+              await _loadLikes();
+            } catch (e) { _message('Comment भेजा नहीं गया: $e'); }
+          }),
+        ]),
+      ));
     controller.dispose();
   }
 
@@ -398,8 +447,17 @@ class _OwnProfilePostCardState extends State<_OwnProfilePostCard> {
         if (media.isNotEmpty) ...media.map((url) => Padding(padding: const EdgeInsets.only(top: 8), child: isVideo ? NetworkVideoPreview(url: url) : ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.network(url, width: double.infinity, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox(height: 80, child: Center(child: Icon(Icons.broken_image_outlined))))))),
         const Divider(height: 22),
         Row(children: [
-          Expanded(child: TextButton.icon(onPressed: _busy ? null : _toggleLike, icon: Icon(_liked ? Icons.thumb_up : Icons.thumb_up_outlined, color: _liked ? blue : Colors.black54), label: Text(_likeCount == 0 ? 'Like' : 'Like $_likeCount', maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis), style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 2)))),
-          Expanded(child: TextButton.icon(onPressed: _showComments, icon: const Icon(Icons.mode_comment_outlined), label: const Text('Comment', maxLines: 1, softWrap: false, overflow: TextOverflow.visible), style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 2)))),
+          InkWell(onTap: _showLikes, child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 2),
+            child: Text('$_likeCount likes', style: const TextStyle(fontSize: 12, color: blue)))),
+          const Spacer(),
+          InkWell(onTap: _showComments, child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 2),
+            child: Text('$_commentCount comments', style: const TextStyle(fontSize: 12, color: blue)))),
+        ]),
+        Row(children: [
+          Expanded(child: TextButton.icon(onPressed: _busy ? null : _toggleLike, icon: Icon(_liked ? Icons.thumb_up : Icons.thumb_up_outlined, color: _liked ? blue : Colors.black54), label: const Text('Like', maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis), style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 2)))),
+          Expanded(child: TextButton.icon(onPressed: _openCommentComposer, icon: const Icon(Icons.mode_comment_outlined), label: const Text('Comment', maxLines: 1, softWrap: false, overflow: TextOverflow.visible), style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 2)))),
           Expanded(child: TextButton.icon(onPressed: () => SharePlus.instance.share(ShareParams(text: 'Sanskrit Professional Network\n${widget.authorName}\n$_body\nपूरा पोस्ट ऐप में खोलें: sanskritnetwork://post/${Uri.encodeComponent(_id)}')), icon: const Icon(Icons.share_outlined), label: const Text('Share', maxLines: 1, softWrap: false), style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 2)))),
         ]),
       ])));
