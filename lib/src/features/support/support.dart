@@ -154,14 +154,14 @@ class _HelpCenterScreenState extends State<HelpCenterScreen> {
       ])),
       const SizedBox(height: 16),
       Card(child: ListTile(leading: const CircleAvatar(backgroundColor: navy, child: Icon(Icons.admin_panel_settings, color: gold)),
-        title: const LocalizedText('Chat with Admin', style: TextStyle(fontWeight: FontWeight.bold)),
+        title: const LocalizedText('Chat with Our Support Team', style: TextStyle(fontWeight: FontWeight.bold)),
         subtitle: const LocalizedText('नई सहायता रिक्वेस्ट या शिकायत भेजें'), trailing: const Icon(Icons.arrow_forward_ios, size: 17),
         onTap: () => _openTicket(category: widget.initialCategory ?? 'General Help'))),
       const SizedBox(height: 18),
       const LocalizedText('My Support Tickets', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: navy)),
       if (loading) const LinearProgressIndicator(minHeight: 2),
       if (loadError != null) Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text('Tickets load nahi hue: $loadError', style: const TextStyle(color: Colors.red, fontSize: 12))),
-      if (!loading && tickets.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: LocalizedText('अभी कोई सहायता टिकट नहीं है। Chat with Admin से नया टिकट बनाएँ।', style: TextStyle(color: Colors.black54))),
+      if (!loading && tickets.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: LocalizedText('अभी कोई सहायता टिकट नहीं है। हमारी सहायता टीम से चैट करके नया टिकट बनाएँ।', style: TextStyle(color: Colors.black54))),
       ...tickets.map((ticket) => Card(child: ListTile(
         leading: const Icon(Icons.confirmation_number_outlined, color: navy),
         title: Text(ticket['subject']?.toString() ?? 'Support request'),
@@ -481,4 +481,3 @@ class _AdminSupportDashboardScreenState extends State<AdminSupportDashboardScree
       }),
   );
 }
-
