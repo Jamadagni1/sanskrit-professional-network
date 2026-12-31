@@ -916,52 +916,21 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
           onPressed: () async {
             final body = post.text.trim();
             final mediaLink = (post.mediaUrl ?? '').trim();
-            // Do not emit an unhandled custom URI: Android may route it to Chrome/search.
-            // A verified HTTPS App Link will be added after the domain is configured.
+            final postLink = post.id == null
+                ? ''
+                : 'sanskritnetwork://post/${Uri.encodeComponent(post.id!)}';
             final shareText = [
               'Sanskrit Professional Network',
               if (body.isNotEmpty) body,
               if (post.mediaType == 'video') '🎬 Video Post',
               if (post.mediaType == 'photo') '🖼 Photo Post',
               if (post.mediaType == 'document') '📄 Document Post',
-              if (post.id != null) 'Post reference: ${post.id}',
-              if (mediaLink.startsWith('https://')) 'Open media: $mediaLink',
+              if (postLink.isNotEmpty) 'पूरा पोस्ट ऐप में खोलें: $postLink',
+              if (mediaLink.startsWith('https://')) 'Media: $mediaLink',
             ].join('\n\n');
-
-            // Share the actual media file along with the complete post text.
-            // If a remote file cannot be fetched (large/expired/private URL),
-            // fall back to sharing the full text and media URL instead of failing.
-            if (mediaLink.startsWith('https://') || mediaLink.startsWith('http://')) {
-              try {
-                final uri = Uri.parse(mediaLink);
-                final client = io.HttpClient()..connectionTimeout = const Duration(seconds: 20);
-                final request = await client.getUrl(uri);
-                final response = await request.close();
-                if (response.statusCode >= 200 && response.statusCode < 300) {
-                  final bytes = await response.fold<BytesBuilder>(
-                    BytesBuilder(), (builder, chunk) => builder..add(chunk));
-                  final data = bytes.takeBytes();
-                  final pathName = uri.pathSegments.isEmpty ? 'post_media' : uri.pathSegments.last;
-                  final ext = pathName.contains('.') ? pathName.split('.').last.toLowerCase() : '';
-                  final mime = ext == 'mp4' ? 'video/mp4'
-                      : (ext == 'mov' ? 'video/quicktime'
-                      : (ext == 'png' ? 'image/png'
-                      : (ext == 'webp' ? 'image/webp'
-                      : (ext == 'pdf' ? 'application/pdf' : 'image/jpeg'))));
-                  await SharePlus.instance.share(ShareParams(
-                    text: shareText,
-                    files: [XFile.fromData(data, name: pathName, mimeType: mime)],
-                  ));
-                } else {
-                  await SharePlus.instance.share(ShareParams(text: shareText));
-                }
-                client.close(force: true);
-              } catch (_) {
-                await SharePlus.instance.share(ShareParams(text: shareText));
-              }
-            } else {
-              await SharePlus.instance.share(ShareParams(text: shareText));
-            }
+            // Share the post deep link as text, not the media attachment. This
+            // prevents the receiver from opening only the photo/video file.
+            await SharePlus.instance.share(ShareParams(text: shareText));
           },
           icon: const Icon(Icons.share_outlined, size: 18),
           label: LocalizedText('Share', maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -1193,6 +1162,63 @@ class SavedOriginalPostScreen extends StatelessWidget {
     ]),
   );
 }
+class SharedPostScreen extends StatefulWidget {
+  final String postId;
+  const SharedPostScreen({super.key, required this.postId});
+  @override State<SharedPostScreen> createState() => _SharedPostScreenState();
+}
+
+class _SharedPostScreenState extends State<SharedPostScreen> {
+  bool loading = true;
+  String? error;
+  Map<String, dynamic>? post;
+  Map<String, dynamic>? author;
+
+  @override void initState() { super.initState(); _load(); }
+
+  Future<void> _load() async {
+    if (!SupabaseConfig.isConfigured || Supabase.instance.client.auth.currentUser == null) {
+      if (mounted) setState(() { loading = false; error = 'पूरा पोस्ट देखने के लिए पहले ऐप में login करें।'; });
+      return;
+    }
+    try {
+      final client = Supabase.instance.client;
+      final row = await client.from('posts').select('id,author_id,body,post_type,media_urls,created_at')
+        .eq('id', widget.postId).maybeSingle();
+      if (row == null) throw Exception('यह पोस्ट उपलब्ध नहीं है या हटाई जा चुकी है।');
+      final profile = await client.from('profiles').select('user_id,full_name,headline,role,institution,avatar_url')
+        .eq('user_id', row['author_id'].toString()).maybeSingle();
+      if (!mounted) return;
+      setState(() { post = Map<String, dynamic>.from(row); author = profile == null ? {} : Map<String, dynamic>.from(profile); loading = false; });
+    } catch (e) {
+      if (mounted) setState(() { error = 'पोस्ट नहीं खुल सकी: $e'; loading = false; });
+    }
+  }
+
+  @override Widget build(BuildContext context) {
+    final data = post;
+    final media = (data?['media_urls'] as List?)?.whereType<String>().toList() ?? <String>[];
+    final kind = (data?['post_type'] ?? '').toString();
+    return Scaffold(appBar: AppBar(title: const Text('Shared Post')),
+      body: loading ? const Center(child: CircularProgressIndicator()) : data == null
+        ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(error ?? 'पोस्ट उपलब्ध नहीं है।', textAlign: TextAlign.center)))
+        : ListView(padding: const EdgeInsets.all(16), children: [
+            ListTile(contentPadding: EdgeInsets.zero,
+              leading: CircleAvatar(backgroundColor: gold,
+                backgroundImage: (author?['avatar_url'] ?? '').toString().isNotEmpty ? NetworkImage(author!['avatar_url'].toString()) : null,
+                child: (author?['avatar_url'] ?? '').toString().isEmpty ? const Icon(Icons.person, color: navy) : null),
+              title: Text((author?['full_name'] ?? 'Sanskrit Member').toString(), style: const TextStyle(fontWeight: FontWeight.bold, color: navy)),
+              subtitle: Text((author?['headline'] ?? author?['institution'] ?? author?['role'] ?? '').toString())),
+            Text((data['body'] ?? '').toString(), style: const TextStyle(height: 1.5, fontSize: 15)),
+            ...media.map((url) => Padding(padding: const EdgeInsets.only(top: 14), child: kind == 'video'
+              ? NetworkVideoPreview(url: url)
+              : kind == 'document' ? SelectableText(url)
+              : ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.network(url, fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => const Text('Media load नहीं हो पाया।'))))),
+          ]));
+  }
+}
+
 class NotificationBellButton extends StatefulWidget {
   const NotificationBellButton({super.key});
   @override State<NotificationBellButton> createState() => _NotificationBellButtonState();
