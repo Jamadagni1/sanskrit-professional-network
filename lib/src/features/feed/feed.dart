@@ -31,6 +31,14 @@ class HomeFeedScreen extends StatefulWidget {
   @override State<HomeFeedScreen> createState() => _HomeFeedScreenState();
 }
 class _HomeFeedScreenState extends State<HomeFeedScreen> {
+  final ScrollController _feedScrollController = ScrollController();
+  bool _showFeedTopButton = false;
+
+  @override void dispose() {
+    _feedScrollController.dispose();
+    super.dispose();
+  }
+
 
   final Map<String, String> _translatedPostText = <String, String>{};
   final Set<String> _translatingPostIds = <String>{};
@@ -173,6 +181,10 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
   @override
   void initState() {
     super.initState();
+    _feedScrollController.addListener(() {
+      final show = _feedScrollController.hasClients && _feedScrollController.offset > 650;
+      if (show != _showFeedTopButton && mounted) setState(() => _showFeedTopButton = show);
+    });
     if (_backendFeedEnabled) {
       // Prevent the six local sample posts from flashing before live feed loads.
       posts.clear();
@@ -714,7 +726,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
         Container(height: 44, width: 44, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(13)),
           child: const NotificationBellButton()),
       ])),
-      Expanded(child: RefreshIndicator(onRefresh: _refreshFeed, child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(14, 4, 14, 14), children: [
+      Expanded(child: Stack(children: [RefreshIndicator(onRefresh: _refreshFeed, child: ListView(controller: _feedScrollController, physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(14, 4, 14, 14), children: [
         Card(color: Colors.white, child: Padding(padding: const EdgeInsets.all(13), child: Column(children: [
           InkWell(onTap: () => _showCreatePost('Post'), child: Row(children: [
             CircleAvatar(radius: 22, backgroundColor: navy,
@@ -744,7 +756,9 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
         if (visiblePosts.isEmpty) const Padding(padding: EdgeInsets.all(28), child: Center(child: LocalizedText('इस श्रेणी में अभी कोई पोस्ट नहीं है।', style: TextStyle(color: Colors.black54))))
         else ...visiblePosts.map((post) => _postCard(post)),
         const SizedBox(height: 20),
-      ]))),
+      ])),
+      if (_showFeedTopButton) Positioned(right: 16, bottom: 18, child: SafeArea(child: Material(elevation: 5, color: navy, shape: const CircleBorder(), child: IconButton(tooltip: 'Back to top', onPressed: () => _feedScrollController.animateTo(0, duration: const Duration(milliseconds: 450), curve: Curves.easeOutCubic), icon: const Icon(Icons.keyboard_arrow_up, color: gold, size: 26))))),
+      ])),
     ])),
   );
   Widget _postCard(DemoPostData post) => Card(color: Colors.white, margin: const EdgeInsets.only(bottom: 13),
@@ -909,7 +923,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
         Expanded(child: TextButton.icon(
           onPressed: () => _comment(post),
           icon: const Icon(Icons.mode_comment_outlined, size: 18),
-          label: LocalizedText('Comment', maxLines: 1, overflow: TextOverflow.ellipsis),
+          label: const Text('Comment', maxLines: 1, softWrap: false, overflow: TextOverflow.visible),
           style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 3)),
         )),
         Expanded(child: TextButton.icon(
@@ -1486,6 +1500,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         }
         if (!mounted) return;
         await Navigator.push(context, MaterialPageRoute(builder: (_) => const ConnectionsScreen()));
+        return;
+      }
+
+      // Official/admin broadcasts open the dedicated Official Messages inbox.
+      if (type.contains('official') || type.contains('announcement') || type.contains('broadcast')) {
+        if (!mounted) return;
+        await Navigator.push(context, MaterialPageRoute(builder: (_) => const OfficialMessagesScreen()));
         return;
       }
 
