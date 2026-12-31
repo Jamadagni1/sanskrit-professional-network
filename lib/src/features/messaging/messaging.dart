@@ -768,6 +768,21 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
         ]),
       );
     }
+    if (type == 'video') {
+      // attachmentUrl is resolved to a signed Supabase Storage URL in
+      // _addRow(); render the actual video player instead of displaying or
+      // launching the internal Storage path.
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 260),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: NetworkVideoPreview(url: url),
+          ),
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: InkWell(
@@ -776,10 +791,9 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
           if (uri != null) await launchUrl(uri, mode: LaunchMode.externalApplication);
         },
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(type == 'video' ? Icons.play_circle_fill : Icons.insert_drive_file,
-            color: message.mine ? gold : navy, size: 30),
+          Icon(Icons.insert_drive_file, color: message.mine ? gold : navy, size: 30),
           const SizedBox(width: 6),
-          Flexible(child: Text(message.attachmentName ?? (type == 'video' ? 'Video' : 'Document'),
+          Flexible(child: Text(message.attachmentName ?? 'Document',
             maxLines: 2, overflow: TextOverflow.ellipsis,
             style: TextStyle(color: message.mine ? Colors.white : navy))),
         ]),
