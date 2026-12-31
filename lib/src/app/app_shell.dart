@@ -4,6 +4,7 @@ class SanskritNetworkApp extends StatelessWidget {
   const SanskritNetworkApp({super.key});
   @override
   Widget build(BuildContext context) => MaterialApp(
+    navigatorKey: appNavigatorKey,
     debugShowCheckedModeBanner: false,
     title: 'Sanskrit Professional Network',
     builder: (context, child) => ValueListenableBuilder<String>(valueListenable: appLanguage, builder: (context, language, _) => child ?? const SizedBox.shrink()),
