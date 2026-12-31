@@ -622,89 +622,6 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       ],
     ));
   }
-
-  Future<void> _showPostLikes(DemoPostData post) async {
-    final client = _feedClient;
-    if (client == null || post.id == null) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Likes देखने के लिए login करें।')));
-      return;
-    }
-    try {
-      final likes = await client.from('post_likes').select('user_id').eq('post_id', post.id!);
-      final ids = List<Map<String, dynamic>>.from(likes)
-          .map((r) => (r['user_id'] ?? '').toString()).where((id) => id.isNotEmpty).toList();
-      final profiles = ids.isEmpty ? <Map<String, dynamic>>[] :
-          List<Map<String, dynamic>>.from(await client.from('profiles')
-            .select('user_id,full_name,avatar_url,role').inFilter('user_id', ids));
-      if (!mounted) return;
-      await showModalBottomSheet<void>(context: context, showDragHandle: true,
-        builder: (ctx) => SizedBox(height: 420, child: Column(children: [
-          const Padding(padding: EdgeInsets.all(14), child: Text('Likes',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: navy))),
-          Expanded(child: profiles.isEmpty
-            ? const Center(child: Text('अभी कोई like नहीं है।'))
-            : ListView(children: profiles.map((p) {
-                final avatar = (p['avatar_url'] ?? '').toString();
-                return ListTile(
-                  leading: CircleAvatar(backgroundColor: navy,
-                    backgroundImage: avatar.isNotEmpty ? NetworkImage(avatar) : null,
-                    child: avatar.isEmpty ? const Icon(Icons.person, color: gold) : null),
-                  title: Text((p['full_name'] ?? 'Member').toString()),
-                  subtitle: Text((p['role'] ?? '').toString()),
-                );
-              }).toList())),
-        ])));
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Likes load नहीं हुए: $e')));
-    }
-  }
-
-  void _openCommentComposer(DemoPostData post) {
-    final controller = TextEditingController();
-    showModalBottomSheet<void>(context: context, isScrollControlled: true,
-      useSafeArea: true, showDragHandle: true,
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.fromLTRB(14, 12, 14, MediaQuery.of(ctx).viewInsets.bottom + 14),
-        child: Row(children: [
-          Expanded(child: TextField(controller: controller, autofocus: true,
-            minLines: 1, maxLines: 4,
-            decoration: const InputDecoration(hintText: 'अपना comment लिखें...'))),
-          const SizedBox(width: 8),
-          IconButton.filled(
-            style: IconButton.styleFrom(backgroundColor: navy, foregroundColor: gold),
-            icon: const Icon(Icons.send),
-            onPressed: () async {
-              final body = controller.text.trim();
-              if (body.isEmpty) return;
-              final client = _feedClient; final user = _feedUser;
-              if (client != null && user != null && post.id != null) {
-                try {
-                  await client.from('post_comments').insert({
-                    'post_id': post.id, 'author_id': user.id, 'body': body});
-                  if (!mounted) return;
-                  Navigator.pop(ctx);
-                  await _loadBackendFeed();
-                } catch (e) {
-                  if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Comment nahi bheja ja saka: $e')));
-                }
-              } else {
-                setState(() {
-                  post.comments.add('आप: $body');
-                  post.commentIds.add(null);
-                  post.commentAuthorIds.add(_feedUser?.id);
-                });
-                if (ctx.mounted) Navigator.pop(ctx);
-              }
-            },
-          ),
-        ]),
-      ),
-    ).whenComplete(controller.dispose);
-  }
-
   void _comment(DemoPostData post) {
     final c = TextEditingController();
     showModalBottomSheet(
@@ -992,15 +909,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       SizedBox(height: 8),
       Text(post.tags, style: const TextStyle(color: blue, fontWeight: FontWeight.w600)),
       SizedBox(height: 5),
-      Row(children: [
-        InkWell(onTap: () => _showPostLikes(post), child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 2),
-          child: Text('${post.likes} likes', style: const TextStyle(fontSize: 12, color: blue)))),
-        const Spacer(),
-        InkWell(onTap: () => _comment(post), child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 2),
-          child: Text('${post.comments.length} comments', style: const TextStyle(fontSize: 12, color: blue)))),
-      ]),
+      LocalizedText('${post.likes} likes • ${post.comments.length} comments', style: const TextStyle(fontSize: 11, color: Colors.black54)),
       Divider(height: 18),
       Row(children: [
         Expanded(child: TextButton.icon(
@@ -1012,7 +921,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
           style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 3)),
         )),
         Expanded(child: TextButton.icon(
-          onPressed: () => _openCommentComposer(post),
+          onPressed: () => _comment(post),
           icon: const Icon(Icons.mode_comment_outlined, size: 18),
           label: const Text('Comment', maxLines: 1, softWrap: false, overflow: TextOverflow.visible),
           style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 3)),
@@ -1176,7 +1085,20 @@ class _SavedPostsScreenState extends State<SavedPostsScreen> {
   }
 
   void _openOriginal(DemoPostData post) {
-    Navigator.push(context, MaterialPageRoute(builder: (_) => SavedOriginalPostScreen(post: post)));
+    final postId = post.id;
+    if (postId == null || postId.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Original post ID उपलब्ध नहीं है।')),
+      );
+      return;
+    }
+    // Always load the canonical post row from Supabase. Do not open the
+    // lightweight saved-list copy, which intentionally contains only a subset
+    // of the original post fields.
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => SharedPostScreen(postId: postId)),
+    );
   }
 
   @override
