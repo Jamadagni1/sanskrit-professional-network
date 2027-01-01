@@ -40,6 +40,9 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
   void _scrollToInitialPost() {
     final postId = widget.initialPostId;
     if (postId == null || postId.isEmpty || _initialPostScrollScheduled) return;
+    // Always show the target post, regardless of the filter left selected
+    // on a previous Feed visit.
+    if (feedFilter != 'सभी') feedFilter = 'सभी';
     _initialPostScrollScheduled = true;
     Future<void> attempt(int remaining) async {
       if (!mounted) return;
@@ -259,6 +262,21 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
        .limit(100);
 
       final postRows = List<Map<String, dynamic>>.from(rawPosts);
+
+      // A saved post may be older than the latest 100 feed posts. Fetch the
+      // requested original directly so Saved Posts can always open its card.
+      final targetPostId = widget.initialPostId;
+      if (targetPostId != null && targetPostId.isNotEmpty &&
+          !postRows.any((row) => row['id'].toString() == targetPostId)) {
+        final targetRaw = await client.from('posts').select(
+          'id,author_id,body,post_type,media_urls,created_at'
+        ).eq('id', targetPostId).maybeSingle();
+        if (targetRaw != null) {
+          postRows.add(Map<String, dynamic>.from(targetRaw));
+          postRows.sort((a, b) => DateTime.tryParse(b['created_at']?.toString() ?? '')
+              ?.compareTo(DateTime.tryParse(a['created_at']?.toString() ?? '') ?? DateTime(1970)) ?? 0);
+        }
+      }
       if (postRows.isEmpty) {
         if (mounted) setState(() { posts.clear(); _feedLoading = false; });
         return;
@@ -282,7 +300,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       final commentProfiles = commentAuthorIds.isEmpty ? <String, Map<String, dynamic>>{} :
         <String, Map<String, dynamic>>{
           for (final row in List<Map<String, dynamic>>.from(await client.from('profiles')
-            .select('user_id,full_name').inFilter('user_id', commentAuthorIds)))
+            .select('user_id,full_name,avatar_url,headline,role').inFilter('user_id', commentAuthorIds)))
             row['user_id'].toString(): row,
         };
 
@@ -1800,7 +1818,7 @@ class _InteractivePostCommentsSheetState extends State<_InteractivePostCommentsS
       final authorIds = rows.map((e) => e['author_id'].toString()).toSet().toList();
       final profileRows = authorIds.isEmpty ? <Map<String,dynamic>>[] :
         List<Map<String,dynamic>>.from(await _client.from('profiles')
-          .select('user_id,full_name,avatar_url').inFilter('user_id', authorIds));
+          .select('user_id,full_name,avatar_url,headline,role,institution').inFilter('user_id', authorIds));
       final profiles = <String, Map<String,dynamic>>{for (final p in profileRows) p['user_id'].toString(): p};
       final repliesRaw = ids.isEmpty ? <Map<String,dynamic>>[] :
         List<Map<String,dynamic>>.from(await _client.from('post_comment_replies')
@@ -1808,7 +1826,7 @@ class _InteractivePostCommentsSheetState extends State<_InteractivePostCommentsS
       final replyAuthors = repliesRaw.map((e) => e['author_id'].toString()).toSet().toList();
       if (replyAuthors.isNotEmpty) {
         final more = List<Map<String,dynamic>>.from(await _client.from('profiles')
-          .select('user_id,full_name,avatar_url').inFilter('user_id', replyAuthors));
+          .select('user_id,full_name,avatar_url,headline,role,institution').inFilter('user_id', replyAuthors));
         for (final p in more) { profiles[p['user_id'].toString()] = p; }
       }
       final replies = <String, List<Map<String,dynamic>>>{};
@@ -1838,6 +1856,7 @@ class _InteractivePostCommentsSheetState extends State<_InteractivePostCommentsS
 
   String _name(String id) => (_profiles[id]?['full_name'] ?? 'Member').toString();
   String _avatar(String id) => (_profiles[id]?['avatar_url'] ?? '').toString();
+  String _role(String id) => (_profiles[id]?['headline'] ?? _profiles[id]?['institution'] ?? _profiles[id]?['role'] ?? '').toString();
   Widget _avatarWidget(String id, {double radius = 18}) {
     final url = _avatar(id);
     return CircleAvatar(radius: radius, backgroundColor: navy.withOpacity(.10),
@@ -1931,6 +1950,9 @@ class _InteractivePostCommentsSheetState extends State<_InteractivePostCommentsS
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         _avatarWidget(authorId), const SizedBox(width: 9), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(_name(authorId), style: const TextStyle(fontWeight: FontWeight.bold, color: navy)),
+          if (_role(authorId).trim().isNotEmpty)
+            Text(_role(authorId), style: const TextStyle(fontSize: 11, color: Colors.black54)),
+          const SizedBox(height: 2),
           Text(row['body'].toString()),
           Wrap(spacing: 5, children: [
             TextButton.icon(onPressed:()=>_toggleCommentLike(id), icon:Icon(liked?Icons.favorite:Icons.favorite_border,size:15,color:liked?Colors.red:Colors.black54), label:Text("${liked ? 'Liked' : 'Like'} ${_commentLikeCounts[id] ?? 0}",style:const TextStyle(fontSize:12))),
