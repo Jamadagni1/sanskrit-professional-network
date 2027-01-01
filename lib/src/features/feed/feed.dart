@@ -771,7 +771,6 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
           Wrap(alignment: WrapAlignment.spaceAround, spacing: 8, children: [
             TextButton.icon(onPressed: () => _showCreatePost('Photo'), icon: const Icon(Icons.image_outlined), label: LocalizedText('Photo')),
             TextButton.icon(onPressed: () => _showCreatePost('Article'), icon: const Icon(Icons.article_outlined), label: LocalizedText('Article')),
-            TextButton.icon(onPressed: () => _showCreatePost('Event'), icon: const Icon(Icons.event_outlined), label: LocalizedText('Event')),
           ]),
         ]))),
         const SizedBox(height: 12),
@@ -779,7 +778,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
         if (_feedLoading) const Padding(padding: EdgeInsets.all(18), child: Center(child: CircularProgressIndicator(color: gold))),
         if (_feedError != null) Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(_feedError!, style: const TextStyle(color: Colors.red, fontSize: 12))),
         const SizedBox(height: 8),
-        SizedBox(height: 42, child: ListView(scrollDirection: Axis.horizontal, children: ['सभी', 'लेख', 'कार्यक्रम', 'वीडियो', 'फोटो'].map((filter) => Padding(
+        SizedBox(height: 42, child: ListView(scrollDirection: Axis.horizontal, children: ['सभी', 'लेख', 'फोटो'].map((filter) => Padding(
           padding: const EdgeInsets.only(right: 8), child: ChoiceChip(label: LocalizedText(filter), selected: feedFilter == filter,
             selectedColor: navy, labelStyle: TextStyle(color: feedFilter == filter ? gold : navy, fontWeight: FontWeight.w600),
             onSelected: (_) => setState(() => feedFilter = filter)),)).toList())),
@@ -990,15 +989,6 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
           icon: const Icon(Icons.share_outlined, size: 18),
           label: LocalizedText('Share', maxLines: 1, overflow: TextOverflow.ellipsis),
           style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 3)),
-        )),
-        SizedBox(width: 38, child: IconButton(
-          tooltip: post.saved ? 'Saved' : 'Save post',
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints.tightFor(width: 36, height: 40),
-          onPressed: post.isBackend
-              ? () => _toggleBackendSave(post)
-              : () => setState(() => post.saved = !post.saved),
-          icon: Icon(post.saved ? Icons.bookmark : Icons.bookmark_border, color: post.saved ? blue : Colors.black54),
         )),
       ]),
     ])));
