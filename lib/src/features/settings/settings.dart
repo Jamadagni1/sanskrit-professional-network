@@ -510,6 +510,82 @@ class _CoAdminManagementScreenState extends State<CoAdminManagementScreen> {
   );
 }
 
+
+
+class AccountLifecycleScreen extends StatefulWidget {
+  const AccountLifecycleScreen({super.key});
+  @override State<AccountLifecycleScreen> createState() => _AccountLifecycleScreenState();
+}
+
+class _AccountLifecycleScreenState extends State<AccountLifecycleScreen> {
+  bool _busy = false;
+
+  Future<void> _run(String action) async {
+    if (!SupabaseConfig.isConfigured || Supabase.instance.client.auth.currentUser == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please sign in first.')));
+      return;
+    }
+    final deleting = action == 'delete';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(deleting ? 'Permanently delete account?' : 'Deactivate account?'),
+        content: Text(deleting
+          ? 'This permanently deletes your authentication account. Related data is deleted only where database foreign keys are configured with ON DELETE CASCADE. This cannot be undone.'
+          : 'Your account will be blocked from signing in. Contact support to request reactivation.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(deleting ? 'Delete permanently' : 'Deactivate')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      final response = await Supabase.instance.client.functions.invoke(
+        'account-control', body: {'action': action},
+      );
+      if (response.status < 200 || response.status >= 300) {
+        throw Exception(response.data?.toString() ?? 'Request failed (${response.status})');
+      }
+      if (deleting || action == 'deactivate') {
+        await Supabase.instance.client.auth.signOut();
+        if (!mounted) return;
+        Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => const LanguageScreen()), (route) => false,
+        );
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Account action failed: $e')),
+      );
+    } finally { if (mounted) setState(() => _busy = false); }
+  }
+
+  @override Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const LocalizedText('Account Management')),
+    body: ListView(padding: const EdgeInsets.all(18), children: [
+      const LocalizedText('Manage the status of your account.', style: TextStyle(fontSize: 15)),
+      const SizedBox(height: 16),
+      Card(child: ListTile(
+        leading: const Icon(Icons.pause_circle_outline, color: Colors.orange),
+        title: const LocalizedText('Deactivate account'),
+        subtitle: const LocalizedText('Temporarily block sign-in. Reactivation requires support.'),
+        onTap: _busy ? null : () => _run('deactivate'),
+      )),
+      Card(child: ListTile(
+        leading: const Icon(Icons.delete_forever_outlined, color: Colors.red),
+        title: const LocalizedText('Permanently delete account'),
+        subtitle: const LocalizedText('Delete your Supabase authentication account. This action cannot be undone.'),
+        onTap: _busy ? null : () => _run('delete'),
+      )),
+      if (_busy) const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator())),
+      const SizedBox(height: 10),
+      const LocalizedText('Before permanent deletion, download any information you want to keep. Some related records may remain if their tables do not use cascading foreign keys.', style: TextStyle(fontSize: 12, color: Colors.black54)),
+    ]),
+  );
+}
+
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
   @override State<SettingsScreen> createState() => _SettingsScreenState();
@@ -539,6 +615,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.privacy_tip_outlined, color: navy), title: const LocalizedText('Privacy & Account Control'), subtitle: const LocalizedText('Profile, posts, connections and notifications'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PrivacySecurityScreen()))),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.lock_outline, color: navy), title: const LocalizedText('Password & Security'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PasswordSecurityScreen()))),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.block_outlined, color: navy), title: const LocalizedText('Blocked Members'), subtitle: const LocalizedText('View or unblock members'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BlockedUsersSettingsScreen()))),
+      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.manage_accounts_outlined, color: navy), title: const LocalizedText('Account Management'), subtitle: const LocalizedText('Deactivate or permanently delete account'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AccountLifecycleScreen()))),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.help_outline, color: navy), title: const LocalizedText('Help Center'), subtitle: const LocalizedText('सहायता अनुरोध और टिकट'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpCenterScreen()))),
       FutureBuilder<bool>(future: AdminAccessService.isAdmin(), builder: (context, snapshot) {
         if (snapshot.data != true) return const SizedBox.shrink();
