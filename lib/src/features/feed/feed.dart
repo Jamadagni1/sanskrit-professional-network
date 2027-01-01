@@ -612,98 +612,116 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       ],
     ));
   }
+  Future<void> _showPostLikes(DemoPostData post) async {
+    final client = _feedClient;
+    if (post.isBackend && client != null && post.id != null) {
+      try {
+        final rows = List<Map<String, dynamic>>.from(await client
+          .from('post_likes').select('user_id').eq('post_id', post.id!));
+        final ids = rows.map((r) => r['user_id'].toString()).toSet().toList();
+        final profiles = ids.isEmpty ? <Map<String, dynamic>>[] :
+          List<Map<String, dynamic>>.from(await client.from('profiles')
+            .select('user_id,full_name,avatar_url').inFilter('user_id', ids));
+        if (!mounted) return;
+        _showPeopleSheet('Liked by', profiles);
+      } catch (e) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Likes load nahi hue: $e')));
+      }
+    } else {
+      _showPeopleSheet('Liked by', post.liked ? [{'full_name': 'आप'}] : []);
+    }
+  }
+
+  Future<void> _showPostComments(DemoPostData post) async {
+    final client = _feedClient;
+    if (post.isBackend && client != null && post.id != null) {
+      try {
+        final rows = List<Map<String, dynamic>>.from(await client
+          .from('post_comments').select('author_id,body').eq('post_id', post.id!)
+          .order('created_at'));
+        final ids = rows.map((r) => r['author_id'].toString()).toSet().toList();
+        final profiles = ids.isEmpty ? <String, Map<String, dynamic>>{} :
+          <String, Map<String, dynamic>>{
+            for (final r in List<Map<String, dynamic>>.from(await client.from('profiles')
+              .select('user_id,full_name,avatar_url').inFilter('user_id', ids)))
+              r['user_id'].toString(): r,
+          };
+        if (!mounted) return;
+        showModalBottomSheet(context: context, isScrollControlled: true,
+          useSafeArea: true, showDragHandle: true,
+          builder: (_) => _peopleListSheet('Comments', rows.map((r) {
+            final profile = profiles[r['author_id'].toString()] ?? {};
+            return {'full_name': profile['full_name'] ?? 'Member', 'body': r['body'] ?? ''};
+          }).toList()));
+      } catch (e) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Comments load nahi hue: $e')));
+      }
+    } else {
+      if (!mounted) return;
+      showModalBottomSheet(context: context, isScrollControlled: true,
+        useSafeArea: true, showDragHandle: true,
+        builder: (_) => _peopleListSheet('Comments', post.comments.map((c) =>
+          {'full_name': c.split(':').first, 'body': c.contains(':') ? c.substring(c.indexOf(':') + 1).trim() : c}).toList()));
+    }
+  }
+
+  void _showPeopleSheet(String title, List<Map<String, dynamic>> people) {
+    showModalBottomSheet(context: context, useSafeArea: true, showDragHandle: true,
+      builder: (_) => _peopleListSheet(title, people));
+  }
+
+  Widget _peopleListSheet(String title, List<Map<String, dynamic>> people) =>
+    SizedBox(height: 420, child: Column(children: [
+      Padding(padding: const EdgeInsets.all(14), child: Text(title,
+        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: navy))),
+      const Divider(height: 1),
+      Expanded(child: people.isEmpty
+        ? const Center(child: Text('अभी कोई नहीं है।'))
+        : ListView.builder(itemCount: people.length, itemBuilder: (_, i) {
+            final p = people[i];
+            final name = (p['full_name'] ?? 'Member').toString();
+            final avatar = (p['avatar_url'] ?? '').toString();
+            return ListTile(leading: CircleAvatar(
+              backgroundImage: avatar.isNotEmpty ? NetworkImage(avatar) : null,
+              child: avatar.isEmpty ? const Icon(Icons.person) : null),
+              title: Text(name),
+              subtitle: p.containsKey('body') ? Text(p['body'].toString()) : null);
+          })),
+    ]));
+
   void _comment(DemoPostData post) {
     final c = TextEditingController();
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (ctx) => DraggableScrollableSheet(
-        expand: false,
-        initialChildSize: .78,
-        minChildSize: .45,
-        maxChildSize: .95,
-        builder: (sheetContext, scrollController) => StatefulBuilder(
-          builder: (sheetContext, refreshSheet) => Column(
-            children: [
-              const Padding(
-                padding: EdgeInsets.fromLTRB(16, 8, 16, 10),
-                child: Align(alignment: Alignment.centerLeft,
-                  child: Text('Comments', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: navy))),
-              ),
-              const Divider(height: 1),
-              Expanded(child: post.comments.isEmpty
-                ? const Center(child: Text('अभी कोई comment नहीं है। पहले comment करें।'))
-                : ListView.builder(
-                    controller: scrollController,
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    itemCount: post.comments.length,
-                    itemBuilder: (_, index) => ListTile(
-                      dense: false,
-                      leading: const CircleAvatar(child: Icon(Icons.person, size: 18)),
-                      title: Text(post.comments[index]),
-                      trailing: (post.isBackend
-                        ? (index < post.commentAuthorIds.length && post.commentAuthorIds[index] == _feedUser?.id)
-                        : post.comments[index].startsWith('आप: '))
-                        ? PopupMenuButton<String>(
-                            onSelected: (value) {
-                              if (value == 'edit') _editComment(post, index);
-                              if (value == 'delete') _deleteComment(post, index);
-                              refreshSheet(() {});
-                            },
-                            itemBuilder: (_) => const [
-                              PopupMenuItem(value: 'edit', child: Text('Edit comment')),
-                              PopupMenuItem(value: 'delete', child: Text('Delete comment')),
-                            ],
-                          ) : null,
-                    ),
-                  )),
-              const Divider(height: 1),
-              Padding(
-                padding: EdgeInsets.fromLTRB(12, 8, 12, MediaQuery.of(ctx).viewInsets.bottom + 10),
-                child: Row(children: [
-                  Expanded(child: TextField(
-                    controller: c,
-                    minLines: 1,
-                    maxLines: 4,
-                    decoration: const InputDecoration(hintText: 'अपना comment लिखें...', isDense: true),
-                  )),
-                  const SizedBox(width: 8),
-                  IconButton.filled(
-                    style: IconButton.styleFrom(backgroundColor: navy, foregroundColor: gold),
-                    onPressed: () async {
-                      final body = c.text.trim();
-                      if (body.isEmpty) return;
-                      final client = _feedClient;
-                      final user = _feedUser;
-                      if (client != null && user != null && post.id != null) {
-                        try {
-                          await client.from('post_comments').insert({'post_id': post.id, 'author_id': user.id, 'body': body});
-                          if (mounted) {
-                            Navigator.pop(ctx);
-                            await _loadBackendFeed();
-                          }
-                        } catch (e) {
-                          if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Comment nahi bheja ja saka: $e')));
-                        }
-                      } else {
-                        setState(() { post.comments.add('आप: $body'); post.commentIds.add(null); post.commentAuthorIds.add(_feedUser?.id); });
-                        _recordDemoNotification('नया comment', 'आपकी पोस्ट पर comment जोड़ा गया।', 'comment');
-                        refreshSheet(() {});
-                        c.clear();
-                      }
-                    },
-                    icon: const Icon(Icons.send),
-                  ),
-                ]),
-              ),
-            ],
-          ),
-        ),
-      ),
-    ).whenComplete(c.dispose);
+    showModalBottomSheet(context: context, isScrollControlled: true,
+      useSafeArea: true, showDragHandle: true,
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.fromLTRB(14, 16, 14, MediaQuery.of(ctx).viewInsets.bottom + 12),
+        child: Row(children: [
+          Expanded(child: TextField(controller: c, autofocus: true, minLines: 1, maxLines: 4,
+            decoration: const InputDecoration(hintText: 'अपना comment लिखें...', isDense: true))),
+          const SizedBox(width: 8),
+          IconButton.filled(style: IconButton.styleFrom(backgroundColor: navy, foregroundColor: gold),
+            onPressed: () async {
+              final body = c.text.trim();
+              if (body.isEmpty) return;
+              final client = _feedClient; final user = _feedUser;
+              if (client != null && user != null && post.id != null) {
+                try {
+                  await client.from('post_comments').insert({'post_id': post.id, 'author_id': user.id, 'body': body});
+                  if (mounted) { Navigator.pop(ctx); await _loadBackendFeed(); }
+                } catch (e) {
+                  if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Comment nahi bheja ja saka: $e')));
+                }
+              } else {
+                setState(() { post.comments.add('आप: $body'); post.commentIds.add(null); post.commentAuthorIds.add(_feedUser?.id); });
+                _recordDemoNotification('नया comment', 'आपकी पोस्ट पर comment जोड़ा गया।', 'comment');
+                if (ctx.mounted) Navigator.pop(ctx);
+              }
+            }, icon: const Icon(Icons.send)),
+        ])));
   }
+
   @override Widget build(BuildContext context) => Scaffold(
     body: SafeArea(child: Column(children: [
       Padding(padding: const EdgeInsets.fromLTRB(14, 10, 14, 8), child: Row(children: [
@@ -898,7 +916,15 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       SizedBox(height: 8),
       Text(post.tags, style: const TextStyle(color: blue, fontWeight: FontWeight.w600)),
       SizedBox(height: 5),
-      LocalizedText('${post.likes} likes • ${post.comments.length} comments', style: const TextStyle(fontSize: 11, color: Colors.black54)),
+      Row(children: [
+        InkWell(onTap: () => _showPostLikes(post), child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 2),
+          child: Text('${post.likes} likes', style: const TextStyle(fontSize: 12, color: blue)))),
+        const Spacer(),
+        InkWell(onTap: () => _showPostComments(post), child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 2),
+          child: Text('${post.comments.length} comments', style: const TextStyle(fontSize: 12, color: blue)))),
+      ]),
       Divider(height: 18),
       Row(children: [
         Expanded(child: TextButton.icon(
