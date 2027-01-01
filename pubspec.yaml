@@ -19,6 +19,7 @@ dependencies:
   share_plus: ^12.0.2
   record: ^6.2.1
   audioplayers: ^6.8.1
+  path_provider: ^2.1.5
   shared_preferences: ^2.5.3
   app_links: ^6.4.1
 
@@ -41,7 +42,6 @@ flutter_launcher_icons:
   adaptive_icon_background: "#071B3B"
   adaptive_icon_foreground: "assets/sanskrit_network_logo.png"
   min_sdk_android: 21
-
 
 flutter_native_splash:
   color: "#FFF9EC"
