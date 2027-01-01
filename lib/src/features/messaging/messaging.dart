@@ -235,7 +235,17 @@ class _MessagesScreenState extends State<MessagesScreen> {
     final unreadTotal = chats.fold<int>(0, (sum, c) => sum + c.unread);
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(tooltip: tr('Menu'), onPressed: () => mainNavigationScaffoldKey.currentState?.openDrawer(), icon: const Icon(Icons.menu)),
+        leading: IconButton(
+          tooltip: tr('Back'),
+          onPressed: () {
+            if (Navigator.of(context).canPop()) {
+              Navigator.of(context).pop();
+            } else {
+              mainNavigationScaffoldKey.currentState?.openDrawer();
+            }
+          },
+          icon: const Icon(Icons.arrow_back),
+        ),
         title: LocalizedText('सन्देशाः', style: TextStyle(fontWeight: FontWeight.bold)),
         actions: [
           if (_hasLiveSession) IconButton(tooltip: 'Refresh', onPressed: _loadLiveChats, icon: const Icon(Icons.refresh)),
