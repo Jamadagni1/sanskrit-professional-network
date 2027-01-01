@@ -225,7 +225,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       final rawPosts = await client.from('posts').select(
         'id,author_id,body,post_type,media_urls,created_at'
       )
-       .neq('visibility', 'private')
+       .eq('visibility', 'public')
        .order('created_at', ascending: false)
        .limit(100);
 
@@ -385,6 +385,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
     String? selectedFileName;
     String? selectedMimeType;
     bool uploading = false;
+    String postAudience = 'public';
 
     Future<void> chooseAttachment(StateSetter modalSetState, String kind) async {
       try {
@@ -430,6 +431,19 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
             _mediaChoice('Event', Icons.event, 'event', media, (v) => modalSetState(() { media = v; selectedBytes = null; selectedFileName = null; mediaLabel = 'Event'; })),
             _mediaChoice('Document', Icons.picture_as_pdf, 'document', media, (v) => chooseAttachment(modalSetState, v)),
           ]),
+          const SizedBox(height: 14),
+          Text(tr('कौन आपकी पोस्ट देख सकता है?'), style: const TextStyle(fontWeight: FontWeight.w600, color: navy)),
+          const SizedBox(height: 6),
+          DropdownButtonFormField<String>(
+            value: postAudience,
+            decoration: const InputDecoration(border: OutlineInputBorder(), isDense: true),
+            items: [
+              DropdownMenuItem(value: 'public', child: Text(tr('सभी (Public)'))),
+              DropdownMenuItem(value: 'connections', child: Text(tr('केवल Connections'))),
+              DropdownMenuItem(value: 'private', child: Text(tr('केवल मैं (Only Me)'))),
+            ],
+            onChanged: uploading ? null : (value) { if (value != null) modalSetState(() => postAudience = value); },
+          ),
           if (selectedFileName != null) Container(width: double.infinity, margin: const EdgeInsets.only(top: 12), padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(color: cream, borderRadius: BorderRadius.circular(12), border: Border.all(color: gold)),
             child: Row(children: [Icon(media == 'video' ? Icons.video_file : media == 'photo' ? Icons.image : Icons.picture_as_pdf, color: blue, size: 28), SizedBox(width: 10), Expanded(child: Text(selectedFileName!, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: navy, fontWeight: FontWeight.w600))), IconButton(onPressed: () => modalSetState(() { selectedBytes = null; selectedFileName = null; selectedMimeType = null; }), icon: const Icon(Icons.close))])),
@@ -471,7 +485,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                     'body': body,
                     'post_type': postType,
                     'media_urls': mediaUrls,
-                    'visibility': 'public',
+                    'visibility': postAudience,
                   });
                   if (!mounted) return;
                   Navigator.pop(sheetContext);
