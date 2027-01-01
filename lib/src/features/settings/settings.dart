@@ -467,7 +467,7 @@ class _BlockedUsersSettingsScreenState extends State<BlockedUsersSettingsScreen>
             final name = row['full_name'].toString();
             final avatar = row['avatar_url']?.toString() ?? '';
             return ListTile(
-              leading: CircleAvatar(backgroundImage: avatar.isNotEmpty ? NetworkImage(avatar) : null,
+              leading: CircleAvatar(backgroundImage: avatar.isNotEmpty ? CachedNetworkImageProvider(avatar) : null,
                 child: avatar.isEmpty ? Text(name.isNotEmpty ? name[0].toUpperCase() : '?') : null),
               title: Text(name), subtitle: const LocalizedText('Blocked member'),
               trailing: TextButton(onPressed: _busy ? null : () => _unblock(row['user_id'].toString(), name), child: const Text('Unblock')),

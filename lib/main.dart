@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 // V34.1 — Profile, navigation, localization and event ownership refinements
 import 'dart:async';
 import 'dart:typed_data';

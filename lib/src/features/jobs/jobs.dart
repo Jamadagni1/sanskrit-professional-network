@@ -450,8 +450,8 @@ class _JobsScreenState extends State<JobsScreen> {
                       onPressed: () async {
                         final f = await ImagePicker().pickImage(
                           source: ImageSource.gallery,
-                          imageQuality: 85,
-                          maxWidth: 1800,
+                          imageQuality: 70,
+                          maxWidth: 1080,
                         );
                         if (f != null) {
                           setSheetState(() {
@@ -776,7 +776,7 @@ class _JobsScreenState extends State<JobsScreen> {
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(12),
-          child: Image.network(
+          child: appCachedNetworkImageProvider(
             url,
             height: 190,
             width: double.infinity,
@@ -1159,7 +1159,7 @@ class JobDetailScreen extends StatelessWidget {
       if (job.mediaType == 'image') {
         media = ClipRRect(
           borderRadius: BorderRadius.circular(12),
-          child: Image.network(
+          child: appCachedNetworkImageProvider(
             url,
             width: double.infinity,
             fit: BoxFit.cover,
@@ -1311,7 +1311,7 @@ class _JobCollectionScreenState extends State<JobCollectionScreen> {
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(12),
-          child: Image.network(
+          child: appCachedNetworkImageProvider(
             url,
             height: 190,
             width: double.infinity,

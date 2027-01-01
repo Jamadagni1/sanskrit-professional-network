@@ -77,7 +77,7 @@ class YouTubeLinkPreviewCard extends StatelessWidget {
               Stack(
                 alignment: Alignment.center,
                 children: [
-                  Image.network(
+                  appCachedNetworkImageProvider(
                     thumbUrl,
                     width: double.infinity,
                     height: compact ? 135 : 185,
@@ -164,7 +164,7 @@ class FullscreenPhotoScreen extends StatelessWidget {
       child: InteractiveViewer(
         minScale: .8,
         maxScale: 5,
-        child: Image.network(
+        child: appCachedNetworkImageProvider(
           url,
           fit: BoxFit.contain,
           loadingBuilder: (context, child, progress) => progress == null
@@ -503,7 +503,7 @@ class _OwnProfilePostCardState extends State<_OwnProfilePostCard> {
                             leading: CircleAvatar(
                               backgroundColor: navy,
                               backgroundImage: avatar.isNotEmpty
-                                  ? NetworkImage(avatar)
+                                  ? CachedNetworkImageProvider(avatar)
                                   : null,
                               child: avatar.isEmpty
                                   ? const Icon(Icons.person, color: gold)
@@ -746,7 +746,7 @@ class _OwnProfilePostCardState extends State<_OwnProfilePostCard> {
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(12),
-          child: Image.network(
+          child: appCachedNetworkImageProvider(
             url,
             width: double.infinity,
             height: 225,
@@ -787,7 +787,7 @@ class _OwnProfilePostCardState extends State<_OwnProfilePostCard> {
                 CircleAvatar(
                   backgroundColor: gold,
                   backgroundImage: (widget.avatarUrl ?? '').isNotEmpty
-                      ? NetworkImage(widget.avatarUrl!)
+                      ? CachedNetworkImageProvider(widget.avatarUrl!)
                       : null,
                   child: (widget.avatarUrl ?? '').isEmpty
                       ? const Icon(Icons.person, color: navy)
@@ -1066,3 +1066,20 @@ class SimpleScreen extends StatelessWidget {
     ),
   );
 }
+
+
+Widget appCachedNetworkImageProvider(
+  String url, {
+  double? width,
+  double? height,
+  BoxFit? fit,
+  ImageErrorWidgetBuilder? errorBuilder,
+  ImageLoadingBuilder? loadingBuilder,
+}) => Image(
+  image: CachedNetworkImageProvider(url),
+  width: width,
+  height: height,
+  fit: fit,
+  errorBuilder: errorBuilder,
+  loadingBuilder: loadingBuilder,
+);

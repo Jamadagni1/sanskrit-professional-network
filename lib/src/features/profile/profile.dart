@@ -378,7 +378,7 @@ class _PublicProfessionalProfileScreenState
             .select('id,author_id,body,post_type,media_urls,created_at')
             .eq('author_id', id)
             .order('created_at', ascending: false)
-            .limit(1000),
+            .limit(30),
         safeStats(),
         viewerId == null
             ? Future.value(null)
@@ -911,7 +911,7 @@ class _PublicProfessionalProfileScreenState
             InteractiveViewer(
               child: _profilePerson.avatarUrl != null &&
                       _profilePerson.avatarUrl!.isNotEmpty
-                  ? Image.network(
+                  ? appCachedNetworkImageProvider(
                       _profilePerson.avatarUrl!,
                       fit: BoxFit.contain,
                       errorBuilder: (_, __, ___) =>
@@ -992,7 +992,7 @@ class _PublicProfessionalProfileScreenState
                           builder: (_) => Dialog(
                             backgroundColor: Colors.black,
                             child: InteractiveViewer(
-                              child: Image.network(
+                              child: appCachedNetworkImageProvider(
                                 p.coverUrl!,
                                 fit: BoxFit.contain,
                                 errorBuilder: (_, __, ___) => const Center(
@@ -1013,7 +1013,7 @@ class _PublicProfessionalProfileScreenState
                     image: p.coverUrl == null || p.coverUrl!.isEmpty
                         ? null
                         : DecorationImage(
-                            image: NetworkImage(p.coverUrl!),
+                            image: CachedNetworkImageProvider(p.coverUrl!),
                             fit: BoxFit.cover,
                           ),
                     borderRadius: const BorderRadius.vertical(
@@ -1036,7 +1036,7 @@ class _PublicProfessionalProfileScreenState
                       backgroundImage: p.avatarUrl == null ||
                               p.avatarUrl!.isEmpty
                           ? null
-                          : NetworkImage(p.avatarUrl!),
+                          : CachedNetworkImageProvider(p.avatarUrl!),
                       child: p.avatarUrl == null || p.avatarUrl!.isEmpty
                           ? Text(
                               p.name.isEmpty ? '?' : p.name.substring(0, 1),
@@ -1451,7 +1451,7 @@ class _ProfileConnectionsListScreenState
                               backgroundColor: navy,
                               foregroundColor: gold,
                               backgroundImage: avatar.isNotEmpty
-                                  ? NetworkImage(avatar)
+                                  ? CachedNetworkImageProvider(avatar)
                                   : null,
                               child: avatar.isEmpty
                                   ? Text(
@@ -1521,7 +1521,7 @@ class ProfileFollowersListScreen extends StatelessWidget {
                       backgroundColor: navy,
                       foregroundColor: gold,
                       backgroundImage:
-                          avatar.isNotEmpty ? NetworkImage(avatar) : null,
+                          avatar.isNotEmpty ? CachedNetworkImageProvider(avatar) : null,
                       child: avatar.isEmpty
                           ? Text(name.isEmpty ? '?' : name.characters.first)
                           : null,
@@ -1595,7 +1595,7 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
           .select('id,body,post_type,media_urls,created_at,author_id')
           .eq('author_id', user.id)
           .order('created_at', ascending: false)
-          .limit(100);
+          .limit(30);
       if (mounted) {
         setState(() => _ownPosts = List<Map<String, dynamic>>.from(rows));
       }
@@ -1661,8 +1661,8 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
     final picker = ImagePicker();
     final file = await picker.pickImage(
       source: source,
-      imageQuality: 88,
-      maxWidth: cover ? 1800 : 1200,
+      imageQuality: 70,
+      maxWidth: cover ? 1280 : 720,
     );
     if (file == null) return;
     setState(() => _mediaUploading = true);
@@ -2209,7 +2209,7 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
           children: [
             InteractiveViewer(
               child: _avatarUrl != null && _avatarUrl!.isNotEmpty
-                  ? Image.network(
+                  ? appCachedNetworkImageProvider(
                       _avatarUrl!,
                       fit: BoxFit.contain,
                       errorBuilder: (_, __, ___) =>
@@ -2246,7 +2246,7 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
         child: Stack(
           children: [
             InteractiveViewer(
-              child: Image.network(
+              child: appCachedNetworkImageProvider(
                 _coverUrl!,
                 fit: BoxFit.contain,
                 errorBuilder: (_, __, ___) => const Center(
@@ -2309,7 +2309,7 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
                         image: _coverUrl == null
                             ? null
                             : DecorationImage(
-                                image: NetworkImage(_coverUrl!),
+                                image: CachedNetworkImageProvider(_coverUrl!),
                                 fit: BoxFit.cover,
                               ),
                         borderRadius: const BorderRadius.vertical(
@@ -2350,7 +2350,7 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
                               backgroundImage:
                                   _avatarUrl == null || _avatarUrl!.isEmpty
                                       ? null
-                                      : NetworkImage(_avatarUrl!),
+                                      : CachedNetworkImageProvider(_avatarUrl!),
                               child: _avatarUrl == null || _avatarUrl!.isEmpty
                                   ? const Icon(
                                       Icons.add_a_photo_outlined,

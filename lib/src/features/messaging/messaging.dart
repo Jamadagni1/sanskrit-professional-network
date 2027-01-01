@@ -269,7 +269,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                           backgroundColor: navy,
                           backgroundImage:
                               (row['avatar_url']?.toString().isNotEmpty == true)
-                                  ? NetworkImage(row['avatar_url'].toString())
+                                  ? CachedNetworkImageProvider(row['avatar_url'].toString())
                                   : null,
                           child: (row['avatar_url']?.toString().isNotEmpty ==
                                   true)
@@ -491,7 +491,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                               backgroundColor: chat.avatarColor,
                               backgroundImage: chat.avatarUrl != null &&
                                       chat.avatarUrl!.isNotEmpty
-                                  ? NetworkImage(chat.avatarUrl!)
+                                  ? CachedNetworkImageProvider(chat.avatarUrl!)
                                   : null,
                               child: chat.avatarUrl == null ||
                                       chat.avatarUrl!.isEmpty
@@ -1247,7 +1247,7 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(10),
-            child: Image.network(
+            child: appCachedNetworkImageProvider(
               url,
               width: 220,
               height: 170,
@@ -1402,7 +1402,7 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
                 backgroundColor: widget.chat.avatarColor,
                 backgroundImage: widget.chat.avatarUrl != null &&
                         widget.chat.avatarUrl!.isNotEmpty
-                    ? NetworkImage(widget.chat.avatarUrl!)
+                    ? CachedNetworkImageProvider(widget.chat.avatarUrl!)
                     : null,
                 child: widget.chat.avatarUrl == null ||
                         widget.chat.avatarUrl!.isEmpty
@@ -1892,7 +1892,7 @@ class _DemoChatScreenState extends State<DemoChatScreen> {
                       backgroundColor: widget.chat.avatarColor,
                       backgroundImage: widget.chat.avatarUrl != null &&
                               widget.chat.avatarUrl!.isNotEmpty
-                          ? NetworkImage(widget.chat.avatarUrl!)
+                          ? CachedNetworkImageProvider(widget.chat.avatarUrl!)
                           : null,
                       child: widget.chat.avatarUrl == null ||
                               widget.chat.avatarUrl!.isEmpty

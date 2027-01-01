@@ -903,7 +903,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
                       backgroundColor: navy,
                       backgroundImage:
                           p.avatarUrl != null && p.avatarUrl!.isNotEmpty
-                              ? NetworkImage(p.avatarUrl!)
+                              ? CachedNetworkImageProvider(p.avatarUrl!)
                               : null,
                       child: p.avatarUrl == null || p.avatarUrl!.isEmpty
                           ? Text(
@@ -1308,7 +1308,7 @@ class _ProfessionalSearchScreenState extends State<ProfessionalSearchScreen> {
                                     backgroundColor: navy,
                                     backgroundImage:
                                         p.avatarUrl?.isNotEmpty == true
-                                            ? NetworkImage(p.avatarUrl!)
+                                            ? CachedNetworkImageProvider(p.avatarUrl!)
                                             : null,
                                     child: p.avatarUrl?.isNotEmpty == true
                                         ? null

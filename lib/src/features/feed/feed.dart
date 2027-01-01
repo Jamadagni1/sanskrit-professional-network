@@ -357,7 +357,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
           .select('id,author_id,body,post_type,media_urls,created_at')
           .eq('visibility', 'public')
           .order('created_at', ascending: false)
-          .limit(100);
+          .limit(25);
 
       final postRows = List<Map<String, dynamic>>.from(rawPosts);
       final requestedPostId = widget.initialPostId;
@@ -627,8 +627,8 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
         if (kind == 'photo') {
           final picked = await ImagePicker().pickImage(
             source: ImageSource.gallery,
-            imageQuality: 85,
-            maxWidth: 2200,
+            imageQuality: 70,
+            maxWidth: 1080,
           );
           if (picked == null) return;
           final bytes = await picked.readAsBytes();
@@ -1182,7 +1182,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                         return ListTile(
                           leading: CircleAvatar(
                             backgroundImage: avatar.isNotEmpty
-                                ? NetworkImage(avatar)
+                                ? CachedNetworkImageProvider(avatar)
                                 : null,
                             child: avatar.isEmpty
                                 ? const Icon(Icons.person)
@@ -1369,7 +1369,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                                             (_composerAvatarUrl != null &&
                                                     _composerAvatarUrl!
                                                         .isNotEmpty)
-                                                ? NetworkImage(
+                                                ? CachedNetworkImageProvider(
                                                     _composerAvatarUrl!,
                                                   )
                                                 : null,
@@ -1560,7 +1560,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                     child: post.avatarUrl != null &&
                             post.avatarUrl!.trim().isNotEmpty
                         ? ClipOval(
-                            child: Image.network(
+                            child: appCachedNetworkImageProvider(
                               post.avatarUrl!,
                               width: 44,
                               height: 44,
@@ -1991,7 +1991,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(13),
-              child: Image.network(
+              child: appCachedNetworkImageProvider(
                 url,
                 width: double.infinity,
                 height: 230,
@@ -2465,7 +2465,7 @@ class _SharedPostScreenState extends State<SharedPostScreen> {
                         backgroundColor: gold,
                         backgroundImage:
                             (author?['avatar_url'] ?? '').toString().isNotEmpty
-                                ? NetworkImage(author!['avatar_url'].toString())
+                                ? CachedNetworkImageProvider(author!['avatar_url'].toString())
                                 : null,
                         child: (author?['avatar_url'] ?? '').toString().isEmpty
                             ? const Icon(Icons.person, color: navy)
@@ -2495,7 +2495,7 @@ class _SharedPostScreenState extends State<SharedPostScreen> {
                                 ? SelectableText(url)
                                 : ClipRRect(
                                     borderRadius: BorderRadius.circular(12),
-                                    child: Image.network(
+                                    child: appCachedNetworkImageProvider(
                                       url,
                                       fit: BoxFit.contain,
                                       errorBuilder: (_, __, ___) => const Text(
@@ -2716,7 +2716,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           )
           .eq('user_id', user.id)
           .order('created_at', ascending: false)
-          .limit(100);
+          .limit(25);
       final loaded = rows
           .map<DemoNotificationData>((raw) {
             final row = Map<String, dynamic>.from(raw);
@@ -3339,7 +3339,7 @@ class _InteractivePostCommentsSheetState
     return CircleAvatar(
       radius: radius,
       backgroundColor: navy.withOpacity(.10),
-      backgroundImage: url.isNotEmpty ? NetworkImage(url) : null,
+      backgroundImage: url.isNotEmpty ? CachedNetworkImageProvider(url) : null,
       child: url.isEmpty ? Icon(Icons.person, size: radius, color: navy) : null,
     );
   }

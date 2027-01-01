@@ -284,7 +284,7 @@ class _EventsCompetitionsScreenState extends State<EventsCompetitionsScreen> {
                   if (banner != null)
                     ClipRRect(
                       borderRadius: BorderRadius.circular(8),
-                      child: Image.network(
+                      child: appCachedNetworkImageProvider(
                         banner!,
                         height: 100,
                         width: double.infinity,
@@ -297,8 +297,8 @@ class _EventsCompetitionsScreenState extends State<EventsCompetitionsScreen> {
                         : () async {
                             final picked = await ImagePicker().pickImage(
                               source: ImageSource.gallery,
-                              imageQuality: 85,
-                              maxWidth: 1600,
+                              imageQuality: 70,
+                              maxWidth: 1080,
                             );
                             if (picked == null) return;
                             setDialog(() => busy = true);
@@ -526,7 +526,7 @@ class _EventsCompetitionsScreenState extends State<EventsCompetitionsScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 if (e.bannerUrl != null)
-                                  Image.network(
+                                  appCachedNetworkImageProvider(
                                     e.bannerUrl!,
                                     height: 145,
                                     width: double.infinity,
@@ -1424,7 +1424,7 @@ class _CommunityEventDetailScreenState
                   if (banner != null)
                     ClipRRect(
                       borderRadius: BorderRadius.circular(8),
-                      child: Image.network(
+                      child: appCachedNetworkImageProvider(
                         banner!,
                         height: 90,
                         width: double.infinity,
@@ -1437,8 +1437,8 @@ class _CommunityEventDetailScreenState
                         : () async {
                             final picked = await ImagePicker().pickImage(
                               source: ImageSource.gallery,
-                              imageQuality: 85,
-                              maxWidth: 1600,
+                              imageQuality: 70,
+                              maxWidth: 1080,
                             );
                             if (picked == null) return;
                             setDialog(() => busy = true);
@@ -1583,7 +1583,7 @@ class _CommunityEventDetailScreenState
                 if (e.bannerUrl != null)
                   ClipRRect(
                     borderRadius: BorderRadius.circular(14),
-                    child: Image.network(
+                    child: appCachedNetworkImageProvider(
                       e.bannerUrl!,
                       height: 190,
                       width: double.infinity,

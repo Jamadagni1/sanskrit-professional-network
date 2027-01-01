@@ -1553,7 +1553,7 @@ class _AdminSupportDashboardScreenState
                             leading: CircleAvatar(
                               backgroundColor: navy,
                               backgroundImage: t['avatar_url'] != null
-                                  ? NetworkImage(t['avatar_url'])
+                                  ? CachedNetworkImageProvider(t['avatar_url'])
                                   : null,
                               child: t['avatar_url'] == null
                                   ? const Icon(Icons.person, color: gold)
