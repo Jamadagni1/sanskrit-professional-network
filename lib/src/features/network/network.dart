@@ -1115,7 +1115,7 @@ class _ProfessionalSearchScreenState extends State<ProfessionalSearchScreen> {
           .order('full_name')
           .limit(500);
       final loaded = <NetworkPerson>[];
-      for (final row in List>.from(rows)) {
+      for (final row in List<Map<String, dynamic>>.from(rows)) {
         final name = (row['full_name'] ?? '').toString().trim();
         final id = (row['user_id'] ?? '').toString();
         if (id.isEmpty || name.isEmpty) continue;

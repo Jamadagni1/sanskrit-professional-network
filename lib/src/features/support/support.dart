@@ -27,7 +27,7 @@ class OfficialMessagesScreen extends StatefulWidget {
 class _OfficialMessagesScreenState extends State<OfficialMessagesScreen> {
   bool loading = true;
   String? error;
-  List> items = [];
+  List<Map<String, dynamic>> items = [];
   bool promoOptIn = true;
 
   @override
@@ -51,7 +51,7 @@ class _OfficialMessagesScreenState extends State<OfficialMessagesScreen> {
       final optIn = await client.rpc('get_my_promotional_opt_in');
       if (!mounted) return;
       setState(() {
-        items = List>.from(rows as List);
+        items = List<Map<String, dynamic>>.from(rows as List);
         promoOptIn = optIn == true;
         loading = false;
         error = null;
@@ -260,8 +260,8 @@ class _OfficialCommunicationAdminScreenState
   final ctaUrl = TextEditingController();
   String category = 'official', audience = 'all';
   bool busy = false, loading = true;
-  List> people = [];
-  List> history = [];
+  List<Map<String, dynamic>> people = [];
+  List<Map<String, dynamic>> history = [];
   final Set<String> selected = {};
   String? error;
 
@@ -277,7 +277,7 @@ class _OfficialCommunicationAdminScreenState
       final rows = await Supabase.instance.client
           .rpc('admin_get_official_message_history');
       if (mounted) {
-        setState(() => history = List>.from(rows as List));
+        setState(() => history = List<Map<String, dynamic>>.from(rows as List));
       }
     } catch (_) {}
   }
@@ -300,7 +300,7 @@ class _OfficialCommunicationAdminScreenState
           .limit(1000);
       if (mounted) {
         setState(() {
-          people = List>.from(rows);
+          people = List<Map<String, dynamic>>.from(rows);
           loading = false;
         });
       }
@@ -564,7 +564,7 @@ class _HelpCenterScreenState extends State<HelpCenterScreen> {
     'Report / Safety',
     'Technical Issue',
   ];
-  List> tickets = [];
+  List<Map<String, dynamic>> tickets = [];
   bool loading = true;
   String? loadError;
 
@@ -591,7 +591,7 @@ class _HelpCenterScreenState extends State<HelpCenterScreen> {
           .limit(30);
       if (mounted) {
         setState(() {
-          tickets = List>.from(rows);
+          tickets = List<Map<String, dynamic>>.from(rows);
           loading = false;
           loadError = null;
         });
@@ -1296,7 +1296,7 @@ class _AdminSupportDashboardScreenState
     extends State<AdminSupportDashboardScreen> {
   final _reply = TextEditingController();
   RealtimeChannel? _adminChannel;
-  List> _tickets = [];
+  List<Map<String, dynamic>> _tickets = [];
   List<SupportMessage> _messages = [];
   Map<String, dynamic>? _selected;
   bool _loading = true;
@@ -1339,11 +1339,11 @@ class _AdminSupportDashboardScreenState
           .select('id,user_id,subject,message,status,created_at,updated_at')
           .order('updated_at', ascending: false)
           .limit(100);
-      final list = List>.from(rows);
+      final list = List<Map<String, dynamic>>.from(rows);
       final ids = list.map((r) => r['user_id'].toString()).toSet().toList();
       final profiles = ids.isEmpty
-          ? >[]
-          : List>.from(
+          ? <Map<String, dynamic>>[]
+          : List<Map<String, dynamic>>.from(
               await _client
                   .from('profiles')
                   .select('user_id,full_name,avatar_url')

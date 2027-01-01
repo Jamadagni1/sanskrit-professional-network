@@ -81,7 +81,7 @@ class _EventsCompetitionsScreenState extends State<EventsCompetitionsScreen> {
     }
     try {
       final c = Supabase.instance.client;
-      final rows = List>.from(
+      final rows = List<Map<String, dynamic>>.from(
         await c
             .from('community_events_v289')
             .select()
@@ -92,8 +92,8 @@ class _EventsCompetitionsScreenState extends State<EventsCompetitionsScreen> {
       final organizers =
           rows.map((r) => r['organizer_id'].toString()).toSet().toList();
       final profiles = organizers.isEmpty
-          ? >[]
-          : List>.from(
+          ? <Map<String, dynamic>>[]
+          : List<Map<String, dynamic>>.from(
               await c
                   .from('profiles')
                   .select('user_id,full_name,headline,institution')
@@ -101,24 +101,24 @@ class _EventsCompetitionsScreenState extends State<EventsCompetitionsScreen> {
             );
       final pm = {for (final p in profiles) p['user_id'].toString(): p};
       final interests = ids.isEmpty
-          ? >[]
-          : List>.from(
+          ? <Map<String, dynamic>>[]
+          : List<Map<String, dynamic>>.from(
               await c
                   .from('community_event_interests_v289')
                   .select('event_id')
                   .inFilter('event_id', ids),
             );
       final comments = ids.isEmpty
-          ? >[]
-          : List>.from(
+          ? <Map<String, dynamic>>[]
+          : List<Map<String, dynamic>>.from(
               await c
                   .from('community_event_comments_v289')
                   .select('event_id')
                   .inFilter('event_id', ids),
             );
       final likes = ids.isEmpty
-          ? >[]
-          : List>.from(
+          ? <Map<String, dynamic>>[]
+          : List<Map<String, dynamic>>.from(
               await c
                   .from('community_event_likes_v289')
                   .select('event_id')
@@ -766,7 +766,7 @@ class CommunityEventDetailScreen extends StatefulWidget {
 class _CommunityEventDetailScreenState
     extends State<CommunityEventDetailScreen> {
   final commentController = TextEditingController();
-  List> comments = [], interestedMembers = [];
+  List<Map<String, dynamic>> comments = [], interestedMembers = [];
   bool loading = true,
       sending = false,
       interested = false,
@@ -805,7 +805,7 @@ class _CommunityEventDetailScreenState
     try {
       final c = Supabase.instance.client;
       final uid = _uid;
-      final rows = List>.from(
+      final rows = List<Map<String, dynamic>>.from(
         await c
             .from('community_event_comments_v289')
             .select('id,author_id,body,created_at')
@@ -814,8 +814,8 @@ class _CommunityEventDetailScreenState
       );
       final ids = rows.map((r) => r['author_id'].toString()).toSet().toList();
       final ps = ids.isEmpty
-          ? >[]
-          : List>.from(
+          ? <Map<String, dynamic>>[]
+          : List<Map<String, dynamic>>.from(
               await c
                   .from('profiles')
                   .select('user_id,full_name,headline,institution')
@@ -827,13 +827,13 @@ class _CommunityEventDetailScreenState
           .select('full_name,headline,institution')
           .eq('user_id', widget.event.organizerId)
           .maybeSingle();
-      final ir = List>.from(
+      final ir = List<Map<String, dynamic>>.from(
         await c
             .from('community_event_interests_v289')
             .select('user_id,message,created_at')
             .eq('event_id', widget.event.id),
       );
-      final likeRows = List>.from(
+      final likeRows = List<Map<String, dynamic>>.from(
         await c
             .from('community_event_likes_v289')
             .select('user_id')
@@ -842,8 +842,8 @@ class _CommunityEventDetailScreenState
       final memberIds =
           ir.map((r) => r['user_id'].toString()).toSet().toList();
       final memberProfiles = memberIds.isEmpty
-          ? >[]
-          : List>.from(
+          ? <Map<String, dynamic>>[]
+          : List<Map<String, dynamic>>.from(
               await c
                   .from('profiles')
                   .select('user_id,full_name,headline,institution')
@@ -859,7 +859,7 @@ class _CommunityEventDetailScreenState
                   .eq('user_id', uid)
                   .maybeSingle()) !=
               null;
-      final registrations = List>.from(
+      final registrations = List<Map<String, dynamic>>.from(
         await c
             .from('community_event_registrations_v289')
             .select('user_id')
@@ -1210,13 +1210,13 @@ class _CommunityEventDetailScreenState
         return;
       }
       final c = Supabase.instance.client;
-      final mine = List>.from(
+      final mine = List<Map<String, dynamic>>.from(
         await c
             .from('conversation_members')
             .select('conversation_id')
             .eq('user_id', uid),
       );
-      final theirs = List>.from(
+      final theirs = List<Map<String, dynamic>>.from(
         await c
             .from('conversation_members')
             .select('conversation_id')
@@ -1785,7 +1785,7 @@ class SanskritAIAssistantScreen extends StatefulWidget {
 
 class _SanskritAIAssistantScreenState extends State<SanskritAIAssistantScreen> {
   final TextEditingController input = TextEditingController();
-  final List> conversation = [];
+  final List<Map<String, String>> conversation = [];
   bool busy = false;
   final List<String> prompts = [
     '“विद्या ददाति विनयम्” का अर्थ बताइए',

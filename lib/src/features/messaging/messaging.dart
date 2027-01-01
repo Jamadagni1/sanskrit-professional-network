@@ -234,7 +234,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
         );
         return;
       }
-      final selected = await showModalBottomSheet>(
+      final selected = await showModalBottomSheet<Map<String, dynamic>>(
         context: context,
         isScrollControlled: true,
         showDragHandle: true,

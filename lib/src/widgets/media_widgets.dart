@@ -357,7 +357,7 @@ class _OwnProfilePostCardState extends State<_OwnProfilePostCard> {
     final user = client?.auth.currentUser;
     if (client == null || user == null || _id.isEmpty) return;
     try {
-      final results = await Future.wait([
+      final results = await Future.wait<dynamic>([
         client.from('post_likes').select('user_id').eq('post_id', _id),
         client.from('post_comments').select('id').eq('post_id', _id),
         client
@@ -367,7 +367,7 @@ class _OwnProfilePostCardState extends State<_OwnProfilePostCard> {
             .eq('user_id', user.id)
             .maybeSingle(),
       ]);
-      final likeList = List>.from(results[0] as List);
+      final likeList = List<Map<String, dynamic>>.from(results[0] as List);
       final commentList = results[1] as List;
       final savedRow = results[2];
       if (!mounted) return;
@@ -461,13 +461,13 @@ class _OwnProfilePostCardState extends State<_OwnProfilePostCard> {
     try {
       final rows =
           await client.from('post_likes').select('user_id').eq('post_id', _id);
-      final ids = List>.from(rows)
+      final ids = List<Map<String, dynamic>>.from(rows)
           .map((r) => (r['user_id'] ?? '').toString())
           .where((v) => v.isNotEmpty)
           .toList();
       final people = ids.isEmpty
-          ? >[]
-          : List>.from(
+          ? <Map<String, dynamic>>[]
+          : List<Map<String, dynamic>>.from(
               await client
                   .from('profiles')
                   .select('user_id,full_name,avatar_url,role')
