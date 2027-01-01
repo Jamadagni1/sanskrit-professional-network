@@ -635,6 +635,7 @@ class SupabaseChatScreen extends StatefulWidget {
 }
 
 class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
+  static const int _maxVoiceSeconds = 180;
   final controller = TextEditingController();
   final scrollController = ScrollController();
   final List<ChatMessage> messages = [];
@@ -644,6 +645,7 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
   bool sending = false;
   bool _otherOnline = false;
   Timer? _presenceTimer;
+  Timer? _voiceMaxTimer;
   String? error;
   final AudioPlayer _audioPlayer = AudioPlayer();
   final AudioRecorder _audioRecorder = AudioRecorder();
@@ -1026,6 +1028,78 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
     );
   }
 
+  Future<void> _deleteTempVoiceFile(String? path) async {
+    if (path == null || path.isEmpty) return;
+    try {
+      final f = io.File(path);
+      if (await f.exists()) {
+        await f.delete();
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _stopAndUploadVoice({bool autoStopped = false}) async {
+    _voiceMaxTimer?.cancel();
+    _voiceMaxTimer = null;
+
+    final path = await _audioRecorder.stop();
+    final filePath = path ?? _recordingPath;
+    if (mounted) {
+      setState(() {
+        _isRecordingVoice = false;
+        _recordingPath = null;
+      });
+    }
+    if (filePath == null || filePath.isEmpty) return;
+
+    final file = io.File(filePath);
+    if (!await file.exists()) return;
+
+    final user = _client.auth.currentUser;
+    if (user == null) {
+      await _deleteTempVoiceFile(filePath);
+      return;
+    }
+
+    setState(() => sending = true);
+    try {
+      final storagePath =
+          '$_conversationId/${user.id}/${DateTime.now().microsecondsSinceEpoch}_voice.m4a';
+      await _client.storage.from('chat-media').upload(
+            storagePath,
+            file,
+            fileOptions: const FileOptions(
+              contentType: 'audio/mp4',
+              upsert: false,
+            ),
+          );
+      await _client.from('messages').insert({
+        'conversation_id': _conversationId,
+        'sender_id': user.id,
+        'body': '',
+        'attachment_url': storagePath,
+        'attachment_type': 'audio',
+        'attachment_name': 'voice_message.m4a',
+      });
+      if (autoStopped && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('3 मिनट की सीमा पूरी होने पर voice note भेज दिया गया।'),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Voice message नहीं भेजा जा सका: $e')),
+        );
+      }
+    } finally {
+      await _deleteTempVoiceFile(filePath);
+      if (mounted) setState(() => sending = false);
+    }
+  }
+
   Future<void> _toggleVoiceRecording() async {
     if (!_connectionAllowed || sending) return;
     final user = _client.auth.currentUser;
@@ -1056,8 +1130,21 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
         final path =
             '${dir.path}/voice_${DateTime.now().microsecondsSinceEpoch}.m4a';
         await _audioRecorder.start(
-          const RecordConfig(encoder: AudioEncoder.aacLc),
+          const RecordConfig(
+            encoder: AudioEncoder.aacLc,
+            bitRate: 48000,
+            sampleRate: 24000,
+          ),
           path: path,
+        );
+        _voiceMaxTimer?.cancel();
+        _voiceMaxTimer = Timer(
+          const Duration(seconds: _maxVoiceSeconds),
+          () {
+            if (mounted && _isRecordingVoice && !sending) {
+              unawaited(_stopAndUploadVoice(autoStopped: true));
+            }
+          },
         );
         if (mounted) {
           setState(() {
@@ -1066,40 +1153,12 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
           });
         }
       } else {
-        final path = await _audioRecorder.stop();
-        if (mounted) {
-          setState(() {
-            _isRecordingVoice = false;
-            _recordingPath = null;
-          });
-        }
-        final filePath = path ?? _recordingPath;
-        if (filePath == null || filePath.isEmpty) return;
-
-        final file = io.File(filePath);
-        if (!await file.exists()) return;
-
-        setState(() => sending = true);
-        final storagePath =
-            '$_conversationId/${user.id}/${DateTime.now().microsecondsSinceEpoch}_voice.m4a';
-        await _client.storage.from('chat-media').upload(
-              storagePath,
-              file,
-              fileOptions: const FileOptions(
-                contentType: 'audio/mp4',
-                upsert: false,
-              ),
-            );
-        await _client.from('messages').insert({
-          'conversation_id': _conversationId,
-          'sender_id': user.id,
-          'body': '',
-          'attachment_url': storagePath,
-          'attachment_type': 'audio',
-          'attachment_name': 'voice_message.m4a',
-        });
+        await _stopAndUploadVoice();
       }
     } catch (e) {
+      _voiceMaxTimer?.cancel();
+      _voiceMaxTimer = null;
+      final stalePath = _recordingPath;
       if (mounted) {
         setState(() {
           _isRecordingVoice = false;
@@ -1109,8 +1168,7 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
           SnackBar(content: Text('Voice message नहीं भेजा जा सका: $e')),
         );
       }
-    } finally {
-      if (mounted) setState(() => sending = false);
+      await _deleteTempVoiceFile(stalePath);
     }
   }
 
@@ -1443,6 +1501,8 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
   @override
   void dispose() {
     _presenceTimer?.cancel();
+    _voiceMaxTimer?.cancel();
+    unawaited(_deleteTempVoiceFile(_recordingPath));
     if (channel != null) _client.removeChannel(channel!);
     controller.dispose();
     scrollController.dispose();
@@ -1702,8 +1762,9 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
                 children: [
                   IconButton(
                     tooltip: 'Image ya document attach karein',
-                    onPressed:
-                        (sending || _isRecordingVoice) ? null : _sendPickedAttachment,
+                    onPressed: (sending || _isRecordingVoice)
+                        ? null
+                        : _sendPickedAttachment,
                     icon: const Icon(Icons.attach_file_rounded, color: navy),
                   ),
                   Expanded(
