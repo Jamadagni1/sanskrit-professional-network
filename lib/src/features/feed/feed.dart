@@ -1,7 +1,7 @@
 part of '../../../main.dart';
 
 class DemoPostData {
-  final String name, role, tags, mediaType, mediaLabel, postType;
+  final String name, role, tags, mediaType, mediaLabel;
   final String? id;
   final String? authorId;
   final String? mediaUrl;
@@ -14,10 +14,9 @@ class DemoPostData {
   final List<String?> commentIds;
   final List<String?> commentAuthorIds;
   bool liked;
-  bool saved;
   DemoPostData({
     required this.name, required this.role, required this.text, required this.tags,
-    this.mediaType = '', this.mediaLabel = '', this.postType = 'text', this.likes = 0, this.liked = false, this.saved = false,
+    this.mediaType = '', this.mediaLabel = '', this.likes = 0, this.liked = false ,
     this.id, this.authorId, this.mediaUrl, this.avatarUrl, this.createdAt, this.isBackend = false,
     List<String>? comments,
     List<String?>? commentIds,
@@ -40,30 +39,18 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
   void _scrollToInitialPost() {
     final postId = widget.initialPostId;
     if (postId == null || postId.isEmpty || _initialPostScrollScheduled) return;
-    // Always show the target post, regardless of the filter left selected
-    // on a previous Feed visit.
-    if (feedFilter != 'सभी') feedFilter = 'सभी';
     _initialPostScrollScheduled = true;
-    Future<void> attempt(int remaining) async {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      await WidgetsBinding.instance.endOfFrame;
       final targetContext = _postCardKeys[postId]?.currentContext;
-      if (targetContext != null) {
-        await Scrollable.ensureVisible(targetContext,
-          duration: const Duration(milliseconds: 550),
-          curve: Curves.easeInOut, alignment: 0.08);
+      if (targetContext == null) {
+        _initialPostScrollScheduled = false;
         return;
       }
-      if (remaining > 0) {
-        await Future<void>.delayed(const Duration(milliseconds: 180));
-        await attempt(remaining - 1);
-      } else {
-        _initialPostScrollScheduled = false;
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Original post feed mein nahi mili.')));
-      }
-    }
-    WidgetsBinding.instance.addPostFrameCallback((_) => attempt(8));
+      Scrollable.ensureVisible(targetContext,
+        duration: const Duration(milliseconds: 550),
+        curve: Curves.easeInOut, alignment: 0.08);
+    });
   }
 
   @override void dispose() {
@@ -262,21 +249,6 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
        .limit(100);
 
       final postRows = List<Map<String, dynamic>>.from(rawPosts);
-
-      // A saved post may be older than the latest 100 feed posts. Fetch the
-      // requested original directly so Saved Posts can always open its card.
-      final targetPostId = widget.initialPostId;
-      if (targetPostId != null && targetPostId.isNotEmpty &&
-          !postRows.any((row) => row['id'].toString() == targetPostId)) {
-        final targetRaw = await client.from('posts').select(
-          'id,author_id,body,post_type,media_urls,created_at'
-        ).eq('id', targetPostId).maybeSingle();
-        if (targetRaw != null) {
-          postRows.add(Map<String, dynamic>.from(targetRaw));
-          postRows.sort((a, b) => DateTime.tryParse(b['created_at']?.toString() ?? '')
-              ?.compareTo(DateTime.tryParse(a['created_at']?.toString() ?? '') ?? DateTime(1970)) ?? 0);
-        }
-      }
       if (postRows.isEmpty) {
         if (mounted) setState(() { posts.clear(); _feedLoading = false; });
         return;
@@ -300,17 +272,13 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       final commentProfiles = commentAuthorIds.isEmpty ? <String, Map<String, dynamic>>{} :
         <String, Map<String, dynamic>>{
           for (final row in List<Map<String, dynamic>>.from(await client.from('profiles')
-            .select('user_id,full_name,avatar_url,headline,role').inFilter('user_id', commentAuthorIds)))
+            .select('user_id,full_name').inFilter('user_id', commentAuthorIds)))
             row['user_id'].toString(): row,
         };
 
       final rawLikes = await client.from('post_likes').select('post_id,user_id')
         .inFilter('post_id', postIds);
       final likeRows = List<Map<String, dynamic>>.from(rawLikes);
-      final rawSaved = await client.from('saved_posts').select('post_id')
-        .eq('user_id', user.id).inFilter('post_id', postIds);
-      final savedIds = List<Map<String, dynamic>>.from(rawSaved)
-        .map((e) => e['post_id'].toString()).toSet();
 
       final loaded = <DemoPostData>[];
       for (final row in postRows) {
@@ -339,9 +307,9 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
           avatarUrl: profile['avatar_url']?.toString(),
           text: (row['body'] ?? '').toString(),
           tags: '#Sanskrit #Community',
-          mediaType: mediaUrls.isNotEmpty ? postType : '', postType: postType,
+          mediaType: mediaUrls.isNotEmpty ? postType : '',
           mediaLabel: mediaUrls.isNotEmpty ? Uri.decodeComponent(mediaUrls.first.split('/').last.split('?').first) : '',
-          likes: ownLikes.length, liked: liked, saved: savedIds.contains(id),
+          likes: ownLikes.length, liked: liked,
           comments: comments, commentIds: commentIds, commentAuthorIds: commentAuthorIds,
         ));
       }
@@ -380,32 +348,16 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
     }
   }
 
-  Future<void> _toggleBackendSave(DemoPostData post) async {
-    final client = _feedClient;
-    final user = _feedUser;
-    if (client == null || user == null || post.id == null) return;
-    try {
-      if (post.saved) {
-        await client.from('saved_posts').delete()
-          .eq('post_id', post.id!).eq('user_id', user.id);
-      } else {
-        await client.from('saved_posts').insert({'post_id': post.id, 'user_id': user.id});
-      }
-      if (mounted) setState(() => post.saved = !post.saved);
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Save update nahi hua: $e')));
-    }
-  }
   final Set<DemoPostData> _expandedPosts = <DemoPostData>{};
   final List<DemoPostData> posts = <DemoPostData>[];
   List<DemoPostData> get visiblePosts {
     switch (feedFilter) {
       case 'लेख':
-        return posts.where((p) => p.postType == 'text' && p.mediaUrl == null).toList();
+        return posts.where((p) => p.mediaType == 'document' || p.tags.toLowerCase().contains('लेख')).toList();
       case 'कार्यक्रम':
-        return posts.where((p) => p.postType == 'event').toList();
-      case 'नौकरी':
-        return posts.where((p) => p.postType == 'job').toList();
+        return posts.where((p) => p.mediaType == 'event').toList();
+      case 'वीडियो':
+        return posts.where((p) => p.mediaType == 'video').toList();
       case 'फोटो':
         return posts.where((p) => p.mediaType == 'photo').toList();
       default:
@@ -429,9 +381,8 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
   }
   void _showCreatePost(String type) {
     final textController = TextEditingController();
-    String media = type == 'Photo' ? 'photo' : '';
-    String postType = type == 'Event' ? 'event' : type == 'Job' ? 'job' : 'text';
-    String mediaLabel = media == 'photo' ? 'Photo' : ''; 
+    String media = type == 'Photo' ? 'photo' : type == 'Event' ? 'event' : '';
+    String mediaLabel = media == 'photo' ? 'Photo' : media == 'event' ? 'Event' : '';
     Uint8List? selectedBytes;
     String? selectedFileName;
     String? selectedMimeType;
@@ -479,8 +430,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
           SizedBox(height: 12),
           Wrap(spacing: 8, runSpacing: 8, children: [
             _mediaChoice('Photo', Icons.photo, 'photo', media, (v) => chooseAttachment(modalSetState, v)),
-            _mediaChoice('Event', Icons.event, 'event', postType, (v) => modalSetState(() { postType = v; media = ''; selectedBytes = null; selectedFileName = null; mediaLabel = ''; })),
-            _mediaChoice('Job', Icons.work_outline, 'job', postType, (v) => modalSetState(() { postType = v; media = ''; selectedBytes = null; selectedFileName = null; mediaLabel = ''; })),
+            _mediaChoice('Event', Icons.event, 'event', media, (v) => modalSetState(() { media = v; selectedBytes = null; selectedFileName = null; mediaLabel = 'Event'; })),
             _mediaChoice('Document', Icons.picture_as_pdf, 'document', media, (v) => chooseAttachment(modalSetState, v)),
           ]),
           const SizedBox(height: 14),
@@ -531,11 +481,11 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                     );
                     mediaUrls.add(client.storage.from('post-media').getPublicUrl(uploadedPath!));
                   }
-                  final savedPostType = media.isNotEmpty ? media : postType;
+                  final postType = media.isEmpty || media == 'event' ? 'text' : media;
                   await client.from('posts').insert({
                     'author_id': user.id,
                     'body': body,
-                    'post_type': savedPostType,
+                    'post_type': postType,
                     'media_urls': mediaUrls,
                     'visibility': postAudience,
                   });
@@ -801,7 +751,6 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
             TextButton.icon(onPressed: () => _showCreatePost('Photo'), icon: const Icon(Icons.image_outlined), label: LocalizedText('Photo')),
             TextButton.icon(onPressed: () => _showCreatePost('Article'), icon: const Icon(Icons.article_outlined), label: LocalizedText('Article')),
             TextButton.icon(onPressed: () => _showCreatePost('Event'), icon: const Icon(Icons.event_outlined), label: LocalizedText('Event')),
-            TextButton.icon(onPressed: () => _showCreatePost('Job'), icon: const Icon(Icons.work_outline), label: LocalizedText('Job')),
           ]),
         ]))),
         const SizedBox(height: 12),
@@ -809,7 +758,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
         if (_feedLoading) const Padding(padding: EdgeInsets.all(18), child: Center(child: CircularProgressIndicator(color: gold))),
         if (_feedError != null) Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(_feedError!, style: const TextStyle(color: Colors.red, fontSize: 12))),
         const SizedBox(height: 8),
-        SizedBox(height: 42, child: ListView(scrollDirection: Axis.horizontal, children: ['सभी', 'लेख', 'कार्यक्रम', 'फोटो', 'नौकरी'].map((filter) => Padding(
+        SizedBox(height: 42, child: ListView(scrollDirection: Axis.horizontal, children: ['सभी', 'लेख', 'कार्यक्रम', 'वीडियो', 'फोटो'].map((filter) => Padding(
           padding: const EdgeInsets.only(right: 8), child: ChoiceChip(label: LocalizedText(filter), selected: feedFilter == filter,
             selectedColor: navy, labelStyle: TextStyle(color: feedFilter == filter ? gold : navy, fontWeight: FontWeight.w600),
             onSelected: (_) => setState(() => feedFilter = filter)),)).toList())),
@@ -860,10 +809,6 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
         )), PopupMenuButton<String>(
           onSelected: (value) {
             if (value == 'edit') _editPost(post);
-            if (value == 'save') {
-              if (post.isBackend) { _toggleBackendSave(post); }
-              else { setState(() => post.saved = !post.saved); }
-            }
             if (value == 'delete') {
               showDialog(context: context, builder: (dialogContext) => AlertDialog(
                 title: const Text('Delete post?'),
@@ -896,7 +841,6 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
           itemBuilder: (_) => [
             if (!post.isBackend || post.authorId == _feedUser?.id)
               const PopupMenuItem(value: 'edit', child: LocalizedText('Edit post')),
-            PopupMenuItem(value: 'save', child: Text(post.saved ? 'Remove from saved' : 'Save post')),
             if (!post.isBackend || post.authorId == _feedUser?.id)
               const PopupMenuItem(value: 'delete', child: LocalizedText('Delete post')),
           ],
@@ -1021,15 +965,6 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
           label: LocalizedText('Share', maxLines: 1, overflow: TextOverflow.ellipsis),
           style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 3)),
         )),
-        SizedBox(width: 38, child: IconButton(
-          tooltip: post.saved ? 'Saved' : 'Save post',
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints.tightFor(width: 36, height: 40),
-          onPressed: post.isBackend
-              ? () => _toggleBackendSave(post)
-              : () => setState(() => post.saved = !post.saved),
-          icon: Icon(post.saved ? Icons.bookmark : Icons.bookmark_border, color: post.saved ? blue : Colors.black54),
-        )),
       ]),
     ])));
   Widget _mediaPreview(DemoPostData post) {
@@ -1073,193 +1008,6 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       ]),
     );
   }
-}
-class SavedPostsScreen extends StatefulWidget {
-  const SavedPostsScreen({super.key});
-  @override
-  State<SavedPostsScreen> createState() => _SavedPostsScreenState();
-}
-class _SavedPostsScreenState extends State<SavedPostsScreen> {
-  List<DemoPostData> _saved = [];
-  bool _loading = true;
-  String? _error;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadSaved();
-  }
-
-  Future<void> _loadSaved() async {
-    final configured = SupabaseConfig.isConfigured;
-    final user = configured ? Supabase.instance.client.auth.currentUser : null;
-    if (user == null) {
-      if (mounted) setState(() { _saved = []; _loading = false; });
-      return;
-    }
-    try {
-      final client = Supabase.instance.client;
-      final savedRows = await client.from('saved_posts').select('post_id')
-        .eq('user_id', user.id).order('created_at', ascending: false);
-      final ids = List<Map<String, dynamic>>.from(savedRows)
-        .map((r) => r['post_id'].toString()).toList();
-      if (ids.isEmpty) {
-        if (mounted) setState(() { _saved = []; _loading = false; });
-        return;
-      }
-      final postRows = await client.from('posts').select(
-        'id,author_id,body,post_type,media_urls,created_at')
-        .inFilter('id', ids);
-      final rows = List<Map<String, dynamic>>.from(postRows);
-      final authorIds = rows.map((r) => r['author_id'].toString()).toSet().toList();
-      final profileRows = authorIds.isEmpty ? <Map<String, dynamic>>[] :
-        List<Map<String, dynamic>>.from(await client.from('profiles')
-          .select('user_id,full_name,headline,institution,avatar_url').inFilter('user_id', authorIds));
-      final profiles = {for (final r in profileRows) r['user_id'].toString(): r};
-      final ordered = <DemoPostData>[];
-      for (final id in ids) {
-        for (final row in rows.where((r) => r['id'].toString() == id)) {
-          final profile = profiles[row['author_id'].toString()] ?? {};
-          final media = List<String>.from(row['media_urls'] ?? const []);
-          ordered.add(DemoPostData(
-            id: id, authorId: row['author_id'].toString(), isBackend: true,
-            name: (profile['full_name'] ?? 'Sanskrit Member').toString(),
-            role: (profile['headline'] ?? profile['institution'] ?? 'Community Member').toString(),
-            avatarUrl: profile['avatar_url']?.toString(),
-            text: (row['body'] ?? '').toString(), tags: '#Sanskrit #Community',
-            mediaType: media.isEmpty ? '' : (row['post_type'] ?? '').toString(),
-            postType: (row['post_type'] ?? 'text').toString(),
-            mediaUrl: media.isEmpty ? null : media.first,
-            mediaLabel: media.isEmpty ? '' : Uri.decodeComponent(media.first.split('/').last),
-            saved: true,
-          ));
-        }
-      }
-      if (mounted) setState(() { _saved = ordered; _loading = false; });
-    } catch (e) {
-      if (mounted) setState(() { _error = '$e'; _loading = false; });
-    }
-  }
-
-  Future<void> _removeSaved(DemoPostData post) async {
-    final user = SupabaseConfig.isConfigured ? Supabase.instance.client.auth.currentUser : null;
-    try {
-      if (user != null && post.id != null) {
-        await Supabase.instance.client.from('saved_posts').delete()
-          .eq('user_id', user.id).eq('post_id', post.id!);
-      } else {
-        throw Exception('Login required to update saved posts.');
-      }
-      if (mounted) setState(() => _saved.remove(post));
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Saved post remove nahi hui: $e')));
-    }
-  }
-
-  void _openOriginal(DemoPostData post) {
-    final postId = post.id;
-    if (postId == null || postId.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Original post ID उपलब्ध नहीं है।')),
-      );
-      return;
-    }
-    // Open the normal Home Feed and scroll to the original post card.
-    // This preserves the existing Feed actions (Like, Comment, Share).
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => HomeFeedScreen(initialPostId: postId)),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const LocalizedText('Saved Posts | सुरक्षित पोस्ट')),
-    body: _loading ? const Center(child: CircularProgressIndicator(color: gold))
-      : _error != null ? Center(child: Padding(
-          padding: const EdgeInsets.all(20), child: Text('Saved posts load nahi hue: $_error')))
-      : _saved.isEmpty ? Center(child: Padding(
-          padding: const EdgeInsets.all(28), child: Column(mainAxisSize: MainAxisSize.min, children: const [
-            Icon(Icons.bookmark_border, size: 58, color: Colors.black26),
-            SizedBox(height: 12),
-            LocalizedText('अभी कोई पोस्ट सुरक्षित नहीं है।',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: navy)),
-            SizedBox(height: 5),
-            LocalizedText('Feed में bookmark icon दबाकर पोस्ट यहाँ जोड़ें।',
-              textAlign: TextAlign.center, style: TextStyle(color: Colors.black54)),
-          ])))
-      : RefreshIndicator(onRefresh: _loadSaved, child: ListView.builder(
-          padding: const EdgeInsets.all(14), itemCount: _saved.length,
-          itemBuilder: (context, index) {
-            final post = _saved[index];
-            return Card(color: Colors.white, margin: const EdgeInsets.only(bottom: 12),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(12),
-                onTap: () => _openOriginal(post),
-                child: Padding(padding: const EdgeInsets.all(14), child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Row(children: [
-                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(post.name, style: const TextStyle(fontWeight: FontWeight.bold, color: navy)),
-                        Text(post.role, style: const TextStyle(fontSize: 12, color: Colors.black54)),
-                        if (postTimeLabel(post.createdAt).isNotEmpty)
-                          Text(postTimeLabel(post.createdAt),
-                            style: const TextStyle(fontSize: 11, color: Colors.black45)),
-                      ])),
-                      const Icon(Icons.open_in_new, color: blue),
-                    ]),
-                    const SizedBox(height: 10),
-                    Text(post.text, maxLines: 4, overflow: TextOverflow.ellipsis),
-                    if (post.mediaUrl != null) Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Text('Media attached • ${post.mediaLabel}',
-                        maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: blue, fontSize: 12))),
-                    const SizedBox(height: 8),
-                    Row(children: [
-                      const Expanded(child: Text('Open original post',
-                        style: TextStyle(color: blue, fontWeight: FontWeight.w600))),
-                      TextButton.icon(onPressed: () => _removeSaved(post),
-                        icon: const Icon(Icons.bookmark_remove_outlined),
-                        label: const LocalizedText('Remove')),
-                    ]),
-                  ])),
-              ));
-          },
-        )),
-  );
-}
-
-class SavedOriginalPostScreen extends StatelessWidget {
-  final DemoPostData post;
-  const SavedOriginalPostScreen({super.key, required this.post});
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Original Post')),
-    body: ListView(padding: const EdgeInsets.all(16), children: [
-      Text(post.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: navy)),
-      Text(post.role, style: const TextStyle(color: Colors.black54)),
-      if (postTimeLabel(post.createdAt).isNotEmpty)
-        Padding(padding: const EdgeInsets.only(top: 3),
-          child: Text(postTimeLabel(post.createdAt),
-            style: const TextStyle(fontSize: 12, color: Colors.black45))),
-      const SizedBox(height: 16),
-      SelectableText(post.text, style: const TextStyle(height: 1.5)),
-      if (post.mediaUrl != null && post.mediaType == 'photo')
-        Padding(padding: const EdgeInsets.only(top: 14), child: Image.network(post.mediaUrl!)),
-      if (post.mediaUrl != null && post.mediaType == 'video')
-        Padding(padding: const EdgeInsets.only(top: 14),
-          child: NetworkVideoPreview(url: post.mediaUrl!)),
-      if (post.mediaUrl != null && post.mediaType == 'document')
-        Padding(padding: const EdgeInsets.only(top: 14), child: SelectableText(post.mediaUrl!)),
-      const SizedBox(height: 14),
-      Text(post.tags, style: const TextStyle(color: blue)),
-      const SizedBox(height: 10),
-      const Text('This is the saved copy of the original post. Open the Feed to like or comment.',
-        style: TextStyle(color: Colors.black54)),
-    ]),
-  );
 }
 class SharedPostScreen extends StatefulWidget {
   final String postId;
@@ -1818,7 +1566,7 @@ class _InteractivePostCommentsSheetState extends State<_InteractivePostCommentsS
       final authorIds = rows.map((e) => e['author_id'].toString()).toSet().toList();
       final profileRows = authorIds.isEmpty ? <Map<String,dynamic>>[] :
         List<Map<String,dynamic>>.from(await _client.from('profiles')
-          .select('user_id,full_name,avatar_url,headline,role,institution').inFilter('user_id', authorIds));
+          .select('user_id,full_name,avatar_url').inFilter('user_id', authorIds));
       final profiles = <String, Map<String,dynamic>>{for (final p in profileRows) p['user_id'].toString(): p};
       final repliesRaw = ids.isEmpty ? <Map<String,dynamic>>[] :
         List<Map<String,dynamic>>.from(await _client.from('post_comment_replies')
@@ -1826,7 +1574,7 @@ class _InteractivePostCommentsSheetState extends State<_InteractivePostCommentsS
       final replyAuthors = repliesRaw.map((e) => e['author_id'].toString()).toSet().toList();
       if (replyAuthors.isNotEmpty) {
         final more = List<Map<String,dynamic>>.from(await _client.from('profiles')
-          .select('user_id,full_name,avatar_url,headline,role,institution').inFilter('user_id', replyAuthors));
+          .select('user_id,full_name,avatar_url').inFilter('user_id', replyAuthors));
         for (final p in more) { profiles[p['user_id'].toString()] = p; }
       }
       final replies = <String, List<Map<String,dynamic>>>{};
@@ -1856,7 +1604,6 @@ class _InteractivePostCommentsSheetState extends State<_InteractivePostCommentsS
 
   String _name(String id) => (_profiles[id]?['full_name'] ?? 'Member').toString();
   String _avatar(String id) => (_profiles[id]?['avatar_url'] ?? '').toString();
-  String _role(String id) => (_profiles[id]?['headline'] ?? _profiles[id]?['institution'] ?? _profiles[id]?['role'] ?? '').toString();
   Widget _avatarWidget(String id, {double radius = 18}) {
     final url = _avatar(id);
     return CircleAvatar(radius: radius, backgroundColor: navy.withOpacity(.10),
@@ -1950,9 +1697,6 @@ class _InteractivePostCommentsSheetState extends State<_InteractivePostCommentsS
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         _avatarWidget(authorId), const SizedBox(width: 9), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(_name(authorId), style: const TextStyle(fontWeight: FontWeight.bold, color: navy)),
-          if (_role(authorId).trim().isNotEmpty)
-            Text(_role(authorId), style: const TextStyle(fontSize: 11, color: Colors.black54)),
-          const SizedBox(height: 2),
           Text(row['body'].toString()),
           Wrap(spacing: 5, children: [
             TextButton.icon(onPressed:()=>_toggleCommentLike(id), icon:Icon(liked?Icons.favorite:Icons.favorite_border,size:15,color:liked?Colors.red:Colors.black54), label:Text("${liked ? 'Liked' : 'Like'} ${_commentLikeCounts[id] ?? 0}",style:const TextStyle(fontSize:12))),
