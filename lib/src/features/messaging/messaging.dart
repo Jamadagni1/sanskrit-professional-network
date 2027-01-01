@@ -34,6 +34,18 @@ class ChatMessage {
       this.deletedForEveryone = false, this.replyTo, this.id, this.createdAt,
       this.attachmentUrl, this.attachmentType, this.attachmentName});
 }
+/// Checks the recipient's message privacy through a server-side RPC.
+/// The RPC must be installed with the companion SQL migration.
+Future<bool> _canMessageUser(String targetUserId) async {
+  final user = Supabase.instance.client.auth.currentUser;
+  if (user == null || targetUserId.isEmpty || targetUserId == user.id) return false;
+  final result = await Supabase.instance.client.rpc(
+    'can_message_user',
+    params: {'p_target_user_id': targetUserId},
+  );
+  return result == true;
+}
+
 class MessagesScreen extends StatefulWidget {
   const MessagesScreen({super.key});
   @override State<MessagesScreen> createState() => _MessagesScreenState();
@@ -177,6 +189,12 @@ class _MessagesScreenState extends State<MessagesScreen> {
       );
       if (selected == null || !mounted) return;
       final otherId = selected['user_id'] as String;
+      final canMessage = await _canMessageUser(otherId);
+      if (!canMessage) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('इस सदस्य की Message Privacy के अनुसार आप अभी संदेश नहीं भेज सकते।')));
+        return;
+      }
       // Reuse an existing one-to-one conversation if one already exists.
       for (final chat in liveChats) {
         if (chat.otherUserId == otherId && chat.conversationId != null) {
@@ -336,8 +354,8 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
     final uid = _client.auth.currentUser?.id;
     final other = widget.chat.otherUserId;
     try {
-      if (uid == null || other == null || !await _hasAcceptedConnection(uid, other)) {
-        if (mounted) setState(() { _connectionAllowed = false; loading = false; error = 'Chat केवल accepted connections के बीच उपलब्ध है।'; });
+      if (uid == null || other == null || !await _canMessageUser(other)) {
+        if (mounted) setState(() { _connectionAllowed = false; loading = false; error = 'इस सदस्य की Message Privacy के अनुसार Chat उपलब्ध नहीं है।'; });
         return;
       }
       if (!mounted) return;
@@ -563,6 +581,11 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
     final text = controller.text.trim();
     final user = _client.auth.currentUser;
     if (text.isEmpty || user == null || sending) return;
+    if (widget.chat.otherUserId == null || !await _canMessageUser(widget.chat.otherUserId!)) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Message Privacy के कारण संदेश नहीं भेजा जा सकता।')));
+      return;
+    }
     setState(() => sending = true);
     try {
       await _client.from('messages').insert({
@@ -581,6 +604,12 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
 
   Future<void> _sendPickedAttachment() async {
     if (!_connectionAllowed || sending) return;
+    final otherId = widget.chat.otherUserId;
+    if (otherId == null || !await _canMessageUser(otherId)) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Message Privacy के कारण attachment नहीं भेज सकते।')));
+      return;
+    }
     try {
       // Chat sending is temporarily limited to images and small documents.
       // Videos and audio are intentionally excluded from the picker.
@@ -624,6 +653,12 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
     final file = _pendingAttachment;
     final type = _pendingAttachmentType;
     if (file == null || type == null || sending) return;
+    final otherId = widget.chat.otherUserId;
+    if (otherId == null || !await _canMessageUser(otherId)) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Message Privacy के कारण attachment नहीं भेज सकते।')));
+      return;
+    }
     // Guard the upload path as well as the picker, so unsupported types
     // cannot be queued and uploaded through a stale pending selection.
     if (type != 'image' && type != 'document') {
@@ -688,6 +723,12 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
 
   Future<void> _startVoiceRecording() async {
     if (!_connectionAllowed || recording || sending) return;
+    final otherId = widget.chat.otherUserId;
+    if (otherId == null || !await _canMessageUser(otherId)) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Message Privacy के कारण voice message नहीं भेज सकते।')));
+      return;
+    }
     try {
       final allowed = await _recorder.hasPermission();
       if (!allowed) {
@@ -708,6 +749,14 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
 
   Future<void> _stopAndSendVoice() async {
     if (!recording || sending) return;
+    final otherId = widget.chat.otherUserId;
+    if (otherId == null || !await _canMessageUser(otherId)) {
+      try { await _recorder.stop(); } catch (_) {}
+      if (mounted) setState(() => recording = false);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Message Privacy के कारण voice message नहीं भेज सकते।')));
+      return;
+    }
     setState(() { recording = false; sending = true; });
     try {
       final path = await _recorder.stop();
