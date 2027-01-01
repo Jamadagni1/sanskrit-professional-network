@@ -27,11 +27,29 @@ class DemoPostData {
        commentAuthorIds = commentAuthorIds ?? [];
 }
 class HomeFeedScreen extends StatefulWidget {
-  const HomeFeedScreen({super.key});
+  final String? initialPostId;
+  const HomeFeedScreen({super.key, this.initialPostId});
   @override State<HomeFeedScreen> createState() => _HomeFeedScreenState();
 }
 class _HomeFeedScreenState extends State<HomeFeedScreen> {
   final ScrollController _feedScrollController = ScrollController();
+  final Map<String, GlobalKey> _postCardKeys = <String, GlobalKey>{};
+  bool _initialPostScrollScheduled = false;
+
+  void _scrollToInitialPost() {
+    final postId = widget.initialPostId;
+    if (postId == null || postId.isEmpty || _initialPostScrollScheduled) return;
+    _initialPostScrollScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final targetContext = _postCardKeys[postId]?.currentContext;
+      if (targetContext == null) {
+        _initialPostScrollScheduled = false;
+        return;
+      }
+      Scrollable.ensureVisible(targetContext, duration: const Duration(milliseconds: 550), curve: Curves.easeInOut, alignment: 0.08);
+    });
+  }
   bool _showFeedTopButton = false;
 
   @override void dispose() {
@@ -298,12 +316,15 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
           comments: comments, commentIds: commentIds, commentAuthorIds: commentAuthorIds,
         ));
       }
-      if (mounted) setState(() {
-        posts
-          ..clear()
-          ..addAll(loaded);
-        _feedLoading = false;
-      });
+      if (mounted) {
+        setState(() {
+          posts
+            ..clear()
+            ..addAll(loaded);
+          _feedLoading = false;
+        });
+        _scrollToInitialPost();
+      }
     } catch (e) {
       if (mounted) setState(() {
         _feedError = 'Feed load nahi ho saka: $e';
@@ -651,10 +672,23 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
     final client = _feedClient;
     if (post.isBackend && client != null && post.id != null) {
       try {
+        final rows = List<Map<String, dynamic>>.from(await client
+          .from('post_comments').select('author_id,body').eq('post_id', post.id!)
+          .order('created_at'));
+        final ids = rows.map((r) => r['author_id'].toString()).toSet().toList();
+        final profiles = ids.isEmpty ? <String, Map<String, dynamic>>{} :
+          <String, Map<String, dynamic>>{
+            for (final r in List<Map<String, dynamic>>.from(await client.from('profiles')
+              .select('user_id,full_name,avatar_url').inFilter('user_id', ids)))
+              r['user_id'].toString(): r,
+          };
         if (!mounted) return;
         showModalBottomSheet(context: context, isScrollControlled: true,
           useSafeArea: true, showDragHandle: true,
-          builder: (_) => _InteractivePostCommentsSheet(postId: post.id!));
+          builder: (_) => _peopleListSheet('Comments', rows.map((r) {
+            final profile = profiles[r['author_id'].toString()] ?? {};
+            return {'full_name': profile['full_name'] ?? 'Member', 'body': r['body'] ?? ''};
+          }).toList()));
       } catch (e) {
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Comments load nahi hue: $e')));
@@ -769,7 +803,9 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       ])),
     ])),
   );
-  Widget _postCard(DemoPostData post) => Card(color: Colors.white, margin: const EdgeInsets.only(bottom: 13),
+  Widget _postCard(DemoPostData post) => Card(
+    key: post.id == null ? null : _postCardKeys.putIfAbsent(post.id!, () => GlobalKey()),
+    color: Colors.white, margin: const EdgeInsets.only(bottom: 13),
     child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
         GestureDetector(
@@ -1111,9 +1147,12 @@ class _SavedPostsScreenState extends State<SavedPostsScreen> {
     // Always load the canonical post row from Supabase. Do not open the
     // lightweight saved-list copy, which intentionally contains only a subset
     // of the original post fields.
+    // Open the real Home Feed and scroll directly to this saved post.
+    // This keeps the normal Feed card actions (Like, Comment, Share) available
+    // and does not route through the author's profile.
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => SharedPostScreen(postId: postId)),
+      MaterialPageRoute(builder: (_) => HomeFeedScreen(initialPostId: postId)),
     );
   }
 
@@ -1717,206 +1756,4 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       ),
     );
   }
-}
-
-
-/// Supabase-backed comments, likes, replies and moderation UI.
-class _InteractivePostCommentsSheet extends StatefulWidget {
-  final String postId;
-  const _InteractivePostCommentsSheet({required this.postId});
-  @override State<_InteractivePostCommentsSheet> createState() => _InteractivePostCommentsSheetState();
-}
-
-class _InteractivePostCommentsSheetState extends State<_InteractivePostCommentsSheet> {
-  final _replyController = TextEditingController();
-  final _editController = TextEditingController();
-  final _newCommentController = TextEditingController();
-  late final SupabaseClient _client;
-  String? _replyTo;
-  String? _replyName;
-  bool _loading = true;
-  bool _sending = false;
-  String? _error;
-  List<Map<String, dynamic>> _comments = [];
-  Map<String, Map<String, dynamic>> _profiles = {};
-  Map<String, List<Map<String, dynamic>>> _replies = {};
-  Set<String> _likedComments = {};
-  Set<String> _likedReplies = {};
-  Map<String, int> _commentLikeCounts = {};
-  Map<String, int> _replyLikeCounts = {};
-
-  String? get _uid => _client.auth.currentUser?.id;
-
-  @override void initState() { super.initState(); _client = Supabase.instance.client; _load(); }
-  @override void dispose() {
-    _replyController.dispose(); _editController.dispose(); _newCommentController.dispose(); super.dispose();
-  }
-
-  Future<void> _load() async {
-    setState(() { _loading = true; _error = null; });
-    try {
-      final raw = await _client.from('post_comments').select('id,post_id,author_id,body,created_at')
-        .eq('post_id', widget.postId).order('created_at');
-      final rows = List<Map<String, dynamic>>.from(raw);
-      final ids = rows.map((e) => e['id'].toString()).toList();
-      final authorIds = rows.map((e) => e['author_id'].toString()).toSet().toList();
-      final profileRows = authorIds.isEmpty ? <Map<String,dynamic>>[] :
-        List<Map<String,dynamic>>.from(await _client.from('profiles')
-          .select('user_id,full_name,avatar_url').inFilter('user_id', authorIds));
-      final profiles = <String, Map<String,dynamic>>{for (final p in profileRows) p['user_id'].toString(): p};
-      final repliesRaw = ids.isEmpty ? <Map<String,dynamic>>[] :
-        List<Map<String,dynamic>>.from(await _client.from('post_comment_replies')
-          .select('id,comment_id,author_id,body,created_at').inFilter('comment_id', ids).order('created_at'));
-      final replyAuthors = repliesRaw.map((e) => e['author_id'].toString()).toSet().toList();
-      if (replyAuthors.isNotEmpty) {
-        final more = List<Map<String,dynamic>>.from(await _client.from('profiles')
-          .select('user_id,full_name,avatar_url').inFilter('user_id', replyAuthors));
-        for (final p in more) { profiles[p['user_id'].toString()] = p; }
-      }
-      final replies = <String, List<Map<String,dynamic>>>{};
-      for (final r in repliesRaw) { (replies[r['comment_id'].toString()] ??= []).add(r); }
-      final commentLikesRaw = ids.isEmpty ? <Map<String,dynamic>>[] :
-        List<Map<String,dynamic>>.from(await _client.from('post_comment_likes')
-          .select('comment_id,user_id').inFilter('comment_id', ids));
-      final replyIds = repliesRaw.map((e) => e['id'].toString()).toList();
-      final replyLikesRaw = replyIds.isEmpty ? <Map<String,dynamic>>[] :
-        List<Map<String,dynamic>>.from(await _client.from('post_comment_reply_likes')
-          .select('reply_id,user_id').inFilter('reply_id', replyIds));
-      if (!mounted) return;
-      setState(() {
-        _comments = rows; _profiles = profiles; _replies = replies;
-        _likedComments = commentLikesRaw.where((e) => e['user_id'].toString() == _uid)
-          .map((e) => e['comment_id'].toString()).toSet();
-        _likedReplies = replyLikesRaw.where((e) => e['user_id'].toString() == _uid)
-          .map((e) => e['reply_id'].toString()).toSet();
-        _commentLikeCounts = {};
-        for (final e in commentLikesRaw) { final key=e['comment_id'].toString(); _commentLikeCounts[key]=(_commentLikeCounts[key]??0)+1; }
-        _replyLikeCounts = {};
-        for (final e in replyLikesRaw) { final key=e['reply_id'].toString(); _replyLikeCounts[key]=(_replyLikeCounts[key]??0)+1; }
-        _loading = false;
-      });
-    } catch (e) { if (mounted) setState(() { _error = e.toString(); _loading = false; }); }
-  }
-
-  String _name(String id) => (_profiles[id]?['full_name'] ?? 'Member').toString();
-  String _avatar(String id) => (_profiles[id]?['avatar_url'] ?? '').toString();
-  Widget _avatarWidget(String id, {double radius = 18}) {
-    final url = _avatar(id);
-    return CircleAvatar(radius: radius, backgroundColor: navy.withOpacity(.10),
-      backgroundImage: url.isNotEmpty ? NetworkImage(url) : null,
-      child: url.isEmpty ? Icon(Icons.person, size: radius, color: navy) : null);
-  }
-
-  Future<void> _addComment() async {
-    final body = _newCommentController.text.trim(); if (body.isEmpty || _uid == null || _sending) return;
-    setState(() => _sending = true);
-    try {
-      await _client.from('post_comments').insert({'post_id': widget.postId, 'author_id': _uid, 'body': body});
-      _newCommentController.clear(); await _load();
-    } catch (e) { _snack('Comment post nahi hua: $e'); }
-    if (mounted) setState(() => _sending = false);
-  }
-
-  Future<void> _toggleCommentLike(String id) async {
-    if (_uid == null) return;
-    final liked = _likedComments.contains(id);
-    try {
-      if (liked) { await _client.from('post_comment_likes').delete().eq('comment_id', id).eq('user_id', _uid!); }
-      else { await _client.from('post_comment_likes').insert({'comment_id': id, 'user_id': _uid}); }
-      if (mounted) setState(() { if (liked) { _likedComments.remove(id); _commentLikeCounts[id]=((_commentLikeCounts[id]??1)-1); } else { _likedComments.add(id); _commentLikeCounts[id]=(_commentLikeCounts[id]??0)+1; } });
-    } catch (e) { _snack('Like update nahi hua: $e'); }
-  }
-
-  Future<void> _toggleReplyLike(String id) async {
-    if (_uid == null) return;
-    final liked = _likedReplies.contains(id);
-    try {
-      if (liked) { await _client.from('post_comment_reply_likes').delete().eq('reply_id', id).eq('user_id', _uid!); }
-      else { await _client.from('post_comment_reply_likes').insert({'reply_id': id, 'user_id': _uid}); }
-      if (mounted) setState(() { if (liked) { _likedReplies.remove(id); _replyLikeCounts[id]=((_replyLikeCounts[id]??1)-1); } else { _likedReplies.add(id); _replyLikeCounts[id]=(_replyLikeCounts[id]??0)+1; } });
-    } catch (e) { _snack('Reply like update nahi hua: $e'); }
-  }
-
-  Future<void> _sendReply(String commentId) async {
-    final body = _replyController.text.trim(); if (body.isEmpty || _uid == null) return;
-    try {
-      await _client.from('post_comment_replies').insert({'comment_id': commentId, 'author_id': _uid, 'body': body});
-      _replyController.clear(); setState(() { _replyTo = null; _replyName = null; }); await _load();
-    } catch (e) { _snack('Reply send nahi hua: $e'); }
-  }
-
-  Future<void> _editComment(Map<String,dynamic> row) async {
-    if (row['author_id'].toString() != _uid) return;
-    _editController.text = row['body'].toString();
-    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-      title: const Text('Edit comment'), content: TextField(controller: _editController, autofocus: true, minLines: 1, maxLines: 4),
-      actions: [TextButton(onPressed: () => Navigator.pop(ctx,false), child: const Text('Cancel')),
-        FilledButton(onPressed: () => Navigator.pop(ctx,true), child: const Text('Save'))]));
-    if (ok != true || _editController.text.trim().isEmpty) return;
-    try { await _client.from('post_comments').update({'body':_editController.text.trim()})
-      .eq('id',row['id'].toString()).eq('author_id',_uid!); await _load(); }
-    catch(e) { _snack('Comment edit nahi hua: $e'); }
-  }
-
-  Future<void> _deleteComment(Map<String,dynamic> row) async {
-    if (row['author_id'].toString() != _uid) return;
-    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-      title: const Text('Delete comment?'), content: const Text('यह comment और इसके replies हट जाएँगे।'),
-      actions: [TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),
-        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Delete'))]));
-    if (ok != true) return;
-    try { await _client.from('post_comments').delete().eq('id',row['id'].toString()).eq('author_id',_uid!); await _load(); }
-    catch(e) { _snack('Comment delete nahi hua: $e'); }
-  }
-
-  void _snack(String value) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value))); }
-
-  Widget _replyTile(Map<String,dynamic> reply) {
-    final id = reply['id'].toString(); final authorId = reply['author_id'].toString();
-    final liked = _likedReplies.contains(id);
-    return Padding(padding: const EdgeInsets.only(left: 42, top: 5), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      _avatarWidget(authorId, radius: 14), const SizedBox(width: 8), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(_name(authorId), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: navy)),
-        Text(reply['body'].toString()),
-        Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed:()=>_toggleReplyLike(id),
-          icon: Icon(liked?Icons.favorite:Icons.favorite_border,size:14,color:liked?Colors.red:Colors.black54),
-          label: Text("${liked ? 'Liked' : 'Like'} ${_replyLikeCounts[id] ?? 0}",style:const TextStyle(fontSize:11)), style:TextButton.styleFrom(padding:EdgeInsets.zero,minimumSize:const Size(0,24))))
-      ]))
-    ]));
-  }
-
-  Widget _commentTile(Map<String,dynamic> row) {
-    final id = row['id'].toString(); final authorId = row['author_id'].toString();
-    final liked = _likedComments.contains(id); final replies = _replies[id] ?? const <Map<String,dynamic>>[];
-    final mine = authorId == _uid;
-    return Padding(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        _avatarWidget(authorId), const SizedBox(width: 9), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(_name(authorId), style: const TextStyle(fontWeight: FontWeight.bold, color: navy)),
-          Text(row['body'].toString()),
-          Wrap(spacing: 5, children: [
-            TextButton.icon(onPressed:()=>_toggleCommentLike(id), icon:Icon(liked?Icons.favorite:Icons.favorite_border,size:15,color:liked?Colors.red:Colors.black54), label:Text("${liked ? 'Liked' : 'Like'} ${_commentLikeCounts[id] ?? 0}",style:const TextStyle(fontSize:12))),
-            TextButton(onPressed:()=>setState(() { _replyTo=id; _replyName=_name(authorId); }), child:const Text('Reply',style:TextStyle(fontSize:12))),
-            if (mine) PopupMenuButton<String>(padding:EdgeInsets.zero, icon:const Icon(Icons.more_horiz,size:19), onSelected:(v){if(v=='edit') _editComment(row); if(v=='delete') _deleteComment(row);}, itemBuilder:(_)=>const [PopupMenuItem(value:'edit',child:Text('Edit')),PopupMenuItem(value:'delete',child:Text('Delete'))])
-          ])
-        ]))
-      ]),
-      ...replies.map(_replyTile),
-      if (_replyTo == id) Padding(padding:const EdgeInsets.only(left:42,top:5), child:Row(children:[
-        Expanded(child:TextField(controller:_replyController, autofocus:true, minLines:1,maxLines:3,decoration:InputDecoration(hintText:'Reply to $_replyName...',isDense:true))),
-        IconButton(onPressed:()=>_sendReply(id),icon:const Icon(Icons.send,color:navy)),
-        IconButton(onPressed:()=>setState(()=>_replyTo=null),icon:const Icon(Icons.close,size:18))
-      ]))
-    ]));
-  }
-
-  @override Widget build(BuildContext context) => SizedBox(height:MediaQuery.of(context).size.height*.82, child:Column(children:[
-    const Padding(padding:EdgeInsets.all(12),child:Text('Comments',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold,color:navy))),
-    const Divider(height:1),
-    Expanded(child:_loading?const Center(child:CircularProgressIndicator()):_error!=null?Center(child:Padding(padding:const EdgeInsets.all(16),child:Text('Comments load nahi hue: $_error',textAlign:TextAlign.center))):_comments.isEmpty?const Center(child:Text('Abhi koi comment nahi hai.')):RefreshIndicator(onRefresh:_load,child:ListView.separated(itemCount:_comments.length,separatorBuilder:(_,__)=>const Divider(height:1),itemBuilder:(_,i)=>_commentTile(_comments[i])))),
-    if (_uid != null) Padding(padding:EdgeInsets.fromLTRB(12,8,12,MediaQuery.of(context).viewInsets.bottom+10),child:Row(children:[
-      Expanded(child:TextField(controller:_newCommentController,minLines:1,maxLines:3,decoration:const InputDecoration(hintText:'अपना comment लिखें...',isDense:true))),
-      IconButton.filled(onPressed:_sending?null:_addComment,style:IconButton.styleFrom(backgroundColor:navy,foregroundColor:gold),icon:_sending?const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.send))
-    ])) else const Padding(padding:EdgeInsets.all(12),child:Text('Comment करने के लिए login करें।'))
-  ]));
 }
