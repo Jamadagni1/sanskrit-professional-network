@@ -2,7 +2,6 @@ part of '../../../main.dart';
 
 class DemoPostData {
   final String name, role, tags, mediaType, mediaLabel;
-  final String postType;
   final String? id;
   final String? authorId;
   final String? mediaUrl;
@@ -18,7 +17,7 @@ class DemoPostData {
   bool saved;
   DemoPostData({
     required this.name, required this.role, required this.text, required this.tags,
-    this.mediaType = '', this.mediaLabel = '', this.postType = 'text', this.likes = 0, this.liked = false, this.saved = false,
+    this.mediaType = '', this.mediaLabel = '', this.likes = 0, this.liked = false, this.saved = false,
     this.id, this.authorId, this.mediaUrl, this.avatarUrl, this.createdAt, this.isBackend = false,
     List<String>? comments,
     List<String?>? commentIds,
@@ -314,7 +313,6 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
           text: (row['body'] ?? '').toString(),
           tags: '#Sanskrit #Community',
           mediaType: mediaUrls.isNotEmpty ? postType : '',
-          postType: postType,
           mediaLabel: mediaUrls.isNotEmpty ? Uri.decodeComponent(mediaUrls.first.split('/').last.split('?').first) : '',
           likes: ownLikes.length, liked: liked, saved: savedIds.contains(id),
           comments: comments, commentIds: commentIds, commentAuthorIds: commentAuthorIds,
@@ -376,13 +374,13 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
   List<DemoPostData> get visiblePosts {
     switch (feedFilter) {
       case 'लेख':
-        return posts.where((p) => p.postType == 'text' || p.postType == 'article' || p.mediaType == 'document').toList();
+        return posts.where((p) => p.mediaType == 'document' || p.tags.toLowerCase().contains('लेख')).toList();
       case 'कार्यक्रम':
-        return posts.where((p) => p.postType == 'event' || p.mediaType == 'event').toList();
+        return posts.where((p) => p.mediaType == 'event').toList();
+      case 'वीडियो':
+        return posts.where((p) => p.mediaType == 'video').toList();
       case 'फोटो':
-        return posts.where((p) => p.postType == 'photo' || p.mediaType == 'photo').toList();
-      case 'नौकरी':
-        return posts.where((p) => p.postType == 'job').toList();
+        return posts.where((p) => p.mediaType == 'photo').toList();
       default:
         return posts;
     }
@@ -504,7 +502,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                     );
                     mediaUrls.add(client.storage.from('post-media').getPublicUrl(uploadedPath!));
                   }
-                  final postType = type == 'Event' ? 'event' : type == 'Job' ? 'job' : (media.isEmpty ? 'text' : media);
+                  final postType = media.isEmpty || media == 'event' ? 'text' : media;
                   await client.from('posts').insert({
                     'author_id': user.id,
                     'body': body,
@@ -752,7 +750,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
     body: SafeArea(child: Column(children: [
       Padding(padding: const EdgeInsets.fromLTRB(14, 10, 14, 8), child: Row(children: [
         Container(height: 44, width: 44, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(13)),
-          child: IconButton(tooltip: tr('Back'), onPressed: () { if (Navigator.canPop(context)) Navigator.pop(context); else mainNavigationScaffoldKey.currentState?.openDrawer(); }, icon: const Icon(Icons.arrow_back, color: navy))),
+          child: IconButton(tooltip: tr('Menu'), onPressed: () => mainNavigationScaffoldKey.currentState?.openDrawer(), icon: const Icon(Icons.menu, color: navy))),
         const SizedBox(width: 8),
         Expanded(child: SizedBox(height: 44, child: TextField(readOnly: true, onTap: _openSearch,
           decoration: InputDecoration(isDense: true, hint: LocalizedText('संस्कृत जगत में खोजें...'), prefixIcon: const Icon(Icons.search))))),
@@ -774,7 +772,6 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
             TextButton.icon(onPressed: () => _showCreatePost('Photo'), icon: const Icon(Icons.image_outlined), label: LocalizedText('Photo')),
             TextButton.icon(onPressed: () => _showCreatePost('Article'), icon: const Icon(Icons.article_outlined), label: LocalizedText('Article')),
             TextButton.icon(onPressed: () => _showCreatePost('Event'), icon: const Icon(Icons.event_outlined), label: LocalizedText('Event')),
-            TextButton.icon(onPressed: () => _showCreatePost('Job'), icon: const Icon(Icons.work_outline), label: LocalizedText('Job')),
           ]),
         ]))),
         const SizedBox(height: 12),
@@ -782,7 +779,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
         if (_feedLoading) const Padding(padding: EdgeInsets.all(18), child: Center(child: CircularProgressIndicator(color: gold))),
         if (_feedError != null) Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(_feedError!, style: const TextStyle(color: Colors.red, fontSize: 12))),
         const SizedBox(height: 8),
-        SizedBox(height: 42, child: ListView(scrollDirection: Axis.horizontal, children: ['सभी', 'लेख', 'कार्यक्रम', 'फोटो', 'नौकरी'].map((filter) => Padding(
+        SizedBox(height: 42, child: ListView(scrollDirection: Axis.horizontal, children: ['सभी', 'लेख', 'कार्यक्रम', 'वीडियो', 'फोटो'].map((filter) => Padding(
           padding: const EdgeInsets.only(right: 8), child: ChoiceChip(label: LocalizedText(filter), selected: feedFilter == filter,
             selectedColor: navy, labelStyle: TextStyle(color: feedFilter == filter ? gold : navy, fontWeight: FontWeight.w600),
             onSelected: (_) => setState(() => feedFilter = filter)),)).toList())),
@@ -869,6 +866,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
           itemBuilder: (_) => [
             if (!post.isBackend || post.authorId == _feedUser?.id)
               const PopupMenuItem(value: 'edit', child: LocalizedText('Edit post')),
+            PopupMenuItem(value: 'save', child: Text(post.saved ? 'Remove from saved' : 'Save post')),
             if (!post.isBackend || post.authorId == _feedUser?.id)
               const PopupMenuItem(value: 'delete', child: LocalizedText('Delete post')),
           ],
@@ -993,6 +991,15 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
           label: LocalizedText('Share', maxLines: 1, overflow: TextOverflow.ellipsis),
           style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 3)),
         )),
+        SizedBox(width: 38, child: IconButton(
+          tooltip: post.saved ? 'Saved' : 'Save post',
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints.tightFor(width: 36, height: 40),
+          onPressed: post.isBackend
+              ? () => _toggleBackendSave(post)
+              : () => setState(() => post.saved = !post.saved),
+          icon: Icon(post.saved ? Icons.bookmark : Icons.bookmark_border, color: post.saved ? blue : Colors.black54),
+        )),
       ]),
     ])));
   Widget _mediaPreview(DemoPostData post) {
@@ -1012,10 +1019,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
           )),
         ),
       );
-      if (isVideo) return Padding(
-        padding: const EdgeInsets.only(top: 10),
-        child: NetworkVideoPreview(url: url),
-      );
+      if (isVideo) return const SizedBox.shrink();
       if (isDocument) return Container(
         margin: const EdgeInsets.only(top: 10), padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(color: cream, borderRadius: BorderRadius.circular(12), border: Border.all(color: gold)),
@@ -1209,9 +1213,7 @@ class SavedOriginalPostScreen extends StatelessWidget {
       SelectableText(post.text, style: const TextStyle(height: 1.5)),
       if (post.mediaUrl != null && post.mediaType == 'photo')
         Padding(padding: const EdgeInsets.only(top: 14), child: Image.network(post.mediaUrl!)),
-      if (post.mediaUrl != null && post.mediaType == 'video')
-        Padding(padding: const EdgeInsets.only(top: 14),
-          child: NetworkVideoPreview(url: post.mediaUrl!)),
+      
       if (post.mediaUrl != null && post.mediaType == 'document')
         Padding(padding: const EdgeInsets.only(top: 14), child: SelectableText(post.mediaUrl!)),
       const SizedBox(height: 14),
@@ -1270,11 +1272,7 @@ class _SharedPostScreenState extends State<SharedPostScreen> {
               title: Text((author?['full_name'] ?? 'Sanskrit Member').toString(), style: const TextStyle(fontWeight: FontWeight.bold, color: navy)),
               subtitle: Text((author?['headline'] ?? author?['institution'] ?? author?['role'] ?? '').toString())),
             Text((data['body'] ?? '').toString(), style: const TextStyle(height: 1.5, fontSize: 15)),
-            ...media.map((url) => Padding(padding: const EdgeInsets.only(top: 14), child: kind == 'video'
-              ? NetworkVideoPreview(url: url)
-              : kind == 'document' ? SelectableText(url)
-              : ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.network(url, fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) => const Text('Media load नहीं हो पाया।'))))),
+            ...media.where((url) => kind != 'video').map((url) => Padding(padding: const EdgeInsets.only(top: 14), child: kind == 'document' ? SelectableText(url) : ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.network(url, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Text('Media load नहीं हो पाया।'))))),
           ]));
   }
 }
