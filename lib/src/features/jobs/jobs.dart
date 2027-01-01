@@ -176,6 +176,7 @@ class _JobsScreenState extends State<JobsScreen> {
           const SizedBox(height: 10),
           Wrap(spacing: 8, runSpacing: 8, children: [
             OutlinedButton.icon(onPressed: () async { final f = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 85, maxWidth: 1800); if (f != null) setSheetState(() { jobMedia = f; jobMediaType = 'image'; }); }, icon: const Icon(Icons.image_outlined), label: const Text('Add Photo')),
+            OutlinedButton.icon(onPressed: () async { final f = await ImagePicker().pickVideo(source: ImageSource.gallery, maxDuration: const Duration(minutes: 3)); if (f != null) setSheetState(() { jobMedia = f; jobMediaType = 'video'; }); }, icon: const Icon(Icons.videocam_outlined), label: const Text('Add Video')),
             OutlinedButton.icon(onPressed: () async { final r = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['pdf','doc','docx'], withData: false); if (r != null && r.files.single.path != null) setSheetState(() { jobMedia = XFile(r.files.single.path!, name: r.files.single.name); jobMediaType = 'document'; }); }, icon: const Icon(Icons.attach_file), label: const Text('Document')),
           ]),
           if (jobMedia != null) Row(children: [const Icon(Icons.attachment, color: blue), Expanded(child: Text(jobMedia!.name, maxLines: 1, overflow: TextOverflow.ellipsis)), IconButton(onPressed: () => setSheetState(() { jobMedia = null; jobMediaType = ''; }), icon: const Icon(Icons.close))]),
@@ -318,7 +319,7 @@ class _JobsScreenState extends State<JobsScreen> {
     if (job.mediaType == 'image') {
       return GestureDetector(onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => FullscreenPhotoScreen(url: url))), child: ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.network(url, height: 190, width: double.infinity, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Text('Attachment load nahi hua'))));
     }
-    if (job.mediaType == 'video') return const SizedBox.shrink();
+    if (job.mediaType == 'video') return NetworkVideoPreview(url: url);
     return ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.picture_as_pdf, color: navy), title: const Text('Job attachment'), onTap: () async { await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication); });
   }
 
@@ -472,7 +473,7 @@ class JobDetailScreen extends StatelessWidget {
       if (job.mediaType == 'image') {
         media = ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.network(url, width: double.infinity, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Text('Attachment load nahi hua')));
       } else if (job.mediaType == 'video') {
-        media = const SizedBox.shrink();
+        media = NetworkVideoPreview(url: url);
       } else {
         media = ListTile(leading: const Icon(Icons.attach_file), title: const Text('Job attachment'), onTap: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication));
       }
@@ -552,7 +553,7 @@ class _JobCollectionScreenState extends State<JobCollectionScreen> {
         ),
       );
     }
-    if (job.mediaType == 'video') return const SizedBox.shrink();
+    if (job.mediaType == 'video') return NetworkVideoPreview(url: url);
     return ListTile(
       contentPadding: EdgeInsets.zero,
       leading: const Icon(Icons.picture_as_pdf, color: navy),
