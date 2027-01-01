@@ -278,6 +278,7 @@ class _OwnProfilePostCardState extends State<_OwnProfilePostCard> {
   bool _expanded = false, _liked = false, _busy = false, _translating = false;
   int _likeCount = 0, _commentCount = 0;
   String? _translated;
+  String? _translatedTarget;
   String get _body => (widget.post['body'] ?? '').toString();
   String get _id => (widget.post['id'] ?? '').toString();
   SupabaseClient? get _client => SupabaseConfig.isConfigured ? Supabase.instance.client : null;
@@ -350,25 +351,14 @@ class _OwnProfilePostCardState extends State<_OwnProfilePostCard> {
   }
 
   Future<void> _showComments() async {
-    final client = _client;
-    if (client == null || _id.isEmpty) return;
-    try {
-      final rows = await client.from('post_comments').select('id,body,author_id,created_at')
-        .eq('post_id', _id).order('created_at');
-      final comments = List<Map<String, dynamic>>.from(rows);
-      if (!mounted) return;
-      await showModalBottomSheet<void>(context: context, showDragHandle: true,
-        builder: (ctx) => SizedBox(height: MediaQuery.of(ctx).size.height * .65,
-          child: Column(children: [
-            const Padding(padding: EdgeInsets.all(14), child: Text('Comments',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: navy))),
-            Expanded(child: comments.isEmpty ? const Center(child: Text('अभी कोई comment नहीं है।')) :
-              ListView(children: comments.map((c) => ListTile(
-                leading: const CircleAvatar(child: Icon(Icons.person)),
-                title: Text((c['body'] ?? '').toString()),
-              )).toList())),
-          ])));
-    } catch (e) { _message('Comments load नहीं हुए: $e'); }
+    if (_client == null || _id.isEmpty) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _InteractivePostCommentsSheet(postId: _id),
+    );
+    await _loadLikes();
   }
 
   Future<void> _openCommentComposer() async {
@@ -399,22 +389,80 @@ class _OwnProfilePostCardState extends State<_OwnProfilePostCard> {
     controller.dispose();
   }
 
+  static const Map<String, String> _translationLanguages = {
+    'English': 'en-IN', 'हिन्दी': 'hi-IN', 'संस्कृतम्': 'sa-IN',
+    'বাংলা': 'bn-IN', 'ગુજરાતી': 'gu-IN', 'मराठी': 'mr-IN',
+    'தமிழ்': 'ta-IN', 'తెలుగు': 'te-IN', 'ಕನ್ನಡ': 'kn-IN',
+    'മലയാളം': 'ml-IN', 'ਪੰਜਾਬੀ': 'pa-IN', 'ଓଡ଼ିଆ': 'od-IN',
+    'অসমীয়া': 'as-IN', 'اردو': 'ur-IN', 'नेपाली': 'ne-IN',
+    'मैथिली': 'mai-IN', 'कोंकणी': 'kok-IN', 'डोगरी': 'doi-IN',
+    'কাশ্মীরি': 'ks-IN', 'سنڌي': 'sd-IN', 'संथाली': 'sat-IN',
+    'बड़ो': 'brx-IN', 'মণিপুরী': 'mni-IN',
+  };
+
   Future<void> _translate() async {
-    final client = _client; final user = client?.auth.currentUser;
-    if (client == null || user == null) { _message('अनुवाद के लिए login करें।'); return; }
-    if (_body.trim().isEmpty) return;
-    const langs = {'हिन्दी':'hi-IN','English':'en-IN','संस्कृतम्':'sa-IN','বাংলা':'bn-IN','ગુજરાતી':'gu-IN','मराठी':'mr-IN','தமிழ்':'ta-IN','తెలుగు':'te-IN'};
-    String target = 'hi-IN';
-    final chosen = await showDialog<String>(context: context, builder: (ctx) => SimpleDialog(title: const Text('पोस्ट का अनुवाद'), children: langs.entries.map((e) => SimpleDialogOption(onPressed: () => Navigator.pop(ctx, e.value), child: Text(e.key))).toList()));
-    if (chosen == null || !mounted) return; target = chosen;
+    final client = _client;
+    final user = client?.auth.currentUser;
+    if (client == null || user == null || client.auth.currentSession == null) {
+      _message('Please sign in to translate posts. / अनुवाद के लिए लॉगिन करें।');
+      return;
+    }
+    final input = _body.trim();
+    if (input.isEmpty) return;
+    if (input.length > 2000) { _message('Post is over 2,000 characters. Please use shorter text.'); return; }
+    var sourceCode = RegExp(r'[A-Za-z]').hasMatch(input) ? 'en-IN' : 'hi-IN';
+    var targetCode = appLanguage.value.toLowerCase().contains('english') ? 'en-IN' : 'hi-IN';
+    if (sourceCode == targetCode) targetCode = targetCode == 'en-IN' ? 'hi-IN' : 'en-IN';
+    final sourceChoice = ValueNotifier<String>(sourceCode);
+    final targetChoice = ValueNotifier<String>(targetCode);
+    final selected = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Translate post / पोस्ट का अनुवाद'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Align(alignment: Alignment.centerLeft, child: Text('From / किस भाषा से')),
+          const SizedBox(height: 5),
+          ValueListenableBuilder<String>(valueListenable: sourceChoice, builder: (_, value, __) =>
+            DropdownButtonFormField<String>(value: value, isExpanded: true,
+              items: _translationLanguages.entries.map((e) => DropdownMenuItem(value: e.value, child: Text(e.key))).toList(),
+              onChanged: (v) { if (v != null) sourceChoice.value = v; })),
+          const SizedBox(height: 12),
+          const Align(alignment: Alignment.centerLeft, child: Text('To / किस भाषा में')),
+          const SizedBox(height: 5),
+          ValueListenableBuilder<String>(valueListenable: targetChoice, builder: (_, value, __) =>
+            DropdownButtonFormField<String>(value: value, isExpanded: true,
+              items: _translationLanguages.entries.map((e) => DropdownMenuItem(value: e.value, child: Text(e.key))).toList(),
+              onChanged: (v) { if (v != null) targetChoice.value = v; })),
+          const SizedBox(height: 10),
+          const Text('Up to 2,000 characters per request.', style: TextStyle(fontSize: 12, color: Colors.black54)),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          ElevatedButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Translate')),
+        ],
+      ),
+    );
+    if (selected != true || !mounted) return;
+    sourceCode = sourceChoice.value;
+    targetCode = targetChoice.value;
+    if (sourceCode == targetCode) { _message('Choose two different languages.'); return; }
     setState(() => _translating = true);
     try {
-      final source = RegExp(r'[A-Za-z]').hasMatch(_body) ? 'en-IN' : 'hi-IN';
-      final response = await client.functions.invoke('translate-post', body: {'input': _body, 'source_language_code': source, 'target_language_code': target});
+      final response = await client.functions.invoke('translate-post', body: {
+        'input': input, 'source_language_code': sourceCode, 'target_language_code': targetCode,
+      });
       final value = response.data is Map ? response.data['translated_text']?.toString() : null;
-      if (response.status < 200 || response.status >= 300 || value == null || value.isEmpty) throw Exception('अनुवाद सेवा से सही उत्तर नहीं मिला।');
-      if (mounted) setState(() => _translated = value);
-    } catch (e) { _message('अनुवाद नहीं हुआ: $e'); }
+      if (response.status < 200 || response.status >= 300 || value == null || value.isEmpty) {
+        throw Exception('Translation service returned an invalid response.');
+      }
+      if (mounted) {
+        var label = 'Translation';
+        for (final entry in _translationLanguages.entries) {
+          if (entry.value == targetCode) { label = entry.key; break; }
+        }
+        setState(() { _translated = value; _translatedTarget = label; });
+      }
+    } catch (e) { _message('Translation failed: ${e.toString().replaceFirst('Exception: ', '')}'); }
     finally { if (mounted) setState(() => _translating = false); }
   }
 
@@ -431,15 +479,18 @@ class _OwnProfilePostCardState extends State<_OwnProfilePostCard> {
           Text(_translated ?? _body, maxLines: longText && !_expanded ? 7 : null, overflow: longText && !_expanded ? TextOverflow.ellipsis : TextOverflow.visible, style: const TextStyle(height: 1.45)),
           if (longText) Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: () => setState(() => _expanded = !_expanded), child: Text(_expanded ? 'Show less' : 'See more'))),
           if (hashtags.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 3), child: Wrap(spacing: 6, children: hashtags.map((tag) => Text(tag, style: const TextStyle(color: blue, fontWeight: FontWeight.w600))).toList())),
-          if (_translated != null) Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: () => setState(() => _translated = null), child: const Text('मूल पोस्ट दिखाएँ'))),
+          if (_translated != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text('Translation / अनुवाद • ${_translatedTarget ?? ''}', style: const TextStyle(fontSize: 11, color: Colors.black54, fontWeight: FontWeight.w600))),
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
-              onPressed: _translating ? null : _translate,
+              onPressed: _translating ? null : () {
+                if (_translated != null) { setState(() { _translated = null; _translatedTarget = null; }); }
+                else { _translate(); }
+              },
               icon: _translating
                   ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
                   : const Icon(Icons.translate, size: 18),
-              label: const Text('Translate'),
+              label: Text(_translating ? 'Translating…' : (_translated == null ? 'Translate post' : 'Show original')),
               style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2)),
             ),
           ),
