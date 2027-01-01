@@ -1019,7 +1019,10 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
           )),
         ),
       );
-      if (isVideo) return const SizedBox.shrink();
+      if (isVideo) return Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: NetworkVideoPreview(url: url),
+      );
       if (isDocument) return Container(
         margin: const EdgeInsets.only(top: 10), padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(color: cream, borderRadius: BorderRadius.circular(12), border: Border.all(color: gold)),
@@ -1213,7 +1216,9 @@ class SavedOriginalPostScreen extends StatelessWidget {
       SelectableText(post.text, style: const TextStyle(height: 1.5)),
       if (post.mediaUrl != null && post.mediaType == 'photo')
         Padding(padding: const EdgeInsets.only(top: 14), child: Image.network(post.mediaUrl!)),
-      
+      if (post.mediaUrl != null && post.mediaType == 'video')
+        Padding(padding: const EdgeInsets.only(top: 14),
+          child: NetworkVideoPreview(url: post.mediaUrl!)),
       if (post.mediaUrl != null && post.mediaType == 'document')
         Padding(padding: const EdgeInsets.only(top: 14), child: SelectableText(post.mediaUrl!)),
       const SizedBox(height: 14),
@@ -1272,7 +1277,11 @@ class _SharedPostScreenState extends State<SharedPostScreen> {
               title: Text((author?['full_name'] ?? 'Sanskrit Member').toString(), style: const TextStyle(fontWeight: FontWeight.bold, color: navy)),
               subtitle: Text((author?['headline'] ?? author?['institution'] ?? author?['role'] ?? '').toString())),
             Text((data['body'] ?? '').toString(), style: const TextStyle(height: 1.5, fontSize: 15)),
-            ...media.where((url) => kind != 'video').map((url) => Padding(padding: const EdgeInsets.only(top: 14), child: kind == 'document' ? SelectableText(url) : ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.network(url, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Text('Media load नहीं हो पाया।'))))),
+            ...media.map((url) => Padding(padding: const EdgeInsets.only(top: 14), child: kind == 'video'
+              ? NetworkVideoPreview(url: url)
+              : kind == 'document' ? SelectableText(url)
+              : ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.network(url, fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => const Text('Media load नहीं हो पाया।'))))),
           ]));
   }
 }
