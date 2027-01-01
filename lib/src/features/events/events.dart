@@ -55,6 +55,7 @@ class _EventsCompetitionsScreenState extends State<EventsCompetitionsScreen> {
           id:'${r['id']}', title:'${r['title']}', organizer:'${p['full_name'] ?? 'Sanskrit Member'}',
           organizerId:'${r['organizer_id']}', category:'${r['category'] ?? 'सम्मेलन'}',
           date:d == null ? '${r['event_date']}' : MaterialLocalizations.of(context).formatMediumDate(d),
+          rawDate: r['event_date']?.toString(),
           location:'${r['location'] ?? 'Online'}', description:'${r['description'] ?? ''}',
           bannerUrl:r['banner_url']?.toString(),
           interestCount:interests.where((x)=>'${x['event_id']}'=='${r['id']}').length,
@@ -73,7 +74,7 @@ class _EventsCompetitionsScreenState extends State<EventsCompetitionsScreen> {
     if(user==null){_notice('Event publish karne ke liye login karein.');return;}
     final title=TextEditingController(text:event?.title??'');
     final category=TextEditingController(text:event?.category??'सम्मेलन');
-    final initialDate = DateTime.tryParse(event?.date ?? '') ?? DateTime.now().add(const Duration(days: 1));
+    final initialDate = DateTime.tryParse(event?.rawDate ?? event?.date ?? '') ?? DateTime.now().add(const Duration(days: 1));
     DateTime selectedDate = initialDate;
     final date=TextEditingController(text:'${selectedDate.year.toString().padLeft(4,'0')}-${selectedDate.month.toString().padLeft(2,'0')}-${selectedDate.day.toString().padLeft(2,'0')}');
     final location=TextEditingController(text:event?.location??'Online');
