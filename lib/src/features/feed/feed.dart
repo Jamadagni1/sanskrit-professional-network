@@ -2,6 +2,7 @@ part of '../../../main.dart';
 
 class DemoPostData {
   final String name, role, tags, mediaType, mediaLabel;
+  final String postType;
   final String? id;
   final String? authorId;
   final String? mediaUrl;
@@ -14,9 +15,10 @@ class DemoPostData {
   final List<String?> commentIds;
   final List<String?> commentAuthorIds;
   bool liked;
+  bool saved;
   DemoPostData({
     required this.name, required this.role, required this.text, required this.tags,
-    this.mediaType = '', this.mediaLabel = '', this.likes = 0, this.liked = false ,
+    this.mediaType = '', this.mediaLabel = '', this.postType = 'text', this.likes = 0, this.liked = false, this.saved = false,
     this.id, this.authorId, this.mediaUrl, this.avatarUrl, this.createdAt, this.isBackend = false,
     List<String>? comments,
     List<String?>? commentIds,
@@ -279,6 +281,10 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       final rawLikes = await client.from('post_likes').select('post_id,user_id')
         .inFilter('post_id', postIds);
       final likeRows = List<Map<String, dynamic>>.from(rawLikes);
+      final rawSaved = await client.from('saved_posts').select('post_id')
+        .eq('user_id', user.id).inFilter('post_id', postIds);
+      final savedIds = List<Map<String, dynamic>>.from(rawSaved)
+        .map((e) => e['post_id'].toString()).toSet();
 
       final loaded = <DemoPostData>[];
       for (final row in postRows) {
@@ -308,8 +314,9 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
           text: (row['body'] ?? '').toString(),
           tags: '#Sanskrit #Community',
           mediaType: mediaUrls.isNotEmpty ? postType : '',
+          postType: postType,
           mediaLabel: mediaUrls.isNotEmpty ? Uri.decodeComponent(mediaUrls.first.split('/').last.split('?').first) : '',
-          likes: ownLikes.length, liked: liked,
+          likes: ownLikes.length, liked: liked, saved: savedIds.contains(id),
           comments: comments, commentIds: commentIds, commentAuthorIds: commentAuthorIds,
         ));
       }
@@ -348,18 +355,34 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
     }
   }
 
+  Future<void> _toggleBackendSave(DemoPostData post) async {
+    final client = _feedClient;
+    final user = _feedUser;
+    if (client == null || user == null || post.id == null) return;
+    try {
+      if (post.saved) {
+        await client.from('saved_posts').delete()
+          .eq('post_id', post.id!).eq('user_id', user.id);
+      } else {
+        await client.from('saved_posts').insert({'post_id': post.id, 'user_id': user.id});
+      }
+      if (mounted) setState(() => post.saved = !post.saved);
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Save update nahi hua: $e')));
+    }
+  }
   final Set<DemoPostData> _expandedPosts = <DemoPostData>{};
   final List<DemoPostData> posts = <DemoPostData>[];
   List<DemoPostData> get visiblePosts {
     switch (feedFilter) {
       case 'लेख':
-        return posts.where((p) => p.mediaType == 'document' || p.tags.toLowerCase().contains('लेख')).toList();
+        return posts.where((p) => p.postType == 'text' || p.postType == 'article' || p.mediaType == 'document').toList();
       case 'कार्यक्रम':
-        return posts.where((p) => p.mediaType == 'event').toList();
-      case 'वीडियो':
-        return posts.where((p) => p.mediaType == 'video').toList();
+        return posts.where((p) => p.postType == 'event' || p.mediaType == 'event').toList();
       case 'फोटो':
-        return posts.where((p) => p.mediaType == 'photo').toList();
+        return posts.where((p) => p.postType == 'photo' || p.mediaType == 'photo').toList();
+      case 'नौकरी':
+        return posts.where((p) => p.postType == 'job').toList();
       default:
         return posts;
     }
@@ -481,7 +504,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                     );
                     mediaUrls.add(client.storage.from('post-media').getPublicUrl(uploadedPath!));
                   }
-                  final postType = media.isEmpty || media == 'event' ? 'text' : media;
+                  final postType = type == 'Event' ? 'event' : type == 'Job' ? 'job' : (media.isEmpty ? 'text' : media);
                   await client.from('posts').insert({
                     'author_id': user.id,
                     'body': body,
@@ -729,7 +752,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
     body: SafeArea(child: Column(children: [
       Padding(padding: const EdgeInsets.fromLTRB(14, 10, 14, 8), child: Row(children: [
         Container(height: 44, width: 44, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(13)),
-          child: IconButton(tooltip: tr('Menu'), onPressed: () => mainNavigationScaffoldKey.currentState?.openDrawer(), icon: const Icon(Icons.menu, color: navy))),
+          child: IconButton(tooltip: tr('Back'), onPressed: () { if (Navigator.canPop(context)) Navigator.pop(context); else mainNavigationScaffoldKey.currentState?.openDrawer(); }, icon: const Icon(Icons.arrow_back, color: navy))),
         const SizedBox(width: 8),
         Expanded(child: SizedBox(height: 44, child: TextField(readOnly: true, onTap: _openSearch,
           decoration: InputDecoration(isDense: true, hint: LocalizedText('संस्कृत जगत में खोजें...'), prefixIcon: const Icon(Icons.search))))),
@@ -751,6 +774,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
             TextButton.icon(onPressed: () => _showCreatePost('Photo'), icon: const Icon(Icons.image_outlined), label: LocalizedText('Photo')),
             TextButton.icon(onPressed: () => _showCreatePost('Article'), icon: const Icon(Icons.article_outlined), label: LocalizedText('Article')),
             TextButton.icon(onPressed: () => _showCreatePost('Event'), icon: const Icon(Icons.event_outlined), label: LocalizedText('Event')),
+            TextButton.icon(onPressed: () => _showCreatePost('Job'), icon: const Icon(Icons.work_outline), label: LocalizedText('Job')),
           ]),
         ]))),
         const SizedBox(height: 12),
@@ -758,7 +782,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
         if (_feedLoading) const Padding(padding: EdgeInsets.all(18), child: Center(child: CircularProgressIndicator(color: gold))),
         if (_feedError != null) Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(_feedError!, style: const TextStyle(color: Colors.red, fontSize: 12))),
         const SizedBox(height: 8),
-        SizedBox(height: 42, child: ListView(scrollDirection: Axis.horizontal, children: ['सभी', 'लेख', 'कार्यक्रम', 'वीडियो', 'फोटो'].map((filter) => Padding(
+        SizedBox(height: 42, child: ListView(scrollDirection: Axis.horizontal, children: ['सभी', 'लेख', 'कार्यक्रम', 'फोटो', 'नौकरी'].map((filter) => Padding(
           padding: const EdgeInsets.only(right: 8), child: ChoiceChip(label: LocalizedText(filter), selected: feedFilter == filter,
             selectedColor: navy, labelStyle: TextStyle(color: feedFilter == filter ? gold : navy, fontWeight: FontWeight.w600),
             onSelected: (_) => setState(() => feedFilter = filter)),)).toList())),
@@ -809,6 +833,10 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
         )), PopupMenuButton<String>(
           onSelected: (value) {
             if (value == 'edit') _editPost(post);
+            if (value == 'save') {
+              if (post.isBackend) { _toggleBackendSave(post); }
+              else { setState(() => post.saved = !post.saved); }
+            }
             if (value == 'delete') {
               showDialog(context: context, builder: (dialogContext) => AlertDialog(
                 title: const Text('Delete post?'),
@@ -1008,6 +1036,191 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       ]),
     );
   }
+}
+class SavedPostsScreen extends StatefulWidget {
+  const SavedPostsScreen({super.key});
+  @override
+  State<SavedPostsScreen> createState() => _SavedPostsScreenState();
+}
+class _SavedPostsScreenState extends State<SavedPostsScreen> {
+  List<DemoPostData> _saved = [];
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSaved();
+  }
+
+  Future<void> _loadSaved() async {
+    final configured = SupabaseConfig.isConfigured;
+    final user = configured ? Supabase.instance.client.auth.currentUser : null;
+    if (user == null) {
+      if (mounted) setState(() { _saved = []; _loading = false; });
+      return;
+    }
+    try {
+      final client = Supabase.instance.client;
+      final savedRows = await client.from('saved_posts').select('post_id')
+        .eq('user_id', user.id).order('created_at', ascending: false);
+      final ids = List<Map<String, dynamic>>.from(savedRows)
+        .map((r) => r['post_id'].toString()).toList();
+      if (ids.isEmpty) {
+        if (mounted) setState(() { _saved = []; _loading = false; });
+        return;
+      }
+      final postRows = await client.from('posts').select(
+        'id,author_id,body,post_type,media_urls,created_at')
+        .inFilter('id', ids);
+      final rows = List<Map<String, dynamic>>.from(postRows);
+      final authorIds = rows.map((r) => r['author_id'].toString()).toSet().toList();
+      final profileRows = authorIds.isEmpty ? <Map<String, dynamic>>[] :
+        List<Map<String, dynamic>>.from(await client.from('profiles')
+          .select('user_id,full_name,headline,institution').inFilter('user_id', authorIds));
+      final profiles = {for (final r in profileRows) r['user_id'].toString(): r};
+      final ordered = <DemoPostData>[];
+      for (final id in ids) {
+        for (final row in rows.where((r) => r['id'].toString() == id)) {
+          final profile = profiles[row['author_id'].toString()] ?? {};
+          final media = List<String>.from(row['media_urls'] ?? const []);
+          ordered.add(DemoPostData(
+            id: id, authorId: row['author_id'].toString(), isBackend: true,
+            name: (profile['full_name'] ?? 'Sanskrit Member').toString(),
+            role: (profile['headline'] ?? profile['institution'] ?? 'Community Member').toString(),
+            text: (row['body'] ?? '').toString(), tags: '#Sanskrit #Community',
+            mediaType: media.isEmpty ? '' : (row['post_type'] ?? '').toString(),
+            mediaUrl: media.isEmpty ? null : media.first,
+            mediaLabel: media.isEmpty ? '' : Uri.decodeComponent(media.first.split('/').last),
+            saved: true,
+          ));
+        }
+      }
+      if (mounted) setState(() { _saved = ordered; _loading = false; });
+    } catch (e) {
+      if (mounted) setState(() { _error = '$e'; _loading = false; });
+    }
+  }
+
+  Future<void> _removeSaved(DemoPostData post) async {
+    final user = SupabaseConfig.isConfigured ? Supabase.instance.client.auth.currentUser : null;
+    try {
+      if (user != null && post.id != null) {
+        await Supabase.instance.client.from('saved_posts').delete()
+          .eq('user_id', user.id).eq('post_id', post.id!);
+      } else {
+        throw Exception('Login required to update saved posts.');
+      }
+      if (mounted) setState(() => _saved.remove(post));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Saved post remove nahi hui: $e')));
+    }
+  }
+
+  void _openOriginal(DemoPostData post) {
+    final postId = post.id;
+    if (postId == null || postId.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Original post ID उपलब्ध नहीं है।')),
+      );
+      return;
+    }
+    // Open the normal Home Feed and scroll to the original post card.
+    // This preserves the existing Feed actions (Like, Comment, Share).
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => HomeFeedScreen(initialPostId: postId)),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const LocalizedText('Saved Posts | सुरक्षित पोस्ट')),
+    body: _loading ? const Center(child: CircularProgressIndicator(color: gold))
+      : _error != null ? Center(child: Padding(
+          padding: const EdgeInsets.all(20), child: Text('Saved posts load nahi hue: $_error')))
+      : _saved.isEmpty ? Center(child: Padding(
+          padding: const EdgeInsets.all(28), child: Column(mainAxisSize: MainAxisSize.min, children: const [
+            Icon(Icons.bookmark_border, size: 58, color: Colors.black26),
+            SizedBox(height: 12),
+            LocalizedText('अभी कोई पोस्ट सुरक्षित नहीं है।',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: navy)),
+            SizedBox(height: 5),
+            LocalizedText('Feed में bookmark icon दबाकर पोस्ट यहाँ जोड़ें।',
+              textAlign: TextAlign.center, style: TextStyle(color: Colors.black54)),
+          ])))
+      : RefreshIndicator(onRefresh: _loadSaved, child: ListView.builder(
+          padding: const EdgeInsets.all(14), itemCount: _saved.length,
+          itemBuilder: (context, index) {
+            final post = _saved[index];
+            return Card(color: Colors.white, margin: const EdgeInsets.only(bottom: 12),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () => _openOriginal(post),
+                child: Padding(padding: const EdgeInsets.all(14), child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(post.name, style: const TextStyle(fontWeight: FontWeight.bold, color: navy)),
+                        Text(post.role, style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                        if (postTimeLabel(post.createdAt).isNotEmpty)
+                          Text(postTimeLabel(post.createdAt),
+                            style: const TextStyle(fontSize: 11, color: Colors.black45)),
+                      ])),
+                      const Icon(Icons.open_in_new, color: blue),
+                    ]),
+                    const SizedBox(height: 10),
+                    Text(post.text, maxLines: 4, overflow: TextOverflow.ellipsis),
+                    if (post.mediaUrl != null) Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text('Media attached • ${post.mediaLabel}',
+                        maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: blue, fontSize: 12))),
+                    const SizedBox(height: 8),
+                    Row(children: [
+                      const Expanded(child: Text('Open original post',
+                        style: TextStyle(color: blue, fontWeight: FontWeight.w600))),
+                      TextButton.icon(onPressed: () => _removeSaved(post),
+                        icon: const Icon(Icons.bookmark_remove_outlined),
+                        label: const LocalizedText('Remove')),
+                    ]),
+                  ])),
+              ));
+          },
+        )),
+  );
+}
+
+class SavedOriginalPostScreen extends StatelessWidget {
+  final DemoPostData post;
+  const SavedOriginalPostScreen({super.key, required this.post});
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Original Post')),
+    body: ListView(padding: const EdgeInsets.all(16), children: [
+      Text(post.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: navy)),
+      Text(post.role, style: const TextStyle(color: Colors.black54)),
+      if (postTimeLabel(post.createdAt).isNotEmpty)
+        Padding(padding: const EdgeInsets.only(top: 3),
+          child: Text(postTimeLabel(post.createdAt),
+            style: const TextStyle(fontSize: 12, color: Colors.black45))),
+      const SizedBox(height: 16),
+      SelectableText(post.text, style: const TextStyle(height: 1.5)),
+      if (post.mediaUrl != null && post.mediaType == 'photo')
+        Padding(padding: const EdgeInsets.only(top: 14), child: Image.network(post.mediaUrl!)),
+      if (post.mediaUrl != null && post.mediaType == 'video')
+        Padding(padding: const EdgeInsets.only(top: 14),
+          child: NetworkVideoPreview(url: post.mediaUrl!)),
+      if (post.mediaUrl != null && post.mediaType == 'document')
+        Padding(padding: const EdgeInsets.only(top: 14), child: SelectableText(post.mediaUrl!)),
+      const SizedBox(height: 14),
+      Text(post.tags, style: const TextStyle(color: blue)),
+      const SizedBox(height: 10),
+      const Text('This is the saved copy of the original post. Open the Feed to like or comment.',
+        style: TextStyle(color: Colors.black54)),
+    ]),
+  );
 }
 class SharedPostScreen extends StatefulWidget {
   final String postId;
