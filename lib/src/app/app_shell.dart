@@ -606,6 +606,14 @@ class _MainNavigationState extends State<MainNavigation> {
           onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const SanskritAIAssistantScreen())); },
         ),
         ListTile(
+          leading: const Icon(Icons.bookmark_outline, color: navy),
+          title: LocalizedText('Saved Posts', style: TextStyle(color: navy, fontWeight: FontWeight.w600)),
+          onTap: () {
+            Navigator.pop(context);
+            Navigator.push(context, MaterialPageRoute(builder: (_) => const SavedPostsScreen()));
+          },
+        ),
+        ListTile(
           leading: const Icon(Icons.work_outline, color: navy),
           title: LocalizedText('Jobs & Opportunities', style: TextStyle(color: navy, fontWeight: FontWeight.w600)),
           subtitle: LocalizedText('नौकरी • अवसर • आवेदन'),
