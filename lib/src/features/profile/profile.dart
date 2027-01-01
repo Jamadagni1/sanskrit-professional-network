@@ -945,6 +945,12 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
                   ),
                 ),
               ]),
+              SizedBox(height: 10),
+              SizedBox(width: double.infinity, child: OutlinedButton.icon(
+                onPressed: _showFullPublicProfileDetails,
+                icon: const Icon(Icons.assignment_ind_outlined),
+                label: const Text('पूरी प्रोफ़ाइल जानकारी देखें'),
+              )),
               SizedBox(height: 18),
               if (_isRealPublicProfileValue(p.about)) _publicSection('प्रोफ़ाइल परिचय', p.about.trim()),
               const SizedBox(height: 16),
@@ -967,6 +973,43 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
       ),
     );
   }
+  Future<void> _showFullPublicProfileDetails() async {
+    final uid = _profilePerson.userId;
+    if (uid == null || uid.isEmpty || !SupabaseConfig.isConfigured) return;
+    try {
+      final row = await Supabase.instance.client.from('profiles').select(
+        'full_name,role,headline,institution,location,expertise,about,languages,education,experience,skills,publications,certificates,video_portfolio,research_interests,achievements'
+      ).eq('user_id', uid).maybeSingle();
+      if (!mounted) return;
+      if (row == null) { _showProfileActionMessage('प्रोफ़ाइल जानकारी उपलब्ध नहीं है।'); return; }
+      String listValue(String key) => (row[key] as List? ?? const []).map((e) => e.toString()).where((e) => e.trim().isNotEmpty).join(' • ');
+      final details = <String, String>{
+        'नाम': (row['full_name'] ?? _profilePerson.name).toString(),
+        'पद / परिचय': (row['headline'] ?? row['role'] ?? '').toString(),
+        'संस्था': (row['institution'] ?? '').toString(),
+        'स्थान': (row['location'] ?? '').toString(),
+        'विशेषज्ञता': (row['expertise'] ?? '').toString(),
+        'परिचय': (row['about'] ?? '').toString(),
+        'भाषाएँ': listValue('languages'),
+        'शिक्षा': listValue('education'),
+        'अनुभव': listValue('experience'),
+        'कौशल': listValue('skills'),
+        'प्रकाशन': listValue('publications'),
+        'प्रमाणपत्र': listValue('certificates'),
+        'शोध रुचियाँ': listValue('research_interests'),
+        'उपलब्धियाँ': listValue('achievements'),
+        'वीडियो पोर्टफोलियो': listValue('video_portfolio'),
+      }..removeWhere((key, value) => value.trim().isEmpty);
+      await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+        title: Text('पूरी प्रोफ़ाइल जानकारी • ${_profilePerson.name}'),
+        content: SizedBox(width: double.maxFinite, child: SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: details.entries.map((e) => _detailLine(e.key, e.value)).toList()))),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('बंद करें'))],
+      ));
+    } catch (e) { _showProfileActionMessage('प्रोफ़ाइल जानकारी लोड नहीं हुई: $e'); }
+  }
+
+  Widget _detailLine(String label, String value) => Padding(padding: const EdgeInsets.only(bottom: 10), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(label, style: const TextStyle(fontWeight: FontWeight.bold, color: navy)), const SizedBox(height: 2), Text(value)]));
+
   Widget _publicStat(String value, String label, {VoidCallback? onTap}) => InkWell(
     onTap: onTap,
     borderRadius: BorderRadius.circular(8),
@@ -1565,7 +1608,7 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
     ])));
   }
   @override Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(leading: IconButton(tooltip: tr('Menu'), onPressed: () => mainNavigationScaffoldKey.currentState?.openDrawer(), icon: const Icon(Icons.menu)),
+    appBar: AppBar(leading: IconButton(tooltip: tr('Back'), onPressed: () { if (Navigator.canPop(context)) Navigator.pop(context); else mainNavigationScaffoldKey.currentState?.openDrawer(); }, icon: const Icon(Icons.arrow_back)),
       title: LocalizedText('My Profile', style: TextStyle(fontWeight: FontWeight.bold)),
       actions: [IconButton(tooltip: tr('Share Profile'), onPressed: _shareMyProfile, icon: const Icon(Icons.share_outlined))]),
     body: ListView(children: [
