@@ -1,7 +1,7 @@
 part of '../../../main.dart';
 
 class DemoJob {
-  final String title, organization, location, type, salary, description;
+  String title, organization, location, type, salary, description;
   final String? id, ownerId;
   final String? mediaUrl, mediaType;
   String? applicationId;
@@ -564,6 +564,112 @@ class _JobCollectionScreenState extends State<JobCollectionScreen> {
     );
   }
 
+  Future<void> _editJob(DemoJob job) async {
+    if (!job.isBackend || job.id == null) return;
+    SupabaseClient client;
+    try {
+      client = Supabase.instance.client;
+    } catch (_) {
+      return;
+    }
+    final userId = client.auth.currentUser?.id;
+    if (userId == null || job.ownerId != userId) return;
+
+    final title = TextEditingController(text: job.title);
+    final organization = TextEditingController(text: job.organization);
+    final location = TextEditingController(text: job.location);
+    final description = TextEditingController(text: job.description);
+    String type = job.type;
+    final save = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setSheetState) => Padding(
+        padding: EdgeInsets.fromLTRB(18, 20, 18, MediaQuery.of(ctx).viewInsets.bottom + 20),
+        child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text('Edit Job', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: navy)),
+          const SizedBox(height: 12),
+          TextField(controller: title, decoration: const InputDecoration(labelText: 'Job title')),
+          const SizedBox(height: 9),
+          TextField(controller: organization, decoration: const InputDecoration(labelText: 'Organization')),
+          const SizedBox(height: 9),
+          TextField(controller: location, decoration: const InputDecoration(labelText: 'Location')),
+          const SizedBox(height: 9),
+          DropdownButtonFormField<String>(
+            value: type,
+            decoration: const InputDecoration(labelText: 'Employment type'),
+            items: ['Full-time', 'Part-time', 'Research', 'Freelance', 'Contract']
+                .map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
+            onChanged: (v) { if (v != null) setSheetState(() => type = v); },
+          ),
+          const SizedBox(height: 9),
+          TextField(controller: description, maxLines: 4, decoration: const InputDecoration(labelText: 'Job description')),
+          const SizedBox(height: 14),
+          SizedBox(width: double.infinity, child: FilledButton(
+            onPressed: () async {
+              if (title.text.trim().isEmpty || organization.text.trim().isEmpty) return;
+              try {
+                await client.from('jobs').update({
+                  'title': title.text.trim(),
+                  'institution': organization.text.trim(),
+                  'location': location.text.trim(),
+                  'employment_type': type,
+                  'description': description.text.trim(),
+                }).eq('id', job.id!).eq('owner_id', userId);
+                if (ctx.mounted) Navigator.pop(ctx, true);
+              } catch (e) {
+                if (ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text('Job update nahi hui: $e')));
+              }
+            },
+            child: const Text('Save Changes'),
+          )),
+        ])),
+      )),
+    );
+    final updatedTitle = title.text.trim();
+    final updatedOrganization = organization.text.trim();
+    final updatedLocation = location.text.trim();
+    final updatedDescription = description.text.trim();
+    title.dispose(); organization.dispose(); location.dispose(); description.dispose();
+    if (save == true && mounted) {
+      setState(() {
+        job.title = updatedTitle;
+        job.organization = updatedOrganization;
+        job.location = updatedLocation;
+        job.type = type;
+        job.description = updatedDescription;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Job updated successfully.')));
+    }
+  }
+
+  Future<void> _deleteJob(DemoJob job) async {
+    if (!job.isBackend || job.id == null) return;
+    SupabaseClient client;
+    try { client = Supabase.instance.client; } catch (_) { return; }
+    final userId = client.auth.currentUser?.id;
+    if (userId == null || job.ownerId != userId) return;
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete job?'),
+        content: const Text('This job listing will be removed. This action cannot be undone.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
+        ],
+      ),
+    );
+    if (confirm != true || !mounted) return;
+    try {
+      await client.from('jobs').delete().eq('id', job.id!).eq('owner_id', userId);
+      if (!mounted) return;
+      setState(() => widget.jobs.removeWhere((item) => item.id == job.id));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Job deleted.')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Job delete nahi hui: $e')));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final currentUser = (() { try { return Supabase.instance.client.auth.currentUser?.id; } catch (_) { return null; } })();
@@ -599,8 +705,24 @@ class _JobCollectionScreenState extends State<JobCollectionScreen> {
                   child: Padding(
                     padding: const EdgeInsets.all(14),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(job.title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: navy)),
-                      Text(job.organization, style: const TextStyle(color: Colors.black54)),
+                      Row(children: [
+                        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(job.title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: navy)),
+                          Text(job.organization, style: const TextStyle(color: Colors.black54)),
+                        ])),
+                        if (widget.showOwned && job.isBackend && job.ownerId == currentUser)
+                          PopupMenuButton<String>(
+                            tooltip: 'Manage job',
+                            onSelected: (value) {
+                              if (value == 'edit') _editJob(job);
+                              if (value == 'delete') _deleteJob(job);
+                            },
+                            itemBuilder: (_) => const [
+                              PopupMenuItem(value: 'edit', child: Text('Edit Job')),
+                              PopupMenuItem(value: 'delete', child: Text('Delete Job')),
+                            ],
+                          ),
+                      ]),
                       SizedBox(height: 8),
                       LocalizedText('${job.location} • ${job.type}'),
                       Text(job.salary, style: const TextStyle(color: blue, fontWeight: FontWeight.w600)),
