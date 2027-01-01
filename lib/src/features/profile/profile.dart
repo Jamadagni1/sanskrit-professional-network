@@ -1717,6 +1717,38 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
           authorName: name,
           avatarUrl: _avatarUrl,
         )),
+        if (videoPortfolio.isNotEmpty) ...[
+          _section(
+            tr('Video Portfolio'),
+            Icons.video_library_outlined,
+            Column(
+              children: videoPortfolio.where((url) => url.trim().isNotEmpty).map((url) =>
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: InkWell(
+                    onTap: () => _showVideoPreview(url),
+                    borderRadius: BorderRadius.circular(12),
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: cream,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: gold.withOpacity(.55)),
+                      ),
+                      child: Row(children: [
+                        const Icon(Icons.play_circle_fill, color: navy, size: 32),
+                        const SizedBox(width: 10),
+                        Expanded(child: Text(url, maxLines: 2, overflow: TextOverflow.ellipsis)),
+                        const Icon(Icons.open_in_full, color: navy, size: 18),
+                      ]),
+                    ),
+                  ),
+                ),
+              ).toList(),
+            ),
+          ),
+        ],
         if (about.trim().isNotEmpty && !about.trim().startsWith('अपने बारे में, संस्कृत के क्षेत्र में रुचि')) ...[
           const SizedBox(height: 12),
           _section(tr('परिचय | About'), Icons.info_outline, Text(about, style: const TextStyle(height: 1.45))),
@@ -1780,6 +1812,7 @@ class _ProfessionalProfileEditorState extends State<_ProfessionalProfileEditor> 
     'Skills | कौशल': List<String>.from(widget.skills),
     'Publications | प्रकाशन': List<String>.from(widget.publications),
     'Certificates | प्रमाणपत्र': List<String>.from(widget.certificates),
+    'Video Portfolio | वीडियो पोर्टफोलियो': List<String>.from(widget.videoPortfolio),
     'Research Interests | शोध रुचियाँ': List<String>.from(widget.interests),
     'Achievements | उपलब्धियाँ': List<String>.from(widget.achievements),
   };
@@ -1805,6 +1838,7 @@ class _ProfessionalProfileEditorState extends State<_ProfessionalProfileEditor> 
     widget.skills..clear()..addAll(lists['Skills | कौशल']!);
     widget.publications..clear()..addAll(lists['Publications | प्रकाशन']!);
     widget.certificates..clear()..addAll(lists['Certificates | प्रमाणपत्र']!);
+    widget.videoPortfolio..clear()..addAll(lists['Video Portfolio | वीडियो पोर्टफोलियो']!);
     widget.interests..clear()..addAll(lists['Research Interests | शोध रुचियाँ']!);
     widget.achievements..clear()..addAll(lists['Achievements | उपलब्धियाँ']!);
     final saved = await widget.onSave({'name':n.text.trim(),'headline':h.text.trim(),'institution':i.text.trim(),'about':a.text.trim(),'specialization':sp.text.trim(),'location':loc.text.trim(),'languages':lang.text.trim()});
@@ -1829,7 +1863,7 @@ class _ProfessionalProfileEditorState extends State<_ProfessionalProfileEditor> 
     const SizedBox(height:10),
     _listEditor('Education | शिक्षा',Icons.school_outlined),_listEditor('Experience | अनुभव',Icons.work_outline),
     _listEditor('Skills | कौशल',Icons.auto_awesome_outlined),_listEditor('Publications | प्रकाशन',Icons.menu_book_outlined),
-    _listEditor('Certificates | प्रमाणपत्र',Icons.workspace_premium_outlined),
+    _listEditor('Certificates | प्रमाणपत्र',Icons.workspace_premium_outlined),_listEditor('Video Portfolio | वीडियो पोर्टफोलियो',Icons.video_library_outlined),
     _listEditor('Research Interests | शोध रुचियाँ',Icons.lightbulb_outline),_listEditor('Achievements | उपलब्धियाँ',Icons.emoji_events_outlined),
     const SizedBox(height:8),SizedBox(width:double.infinity,height:48,child:FilledButton.icon(style:FilledButton.styleFrom(backgroundColor:navy),onPressed:saving?null:_save,icon:saving?const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2,color:Colors.white)):const Icon(Icons.save_outlined),label:LocalizedText(saving?'Saving...':'Save Profile & Details'))),
   ])));
