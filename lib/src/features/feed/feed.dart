@@ -250,6 +250,17 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
        .limit(100);
 
       final postRows = List<Map<String, dynamic>>.from(rawPosts);
+      // Saved Posts may point to an older public post outside the newest-100 feed window.
+      // Fetch that one post explicitly so the original-post deep navigation can find it.
+      final requestedPostId = widget.initialPostId;
+      if (requestedPostId != null &&
+          requestedPostId.isNotEmpty &&
+          !postRows.any((row) => row['id'].toString() == requestedPostId)) {
+        final requestedRow = await client.from('posts').select(
+          'id,author_id,body,post_type,media_urls,created_at'
+        ).eq('id', requestedPostId).eq('visibility', 'public').maybeSingle();
+        if (requestedRow != null) postRows.add(Map<String, dynamic>.from(requestedRow));
+      }
       if (postRows.isEmpty) {
         if (mounted) setState(() { posts.clear(); _feedLoading = false; });
         return;
@@ -1084,7 +1095,7 @@ class _SavedPostsScreenState extends State<SavedPostsScreen> {
       final authorIds = rows.map((r) => r['author_id'].toString()).toSet().toList();
       final profileRows = authorIds.isEmpty ? <Map<String, dynamic>>[] :
         List<Map<String, dynamic>>.from(await client.from('profiles')
-          .select('user_id,full_name,headline,institution').inFilter('user_id', authorIds));
+          .select('user_id,full_name,headline,institution,avatar_url').inFilter('user_id', authorIds));
       final profiles = {for (final r in profileRows) r['user_id'].toString(): r};
       final ordered = <DemoPostData>[];
       for (final id in ids) {
@@ -1093,6 +1104,8 @@ class _SavedPostsScreenState extends State<SavedPostsScreen> {
           final media = List<String>.from(row['media_urls'] ?? const []);
           ordered.add(DemoPostData(
             id: id, authorId: row['author_id'].toString(), isBackend: true,
+            createdAt: DateTime.tryParse(row['created_at']?.toString() ?? '')?.toLocal(),
+            avatarUrl: profile['avatar_url']?.toString(),
             name: (profile['full_name'] ?? 'Sanskrit Member').toString(),
             role: (profile['headline'] ?? profile['institution'] ?? 'Community Member').toString(),
             text: (row['body'] ?? '').toString(), tags: '#Sanskrit #Community',
