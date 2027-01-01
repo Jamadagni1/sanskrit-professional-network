@@ -194,20 +194,180 @@ class PrivacySecurityScreen extends StatefulWidget {
   const PrivacySecurityScreen({super.key});
   @override State<PrivacySecurityScreen> createState() => _PrivacySecurityScreenState();
 }
+
 class _PrivacySecurityScreenState extends State<PrivacySecurityScreen> {
-  bool profileVisible = true;
-  bool activityVisible = true;
-  bool allowMessages = true;
-  @override Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const LocalizedText('Privacy & Security')),
-    body: ListView(padding: const EdgeInsets.all(16), children: [
-      const LocalizedText('Manage how other members can see and contact you.'),
-      SwitchListTile(title: const LocalizedText('Public Profile'), subtitle: const LocalizedText('Allow members to view your profile'), value: profileVisible, onChanged: null),
-      SwitchListTile(title: const LocalizedText('Show Activity'), subtitle: const LocalizedText('Show your recent activity'), value: activityVisible, onChanged: null),
-      SwitchListTile(title: const LocalizedText('Allow Messages'), subtitle: const LocalizedText('Allow other members to message you'), value: allowMessages, onChanged: null),
-      const Padding(padding: EdgeInsets.only(top: 12), child: LocalizedText('Privacy settings will be enabled after their Supabase profile fields and server-side policies are connected.')),
-    ]),
+  // Defaults keep the first-time experience open and usable.
+  final Map<String, dynamic> _values = {
+    'profile_visibility': 'public',
+    'photo_visibility': 'public',
+    'professional_details_visibility': 'public',
+    'education_visibility': 'public',
+    'contact_visibility': 'private',
+    'connections_visibility': 'public',
+    'followers_visibility': 'public',
+    'online_status': false,
+    'last_seen': false,
+    'default_post_audience': 'public',
+    'allow_connection_requests': 'everyone',
+    'allow_follow': true,
+    'allow_messages': 'connections',
+    'allow_comments': 'everyone',
+    'allow_post_sharing': true,
+    'allow_tagging': true,
+    'allow_mentions': true,
+    'show_like_activity': true,
+    'show_comment_activity': true,
+    'show_connection_activity': true,
+    'show_profile_visits': false,
+    'notify_likes': true,
+    'notify_comments': true,
+    'notify_replies': true,
+    'notify_connections': true,
+    'notify_messages': true,
+    'notify_profile_visits': true,
+    'notify_jobs': true,
+    'notify_events': true,
+    'notify_platform_updates': true,
+  };
+  bool _loading = true;
+  bool _saving = false;
+  String _section = 'profile';
+
+  @override void initState() { super.initState(); _load(); }
+
+  Future<void> _load() async {
+    if (!SupabaseConfig.isConfigured || Supabase.instance.client.auth.currentUser == null) {
+      if (mounted) setState(() => _loading = false);
+      return;
+    }
+    try {
+      final id = Supabase.instance.client.auth.currentUser!.id;
+      final row = await Supabase.instance.client.from('user_privacy_settings')
+          .select('settings').eq('user_id', id).maybeSingle();
+      final saved = row?['settings'];
+      if (saved is Map) _values.addAll(Map<String, dynamic>.from(saved));
+    } catch (_) {
+      // Defaults remain available if the SQL migration has not been run yet.
+    } finally { if (mounted) setState(() => _loading = false); }
+  }
+
+  Future<void> _save() async {
+    if (!SupabaseConfig.isConfigured || Supabase.instance.client.auth.currentUser == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Privacy settings save करने के लिए login और Supabase connection जरूरी है।')));
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      final id = Supabase.instance.client.auth.currentUser!.id;
+      await Supabase.instance.client.from('user_privacy_settings').upsert({
+        'user_id': id, 'settings': _values,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      }, onConflict: 'user_id');
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Privacy settings saved.')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Save नहीं हुआ। Supabase SQL migration चलाएँ: $e')));
+    } finally { if (mounted) setState(() => _saving = false); }
+  }
+
+  Widget _choice(String key, String title, String subtitle, List<String> options) {
+    final current = (_values[key] ?? options.first).toString();
+    return ListTile(
+      contentPadding: EdgeInsets.zero, title: LocalizedText(title),
+      subtitle: LocalizedText(subtitle),
+      trailing: DropdownButton<String>(
+        value: options.contains(current) ? current : options.first,
+        items: options.map((v) => DropdownMenuItem(value: v, child: Text(v == 'public' ? 'Public' : v == 'connections' ? 'Connections' : v == 'private' ? 'Only me' : v == 'everyone' ? 'Everyone' : v == 'nobody' ? 'Nobody' : v))).toList(),
+        onChanged: (v) { if (v != null) setState(() => _values[key] = v); },
+      ),
+    );
+  }
+
+  Widget _toggle(String key, String title, String subtitle) => SwitchListTile(
+    contentPadding: EdgeInsets.zero, title: LocalizedText(title),
+    subtitle: LocalizedText(subtitle), value: _values[key] == true,
+    onChanged: (v) => setState(() => _values[key] = v),
   );
+
+  Widget _sectionButton(String id, String title, IconData icon) => ListTile(
+    selected: _section == id, leading: Icon(icon, color: navy),
+    title: LocalizedText(title), trailing: const Icon(Icons.chevron_right),
+    onTap: () => setState(() => _section = id),
+  );
+
+  @override Widget build(BuildContext context) {
+    if (_loading) return Scaffold(appBar: AppBar(title: const LocalizedText('Privacy & Account Control')), body: const Center(child: CircularProgressIndicator()));
+    Widget content;
+    if (_section == 'profile') {
+      content = Column(children: [
+        _choice('profile_visibility', 'Profile visibility', 'Who can view your profile?', ['public','connections','private']),
+        _choice('photo_visibility', 'Profile photo', 'Who can see your profile photo?', ['public','connections','private']),
+        _choice('professional_details_visibility', 'Professional details', 'Visibility of your professional information.', ['public','connections','private']),
+        _choice('education_visibility', 'Education details', 'Visibility of your education information.', ['public','connections','private']),
+        _choice('contact_visibility', 'Contact details', 'Keep contact details private by default.', ['public','connections','private']),
+        _choice('connections_visibility', 'Connections list', 'Who can see your connections?', ['public','connections','private']),
+        _choice('followers_visibility', 'Followers list', 'Who can see your followers?', ['public','connections','private']),
+        _toggle('online_status', 'Online status', 'Show when you are online.'),
+        _toggle('last_seen', 'Last seen', 'Show your last active time.'),
+      ]);
+    } else if (_section == 'posts') {
+      content = Column(children: [
+        _choice('default_post_audience', 'Default post audience', 'Preselected audience for new posts.', ['public','connections','private']),
+        _choice('allow_comments', 'Who can comment?', 'Choose who may comment on your posts.', ['everyone','connections','nobody']),
+        _toggle('allow_post_sharing', 'Allow post sharing', 'Let members share your public posts.'),
+        _toggle('allow_tagging', 'Allow tagging', 'Let members tag you in posts.'),
+        _toggle('allow_mentions', 'Allow mentions', 'Let members mention you.'),
+        _toggle('show_like_activity', 'Show Like activity', 'Allow others to see your like activity.'),
+        _toggle('show_comment_activity', 'Show Comment activity', 'Allow others to see your comment activity.'),
+        _toggle('show_connection_activity', 'Show connection activity', 'Show your new connection activity.'),
+        _toggle('show_profile_visits', 'Show profile visits', 'Allow profile visit activity to be visible.'),
+      ]);
+    } else if (_section == 'connections') {
+      content = Column(children: [
+        _choice('allow_connection_requests', 'Connection requests', 'Who can send you a connection request?', ['everyone','connections','nobody']),
+        _toggle('allow_follow', 'Allow followers', 'Let members follow your profile.'),
+        _choice('allow_messages', 'Who can message you?', 'Messages from non-connections remain restricted by app security.', ['connections','nobody']),
+      ]);
+    } else {
+      content = Column(children: [
+        for (final item in [
+          ['notify_likes','Likes','Notifications when someone likes your post.'],
+          ['notify_comments','Comments','Notifications for new comments.'],
+          ['notify_replies','Replies','Notifications for comment replies.'],
+          ['notify_connections','Connections','Connection requests and accepted requests.'],
+          ['notify_messages','Messages','New chat messages.'],
+          ['notify_profile_visits','Profile visits','Notifications about profile visits.'],
+          ['notify_jobs','Jobs','Job and application updates.'],
+          ['notify_events','Events','Event and registration updates.'],
+          ['notify_platform_updates','Platform updates','Important app announcements.'],
+        ]) _toggle(item[0], item[1], item[2]),
+      ]);
+    }
+    return Scaffold(
+      appBar: AppBar(title: const LocalizedText('Privacy & Account Control')),
+      body: Column(children: [
+        SizedBox(height: 6, child: _saving ? const LinearProgressIndicator() : const SizedBox.shrink()),
+        Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(12, 8, 12, 18), children: [
+          Card(child: Column(children: [
+            _sectionButton('profile','Profile Visibility',Icons.visibility_outlined),
+            _sectionButton('posts','Posts & Activity',Icons.article_outlined),
+            _sectionButton('connections','Connections & Messages',Icons.people_outline),
+            _sectionButton('notifications','Notification Preferences',Icons.notifications_none),
+          ])),
+          const SizedBox(height: 12),
+          Card(child: Padding(padding: const EdgeInsets.all(12), child: content)),
+          const SizedBox(height: 12),
+          const LocalizedText('Saved preferences are account-level choices. App security rules, accepted-connection chat restrictions and server permissions cannot be disabled from here.', style: TextStyle(fontSize: 12, color: Colors.black54)),
+          const SizedBox(height: 12),
+          SizedBox(width: double.infinity, child: FilledButton.icon(
+            style: FilledButton.styleFrom(backgroundColor: navy),
+            onPressed: _saving ? null : _save,
+            icon: const Icon(Icons.save_outlined),
+            label: LocalizedText(_saving ? 'Saving...' : 'Save Privacy Settings'),
+          )),
+        ])),
+      ]),
+    );
+  }
 }
 
 class PasswordSecurityScreen extends StatefulWidget {
@@ -300,6 +460,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       }),
       const Divider(),
       const LocalizedText('Account & Security', style: TextStyle(color: navy, fontWeight: FontWeight.bold, fontSize: 15)),
+      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.privacy_tip_outlined, color: navy), title: const LocalizedText('Privacy & Account Control'), subtitle: const LocalizedText('Profile, posts, connections and notifications'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PrivacySecurityScreen()))),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.lock_outline, color: navy), title: const LocalizedText('Password & Security'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PasswordSecurityScreen()))),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.help_outline, color: navy), title: const LocalizedText('Help Center'), subtitle: const LocalizedText('सहायता अनुरोध और टिकट'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpCenterScreen()))),
       FutureBuilder<bool>(future: AdminAccessService.isAdmin(), builder: (context, snapshot) {
