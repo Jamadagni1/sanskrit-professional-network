@@ -4,7 +4,6 @@ class SanskritNetworkApp extends StatelessWidget {
   const SanskritNetworkApp({super.key});
   @override
   Widget build(BuildContext context) => MaterialApp(
-    navigatorKey: appNavigatorKey,
     debugShowCheckedModeBanner: false,
     title: 'Sanskrit Professional Network',
     builder: (context, child) => ValueListenableBuilder<String>(valueListenable: appLanguage, builder: (context, language, _) => child ?? const SizedBox.shrink()),
@@ -562,11 +561,10 @@ class _MainNavigationState extends State<MainNavigation> {
     _appPresenceTimer?.cancel();
     super.dispose();
   }
-  int _profileRefreshKey = 0;
-  List<Widget> get pages => [
+  late final pages = [
     const HomeFeedScreen(),
     const ConnectionsScreen(),
-    ProfessionalProfileScreen(key: ValueKey(_profileRefreshKey)),
+    const ProfessionalProfileScreen(),
     const MessagesScreen(),
     const JobsScreen(),
   ];
@@ -577,13 +575,7 @@ class _MainNavigationState extends State<MainNavigation> {
   Widget _drawerItem(IconData icon, String title, int destination) => ListTile(
     leading: Icon(icon, color: navy), title: Text(title, style: const TextStyle(color: navy, fontWeight: FontWeight.w600)),
     selected: index == destination, selectedTileColor: gold.withOpacity(.18),
-    onTap: () {
-      setState(() {
-        if (destination == 2) _profileRefreshKey++;
-        index = destination;
-      });
-      Navigator.pop(context);
-    },
+    onTap: () { setState(() => index = destination); Navigator.pop(context); },
   );
   @override Widget build(BuildContext context) => Scaffold(
     key: mainNavigationScaffoldKey,
@@ -606,24 +598,10 @@ class _MainNavigationState extends State<MainNavigation> {
           onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const SanskritAIAssistantScreen())); },
         ),
         ListTile(
-          leading: const Icon(Icons.bookmark_outline, color: navy),
-          title: LocalizedText('Saved Posts', style: TextStyle(color: navy, fontWeight: FontWeight.w600)),
-          onTap: () {
-            Navigator.pop(context);
-            Navigator.push(context, MaterialPageRoute(builder: (_) => const SavedPostsScreen()));
-          },
-        ),
-        ListTile(
           leading: const Icon(Icons.work_outline, color: navy),
           title: LocalizedText('Jobs & Opportunities', style: TextStyle(color: navy, fontWeight: FontWeight.w600)),
           subtitle: LocalizedText('नौकरी • अवसर • आवेदन'),
           onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const JobsScreen())); },
-        ),
-        ListTile(
-          leading: const Icon(Icons.event_available_outlined, color: navy),
-          title: LocalizedText('Events & Competitions', style: TextStyle(color: navy, fontWeight: FontWeight.w600)),
-          subtitle: LocalizedText('कार्यक्रम • प्रतियोगिताएँ'),
-          onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const EventsCompetitionsScreen())); },
         ),
         ListTile(
           leading: const Icon(Icons.campaign_outlined, color: navy),
@@ -642,20 +620,24 @@ class _MainNavigationState extends State<MainNavigation> {
     bottomNavigationBar: NavigationBarTheme(
       data: NavigationBarThemeData(labelTextStyle: MaterialStateProperty.all(const TextStyle(fontSize: 10, fontWeight: FontWeight.w600))),
       child: NavigationBar(
-        selectedIndex: index,
-        onDestinationSelected: (i) => setState(() {
-          if (i == 2) _profileRefreshKey++;
-          index = i;
-        }),
+        selectedIndex: index, onDestinationSelected: (i) {
+          if (i == 4) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Coming Soon')));
+            return;
+          }
+          setState(() => index = i);
+        },
         backgroundColor: Colors.white, indicatorColor: gold.withOpacity(.25),
         destinations: [
-          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
-          NavigationDestination(icon: Icon(Icons.people_outline), selectedIcon: Icon(Icons.people), label: 'Connections'),
-          NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Profile'),
-          NavigationDestination(icon: Icon(Icons.chat_bubble_outline), selectedIcon: Icon(Icons.chat), label: 'Messages'),
-          NavigationDestination(icon: Icon(Icons.work_outline), selectedIcon: Icon(Icons.work), label: 'Jobs'),
+          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: tr('Home')),
+          NavigationDestination(icon: Icon(Icons.people_outline), selectedIcon: Icon(Icons.people), label: tr('Connections')),
+          NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: tr('Profile')),
+          NavigationDestination(icon: Icon(Icons.chat_bubble_outline), selectedIcon: Icon(Icons.chat), label: tr('Messages')),
+          NavigationDestination(icon: Icon(Icons.work_outline), selectedIcon: Icon(Icons.work), label: tr('Jobs')),
         ],
       ),
     ),
   );
 }
+
