@@ -3,7 +3,7 @@ part of '../../main.dart';
 // Manually editable English UI translations. Keep source keys unchanged.
 const Map<String, String> _englishLabels = {
   'Home Feed':'Home Feed','Connections':'Connections','My Profile & Portfolio':'My Profile & Portfolio','Messages':'Messages','Jobs & Opportunities':'Jobs & Opportunities','Saved Posts':'Saved Posts','Settings':'Settings','About the Platform':'About the Platform','Notifications':'Notifications','App Language':'App Language','Choose Language':'Choose Language','Choose your preferred language':'Choose your preferred language','Continue':'Continue','Recent conversations':'Recent conversations','unread':'unread','chats':'chats','Edit message':'Edit message','Reply':'Reply','Delete for me':'Delete for me','Delete for everyone':'Delete for everyone','Cancel':'Cancel','Long press for options':'Long press for options','Edit Post':'Edit Post','Save':'Save','Comments':'Comments','Comment':'Comment','Share Post':'Share Post','Logout (Demo)':'Logout (Demo)','Privacy':'Privacy','Preferences':'Preferences','Like':'Like','Share':'Share','Photo':'Photo','Video':'Video','Article':'Article','Event':'Event','Comment भेजें':'Send Comment','नई पोस्ट बनाएँ':'Create a post','आज आप क्या साझा करना चाहेंगे?':'What would you like to share today?'
-}
+};
 
 const Map<String, String> _englishUi = {'परिचय | About':'About','विशेषज्ञता | Specialization':'Specialization','आपकी प्रकाशित पोस्ट यहाँ दिखाई देंगी।':'Your published posts will appear here.','My Profile':'My Profile',
 'सम्बन्धाः एवं नेटवर्क':'Connections & Network','संस्कृत समुदाय':'Sanskrit Community','आपके सम्बन्ध':'Your Connections','आपके अनुयायी':'Your Followers','जिन्हें आप Follow करते हैं':'Following','आपके लिए सुझाव':'Suggestions','सम्बन्ध':'Connections','सुझाव':'Suggestions','परिणाम':'results','मम परिचयः':'My Profile','University / Institution':'University / Institution','Professional Headline':'Professional Headline','City / Location':'City / Location','About / परिचय':'About','अपने बारे में, रुचि, उद्देश्य और विशेषज्ञता लिखें।':'Write about yourself, your interests, goals and expertise.','Sanskrit Specialization / विशेषज्ञता':'Sanskrit Specialization','Languages':'Languages','Edit Professional Profile':'Edit Profile','Basic Profile Information':'Basic Profile Information','Professional & Academic Details':'Professional & Academic Details','सभी विवरण वैकल्पिक हैं। + दबाकर एक से अधिक रिकॉर्ड जोड़ सकते हैं।':'All details are optional. Tap + to add multiple entries.','Save Profile & Details':'Save Profile & Details','Saving...':'Saving…','Add':'Add','अभी कोई विवरण नहीं जोड़ा गया।':'No details added yet.',
@@ -137,7 +137,7 @@ const Map<String, String> _englishUi = {'परिचय | About':'About','व�
 'लेखः': 'Article',
 'कार्यक्रमः': 'Event',
 'शीघ्रमेव • Coming soon': 'Coming soon'
-}
+};
 
 const Map<String, String> _englishExtraUi = {
   'सभी':'All','लेख':'Articles','कार्यक्रम':'Events','वीडियो':'Videos','फोटो':'Photos',
@@ -171,4 +171,4 @@ const Map<String, String> _englishExtraUi = {
   'इस ऐप में Flutter और अन्य open-source packages जैसे software components उपयोग होते हैं। उनके licenses बताते हैं कि उस software को उपयोग, बदलने और वितरित करने की क्या शर्तें हैं। उदाहरण: Flutter और Supabase Flutter package के license notices यहाँ दिख सकते हैं। यह user subscription या app membership नहीं है।':'This app uses software components such as Flutter and other open-source packages. Their licenses explain the conditions for using, modifying and distributing that software. For example, license notices for Flutter and the Supabase Flutter package may appear here. These are not user subscriptions or memberships.',
   'Clear chat':'Clear chat','Withdraw application':'Withdraw application','Help Center':'Help Center','Events & Competitions':'Events & Competitions',
 
-}
+};
