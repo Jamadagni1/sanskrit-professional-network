@@ -1336,6 +1336,40 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   bool usingSupabase = false;
   String? loadError;
   RealtimeChannel? _channel;
+  Map<String, dynamic> _notificationPreferences = <String, dynamic>{};
+
+  bool _notificationAllowed(String rawType) {
+    final type = rawType.toLowerCase().replaceAll('-', '_').replaceAll(' ', '_');
+    String? key;
+    if (type.contains('like')) key = 'notify_likes';
+    else if (type.contains('reply')) key = 'notify_replies';
+    else if (type.contains('comment')) key = 'notify_comments';
+    else if (type.contains('connection') || type.contains('follow')) key = 'notify_connections';
+    else if (type.contains('message') || type.contains('chat')) key = 'notify_messages';
+    else if (type.contains('profile_visit') || type.contains('profile_view')) key = 'notify_profile_visits';
+    else if (type.contains('job') || type.contains('application')) key = 'notify_jobs';
+    else if (type.contains('event') || type.contains('registration')) key = 'notify_events';
+    else if (type.contains('official') || type.contains('announcement') || type.contains('broadcast') || type.contains('platform')) key = 'notify_platform_updates';
+    if (key == null) return true; // Keep unknown/system notification types visible.
+    return _notificationPreferences[key] != false;
+  }
+
+  Future<void> _loadNotificationPreferences() async {
+    final client = Supabase.instance.client;
+    final user = client.auth.currentUser;
+    if (user == null) return;
+    try {
+      final row = await client.from('user_privacy_settings')
+          .select('settings').eq('user_id', user.id).maybeSingle();
+      final raw = row?['settings'];
+      if (raw is Map) {
+        _notificationPreferences = Map<String, dynamic>.from(raw);
+      }
+    } catch (_) {
+      // If preferences cannot be read, preserve the existing notification behavior.
+      _notificationPreferences = <String, dynamic>{};
+    }
+  }
 
   List<DemoNotificationData> get items {
     // A signed-in account must never see local demo notifications while the
@@ -1362,6 +1396,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     if (user == null) return; // Guest users have no locally fabricated notifications.
     setState(() => loading = true);
     try {
+      await _loadNotificationPreferences();
       final rows = await client.from('notifications')
           .select('id,title,body,notification_type,related_id,is_read,created_at')
           .eq('user_id', user.id)
@@ -1378,7 +1413,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           createdAt: DateTime.tryParse(row['created_at']?.toString() ?? '')?.toLocal(),
           isRead: row['is_read'] == true,
         );
-      }).toList();
+      }).where((item) => _notificationAllowed(item.type)).toList();
       if (!mounted) return;
       setState(() {
         liveItems = loaded;
@@ -1399,13 +1434,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           callback: (payload) {
             final row = Map<String, dynamic>.from(payload.newRecord);
             final id = row['id']?.toString();
-            if (id == null || liveItems.any((n) => n.id == id) || !mounted) return;
+            final type = row['notification_type']?.toString() ?? 'general';
+            if (id == null || liveItems.any((n) => n.id == id) || !mounted || !_notificationAllowed(type)) return;
             setState(() {
               liveItems.insert(0, DemoNotificationData(
                 id: id,
                 title: row['title']?.toString() ?? 'सूचना',
                 message: row['body']?.toString() ?? '',
-                type: row['notification_type']?.toString() ?? 'general',
+                type: type,
                 relatedId: row['related_id']?.toString(),
                 createdAt: DateTime.tryParse(row['created_at']?.toString() ?? '')?.toLocal(),
                 isRead: row['is_read'] == true,
