@@ -192,11 +192,39 @@ class _EventsCompetitionsScreenState extends State<EventsCompetitionsScreen> {
                     PopupMenuButton<String>(
                       tooltip: tr('Manage my event'),
                       onSelected: (action) async {
-                        await Navigator.push(context, MaterialPageRoute(builder: (_) => CommunityEventDetailScreen(event: e)));
+                        if (action == 'edit') {
+                          await _eventForm(event: e);
+                        } else if (action == 'delete') {
+                          final confirmed = await showDialog<bool>(
+                            context: context,
+                            builder: (dialogContext) => AlertDialog(
+                              title: const LocalizedText('Delete Event?'),
+                              content: const LocalizedText('Are you sure you want to delete this event?'),
+                              actions: [
+                                TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const LocalizedText('Cancel')),
+                                FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const LocalizedText('Delete')),
+                              ],
+                            ),
+                          );
+                          if (confirmed == true) {
+                            try {
+                              final uid = Supabase.instance.client.auth.currentUser?.id;
+                              if (uid == null || uid != e.organizerId) return;
+                              await Supabase.instance.client
+                                  .from('community_events_v289')
+                                  .delete()
+                                  .eq('id', e.id)
+                                  .eq('organizer_id', uid);
+                            } catch (error) {
+                              _notice('Event delete nahi hua: $error');
+                            }
+                          }
+                        }
                         if (mounted) await _loadEvents();
                       },
                       itemBuilder: (_) => const [
-                        PopupMenuItem(value: 'manage', child: LocalizedText('Edit / Delete Event')),
+                        PopupMenuItem(value: 'edit', child: LocalizedText('Edit Event')),
+                        PopupMenuItem(value: 'delete', child: LocalizedText('Delete Event')),
                       ],
                     ),
                 ])),
