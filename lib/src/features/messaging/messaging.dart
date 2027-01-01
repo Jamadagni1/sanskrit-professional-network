@@ -582,8 +582,15 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
   Future<void> _sendPickedAttachment() async {
     if (!_connectionAllowed || sending) return;
     try {
+      // Chat sending is temporarily limited to images and small documents.
+      // Videos and audio are intentionally excluded from the picker.
+      const imageExtensions = ['jpg', 'jpeg', 'png', 'webp', 'gif'];
+      const documentExtensions = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'txt'];
       final picked = await FilePicker.platform.pickFiles(
-        type: FileType.any, allowMultiple: false, withData: false,
+        type: FileType.custom,
+        allowedExtensions: [...imageExtensions, ...documentExtensions],
+        allowMultiple: false,
+        withData: false,
       );
       if (picked == null || picked.files.isEmpty) return;
       final file = picked.files.single;
@@ -591,21 +598,21 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
         throw Exception('File path nahi mila. Dobara select karein.');
       }
       final ext = (file.extension ?? '').toLowerCase();
-      String type = 'document';
-      if (['jpg', 'jpeg', 'png', 'webp', 'gif'].contains(ext)) {
-        type = 'image';
-      } else if (['mp4', 'mov', 'm4v', 'webm'].contains(ext)) {
-        type = 'video';
-      } else if (['mp3', 'm4a', 'aac', 'wav', 'ogg'].contains(ext)) {
-        type = 'audio';
+      final isImage = imageExtensions.contains(ext);
+      final isDocument = documentExtensions.contains(ext);
+      if (!isImage && !isDocument) {
+        throw Exception('Chat mein sirf image aur chhote documents bhej sakte hain.');
       }
-      if (file.size > 50 * 1024 * 1024) {
-        throw Exception('File size 50 MB se kam honi chahiye.');
+      if (isDocument && file.size > 5 * 1024 * 1024) {
+        throw Exception('Document 5 MB ya usse chhota hona chahiye.');
+      }
+      if (isImage && file.size > 10 * 1024 * 1024) {
+        throw Exception('Image 10 MB ya usse chhoti honi chahiye.');
       }
       if (!mounted) return;
       setState(() {
         _pendingAttachment = file;
-        _pendingAttachmentType = type;
+        _pendingAttachmentType = isImage ? 'image' : 'document';
       });
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
@@ -617,6 +624,19 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
     final file = _pendingAttachment;
     final type = _pendingAttachmentType;
     if (file == null || type == null || sending) return;
+    // Guard the upload path as well as the picker, so unsupported types
+    // cannot be queued and uploaded through a stale pending selection.
+    if (type != 'image' && type != 'document') {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Chat mein video ya audio bhejna abhi band hai.')));
+      setState(() { _pendingAttachment = null; _pendingAttachmentType = null; });
+      return;
+    }
+    if (type == 'document' && file.size > 5 * 1024 * 1024) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Document 5 MB ya usse chhota hona chahiye.')));
+      return;
+    }
     final localPath = file.path;
     final user = _client.auth.currentUser;
     if (localPath == null || user == null) return;
@@ -654,16 +674,14 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
   String _chatMimeType(String ext) {
     const types = {
       'jpg': 'image/jpeg', 'jpeg': 'image/jpeg', 'png': 'image/png',
-      'webp': 'image/webp', 'gif': 'image/gif', 'mp4': 'video/mp4',
-      'mov': 'video/quicktime', 'm4v': 'video/x-m4v', 'webm': 'video/webm',
+      'webp': 'image/webp', 'gif': 'image/gif',
       'pdf': 'application/pdf', 'doc': 'application/msword',
       'docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
       'xls': 'application/vnd.ms-excel',
       'xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       'ppt': 'application/vnd.ms-powerpoint',
       'pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-      'txt': 'text/plain', 'mp3': 'audio/mpeg', 'm4a': 'audio/mp4',
-      'aac': 'audio/aac', 'wav': 'audio/wav', 'ogg': 'audio/ogg',
+      'txt': 'text/plain',
     };
     return types[ext] ?? 'application/octet-stream';
   }
@@ -892,7 +910,7 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(color: gold.withOpacity(.14), borderRadius: BorderRadius.circular(10)),
           child: Row(children: [
-            Icon(_pendingAttachmentType == 'video' ? Icons.videocam : _pendingAttachmentType == 'image' ? Icons.image : Icons.insert_drive_file, color: navy),
+            Icon(_pendingAttachmentType == 'image' ? Icons.image : Icons.insert_drive_file, color: navy),
             const SizedBox(width: 8),
             Expanded(child: Text(_pendingAttachment!.name, maxLines: 1, overflow: TextOverflow.ellipsis)),
             IconButton(tooltip: 'Remove attachment', onPressed: sending ? null : () => setState(() { _pendingAttachment = null; _pendingAttachmentType = null; }), icon: const Icon(Icons.close)),
@@ -901,7 +919,7 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
       SafeArea(top: false, child: Padding(padding: const EdgeInsets.fromLTRB(8, 7, 8, 9),
         child: Row(children: [
           IconButton(
-            tooltip: 'Photo, video ya document attach karein',
+            tooltip: 'Image ya chhota document attach karein',
             onPressed: sending ? null : _sendPickedAttachment,
             icon: const Icon(Icons.attach_file_rounded, color: navy)),
           Expanded(child: TextField(controller: controller, minLines: 1, maxLines: 4,
@@ -909,11 +927,6 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
             decoration: const InputDecoration(hintText: 'सन्देश लिखें...',
               contentPadding: EdgeInsets.symmetric(horizontal: 13, vertical: 12)))),
           const SizedBox(width: 3),
-          IconButton(
-            tooltip: recording ? 'Recording band karke bhejein' : 'Voice message record karein',
-            onPressed: sending ? null : (recording ? _stopAndSendVoice : _startVoiceRecording),
-            icon: Icon(recording ? Icons.stop_circle : Icons.mic,
-              color: recording ? Colors.red : navy, size: 27)),
           CircleAvatar(radius: 22, backgroundColor: navy,
             child: IconButton(onPressed: sending ? null : _sendMessage,
               icon: sending
