@@ -148,7 +148,8 @@ class _MessagesScreenState extends State<MessagesScreen> {
                     : (last['body'] as String? ?? '')));
         final lastCreatedAt =
             DateTime.tryParse(last?['created_at']?.toString() ?? '')?.toLocal();
-        final time = last == null ? '' : _chatTime(last['created_at'] as String?);
+        final time =
+            last == null ? '' : _chatTime(last['created_at'] as String?);
         final lastSeen =
             DateTime.tryParse(profile['last_seen_at']?.toString() ?? '')
                 ?.toUtc();
@@ -234,7 +235,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
         );
         return;
       }
-      final selected = await showModalBottomSheet<Map<String, dynamic>>(
+      final selected = await showModalBottomSheet>(
         context: context,
         isScrollControlled: true,
         showDragHandle: true,
@@ -269,7 +270,9 @@ class _MessagesScreenState extends State<MessagesScreen> {
                           backgroundColor: navy,
                           backgroundImage:
                               (row['avatar_url']?.toString().isNotEmpty == true)
-                                  ? CachedNetworkImageProvider(row['avatar_url'].toString())
+                                  ? CachedNetworkImageProvider(
+                                      row['avatar_url'].toString(),
+                                    )
                                   : null,
                           child: (row['avatar_url']?.toString().isNotEmpty ==
                                   true)
@@ -279,7 +282,8 @@ class _MessagesScreenState extends State<MessagesScreen> {
                                   style: const TextStyle(color: Colors.white),
                                 ),
                         ),
-                        title: Text(name?.isNotEmpty == true ? name! : 'Member'),
+                        title: Text(
+                            name?.isNotEmpty == true ? name! : 'Member'),
                         subtitle: Text(
                           subtitle.isEmpty
                               ? 'Sanskrit Network member'
@@ -642,6 +646,9 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
   Timer? _presenceTimer;
   String? error;
   final AudioPlayer _audioPlayer = AudioPlayer();
+  final AudioRecorder _audioRecorder = AudioRecorder();
+  bool _isRecordingVoice = false;
+  String? _recordingPath;
   String? _playingMessageId;
   PlatformFile? _pendingAttachment;
   String? _pendingAttachmentType;
@@ -740,8 +747,8 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
           .maybeSingle();
       final seen =
           DateTime.tryParse(row?['last_seen_at']?.toString() ?? '')?.toUtc();
-      final online =
-          seen != null && DateTime.now().toUtc().difference(seen).inSeconds <= 65;
+      final online = seen != null &&
+          DateTime.now().toUtc().difference(seen).inSeconds <= 65;
       if (mounted && online != _otherOnline) {
         setState(() => _otherOnline = online);
       }
@@ -791,8 +798,8 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
         messages.add(message);
       }
       messages.sort(
-        (a, b) =>
-            (a.createdAt ?? DateTime(2000)).compareTo(b.createdAt ?? DateTime(2000)),
+        (a, b) => (a.createdAt ?? DateTime(2000))
+            .compareTo(b.createdAt ?? DateTime(2000)),
       );
       if (messages.isNotEmpty) {
         widget.chat.lastMessage = messages.last.attachmentType == 'audio'
@@ -1017,6 +1024,94 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _toggleVoiceRecording() async {
+    if (!_connectionAllowed || sending) return;
+    final user = _client.auth.currentUser;
+    final otherId = widget.chat.otherUserId;
+    if (user == null || otherId == null || !await _canMessageUser(otherId)) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Message Privacy के कारण voice message नहीं भेज सकते।'),
+          ),
+        );
+      }
+      return;
+    }
+
+    try {
+      if (!_isRecordingVoice) {
+        final hasPerm = await _audioRecorder.hasPermission();
+        if (!hasPerm) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Microphone permission आवश्यक है।')),
+            );
+          }
+          return;
+        }
+        final dir = await getTemporaryDirectory();
+        final path =
+            '${dir.path}/voice_${DateTime.now().microsecondsSinceEpoch}.m4a';
+        await _audioRecorder.start(
+          const RecordConfig(encoder: AudioEncoder.aacLc),
+          path: path,
+        );
+        if (mounted) {
+          setState(() {
+            _isRecordingVoice = true;
+            _recordingPath = path;
+          });
+        }
+      } else {
+        final path = await _audioRecorder.stop();
+        if (mounted) {
+          setState(() {
+            _isRecordingVoice = false;
+            _recordingPath = null;
+          });
+        }
+        final filePath = path ?? _recordingPath;
+        if (filePath == null || filePath.isEmpty) return;
+
+        final file = io.File(filePath);
+        if (!await file.exists()) return;
+
+        setState(() => sending = true);
+        final storagePath =
+            '$_conversationId/${user.id}/${DateTime.now().microsecondsSinceEpoch}_voice.m4a';
+        await _client.storage.from('chat-media').upload(
+              storagePath,
+              file,
+              fileOptions: const FileOptions(
+                contentType: 'audio/mp4',
+                upsert: false,
+              ),
+            );
+        await _client.from('messages').insert({
+          'conversation_id': _conversationId,
+          'sender_id': user.id,
+          'body': '',
+          'attachment_url': storagePath,
+          'attachment_type': 'audio',
+          'attachment_name': 'voice_message.m4a',
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isRecordingVoice = false;
+          _recordingPath = null;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Voice message नहीं भेजा जा सका: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => sending = false);
+    }
   }
 
   Future<void> _sendMessage() async {
@@ -1352,6 +1447,7 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
     controller.dispose();
     scrollController.dispose();
     _audioPlayer.dispose();
+    unawaited(_audioRecorder.dispose());
     super.dispose();
   }
 
@@ -1497,8 +1593,9 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
                           ? null
                           : extractYouTubeUrl(m.text);
                       return Align(
-                        alignment:
-                            m.mine ? Alignment.centerRight : Alignment.centerLeft,
+                        alignment: m.mine
+                            ? Alignment.centerRight
+                            : Alignment.centerLeft,
                         child: GestureDetector(
                           onLongPress: () => _showSupabaseMessageActions(m),
                           child: Container(
@@ -1605,23 +1702,39 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
                 children: [
                   IconButton(
                     tooltip: 'Image ya document attach karein',
-                    onPressed: sending ? null : _sendPickedAttachment,
+                    onPressed:
+                        (sending || _isRecordingVoice) ? null : _sendPickedAttachment,
                     icon: const Icon(Icons.attach_file_rounded, color: navy),
                   ),
                   Expanded(
                     child: TextField(
                       controller: controller,
+                      enabled: !_isRecordingVoice,
                       minLines: 1,
                       maxLines: 4,
                       textInputAction: TextInputAction.send,
                       onSubmitted: (_) => _sendMessage(),
-                      decoration: const InputDecoration(
-                        hintText: 'सन्देश या YouTube link लिखें...',
-                        contentPadding: EdgeInsets.symmetric(
+                      decoration: InputDecoration(
+                        hintText: _isRecordingVoice
+                            ? 'Voice recording chal rahi hai...'
+                            : 'सन्देश या YouTube link लिखें...',
+                        contentPadding: const EdgeInsets.symmetric(
                           horizontal: 13,
                           vertical: 12,
                         ),
                       ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: _isRecordingVoice
+                        ? 'Stop & send voice'
+                        : 'Voice message',
+                    onPressed: sending ? null : _toggleVoiceRecording,
+                    icon: Icon(
+                      _isRecordingVoice
+                          ? Icons.stop_circle_rounded
+                          : Icons.mic_none_rounded,
+                      color: _isRecordingVoice ? Colors.red : navy,
                     ),
                   ),
                   const SizedBox(width: 3),
@@ -1629,7 +1742,9 @@ class _SupabaseChatScreenState extends State<SupabaseChatScreen> {
                     radius: 22,
                     backgroundColor: navy,
                     child: IconButton(
-                      onPressed: sending ? null : _sendMessage,
+                      onPressed: (sending || _isRecordingVoice)
+                          ? null
+                          : _sendMessage,
                       icon: sending
                           ? const SizedBox(
                               width: 17,
@@ -1687,7 +1802,8 @@ class _DemoChatScreenState extends State<DemoChatScreen> {
     final text = controller.text.trim();
     if (text.isEmpty) return;
     final sentAt = TimeOfDay.now().format(context);
-    final outgoing = ChatMessage(text, sentAt, true, replyTo: replyingTo?.text);
+    final outgoing =
+        ChatMessage(text, sentAt, true, replyTo: replyingTo?.text);
     setState(() {
       if (editingMessage != null) {
         editingMessage!.text = text;
@@ -1762,7 +1878,8 @@ class _DemoChatScreenState extends State<DemoChatScreen> {
                 },
               ),
             ListTile(
-              leading: const Icon(Icons.delete_outline, color: Colors.deepOrange),
+              leading:
+                  const Icon(Icons.delete_outline, color: Colors.deepOrange),
               title: const LocalizedText('Delete for me'),
               onTap: () {
                 Navigator.pop(sheetContext);
@@ -1778,8 +1895,8 @@ class _DemoChatScreenState extends State<DemoChatScreen> {
             ),
             if (message.mine && !message.deletedForEveryone)
               ListTile(
-                leading:
-                    const Icon(Icons.delete_forever_outlined, color: Colors.red),
+                leading: const Icon(Icons.delete_forever_outlined,
+                    color: Colors.red),
                 title: const LocalizedText('Delete for everyone'),
                 onTap: () {
                   Navigator.pop(sheetContext);
@@ -2157,7 +2274,8 @@ class _DemoChatScreenState extends State<DemoChatScreen> {
                               children: [
                                 ListTile(
                                   leading: const Icon(Icons.image, color: blue),
-                                  title: const LocalizedText('Photo भेजें (Demo)'),
+                                  title:
+                                      const LocalizedText('Photo भेजें (Demo)'),
                                   onTap: () {
                                     Navigator.pop(sheetContext);
                                     setState(
@@ -2176,8 +2294,8 @@ class _DemoChatScreenState extends State<DemoChatScreen> {
                                     Icons.insert_drive_file,
                                     color: blue,
                                   ),
-                                  title:
-                                      const LocalizedText('Document भेजें (Demo)'),
+                                  title: const LocalizedText(
+                                      'Document भेजें (Demo)'),
                                   onTap: () {
                                     Navigator.pop(sheetContext);
                                     setState(
