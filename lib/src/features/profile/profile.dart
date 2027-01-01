@@ -33,7 +33,7 @@ class _PublicProfessionalProfileScreenState
   List<String> _videoPortfolio = [];
   List<String> _researchInterests = [];
   List<String> _achievements = [];
-  List> _memberPosts = [];
+  List<Map<String, dynamic>> _memberPosts = [];
 
   @override
   void initState() {
