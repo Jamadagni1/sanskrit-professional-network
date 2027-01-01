@@ -3,7 +3,7 @@ part of '../../main.dart';
 // Manually editable Sanskrit UI translations. Keep source keys unchanged.
 const Map<String, String> _sanskritLabels = {
   'Home Feed':'मुख्यप्रवाहः','Connections':'सम्बन्धाः','My Profile & Portfolio':'मम परिचयः','Messages':'सन्देशाः','Jobs & Opportunities':'कार्यावसराः','Saved Posts':'सञ्चितलेखाः','Settings':'व्यवस्थाः','About the Platform':'मञ्चविषये','Notifications':'सूचनाः','App Language':'अनुप्रयोगभाषा','Choose Language':'भाषां चिनुत','Choose your preferred language':'स्वप्रियभाषां चिनुत','Continue':'अग्रे गच्छतु','Recent conversations':'अद्यतनसंवादाः','unread':'अपठितम्','chats':'संवादाः','Edit message':'सन्देशं सम्पादयतु','Reply':'प्रत्युत्तरं ददातु','Delete for me':'मम कृते निष्कासयतु','Delete for everyone':'सर्वेषां कृते निष्कासयतु','Cancel':'निरस्यतु','Long press for options':'विकल्पार्थं दीर्घं स्पृशतु','Edit Post':'लेखं सम्पादयतु','Save':'रक्षतु','Comments':'टिप्पण्यः','Comment':'टिप्पणी','Share Post':'लेखं वितरतु','Logout (Demo)':'निर्गमनम्','Privacy':'गोपनीयता','Preferences':'प्राथमिकताः','Like':'रोचते','Share':'वितरतु','Photo':'चित्रम्','Video':'चलच्चित्रम्','Article':'लेखः','Event':'कार्यक्रमः','Comment भेजें':'टिप्पणीं प्रेषयतु','नई पोस्ट बनाएँ':'नूतनं लेखं रचयतु','आज आप क्या साझा करना चाहेंगे?':'अद्य किं साझा कर्तुम् इच्छसि?'
-}
+};
 
 const Map<String, String> _sanskritUi = {'Request Sent':'अनुरोधः प्रेषितः','View Profile':'परिचयं पश्यतु','View Full Profile Details':'पूर्णपरिचयविवरणं पश्यतु','Accept Request':'अनुरोधं स्वीकुरुत','Discussion & Comments':'चर्चा तथा टिप्पण्यः','Interested Members':'रुचिमन्तः सदस्याः','Profile available nahi hai.':'परिचयः उपलब्धः नास्ति।','Profile Count Privacy':'परिचय-सङ्ख्यानां गोपनीयता','Everyone':'सर्वे','Only me':'केवलम् अहम्',
 'Follow':'अनुसरणं कुरुत','Following':'अनुसरणं कुर्वन्','Connected':'सम्बद्धः','Connect':'सम्बध्यताम्','Accept':'स्वीकुरुत','Decline':'अस्वीकुरुत','Edit Comment':'टिप्पणीं सम्पादयतु','Delete comment':'टिप्पणीं निष्कासयतु','Edit Event':'कार्यक्रमं सम्पादयतु','Delete Event':'कार्यक्रमं निष्कासयतु','Delete Event?':'कार्यक्रमं निष्कासयितुम्?','Submit':'समर्पयतु','Admin Support':'प्रशासकसहायता','post':'लेखः',
@@ -98,7 +98,7 @@ const Map<String, String> _sanskritUi = {'Request Sent':'अनुरोधः �
 'Privacy Controls': 'गोपनीयता-नियन्त्रणानि',
 'Data Source': 'दत्तांश-स्रोतः',
 'Coming soon': 'शीघ्रम् आगमिष्यति'
-}
+};
 
 const Map<String, String> _sanskritExtraUi = {
   'सभी':'सर्वे','लेख':'लेखाः','कार्यक्रम':'कार्यक्रमाः','वीडियो':'चलच्चित्राणि','फोटो':'चित्राणि',
@@ -132,4 +132,4 @@ const Map<String, String> _sanskritExtraUi = {
   'इस ऐप में Flutter और अन्य open-source packages जैसे software components उपयोग होते हैं। उनके licenses बताते हैं कि उस software को उपयोग, बदलने और वितरित करने की क्या शर्तें हैं। उदाहरण: Flutter और Supabase Flutter package के license notices यहाँ दिख सकते हैं। यह user subscription या app membership नहीं है।':'अस्मिन् अनुप्रयोगे Flutter तथा अन्ये मुक्तस्रोत-पैकेजाः प्रयुक्ताः। तेषां अनुज्ञापत्राणि तस्य सॉफ्टवेयरस्य उपयोग-परिवर्तन-वितरणस्य नियमाः सूचयन्ति। उदाहरणार्थं Flutter तथा Supabase Flutter package इत्येतयोः अनुज्ञासूचनाः अत्र दृश्यन्ते। एतत् उपयोक्तृ-सदस्यता नास्ति।',
   'Clear chat':'संवादं शोधयतु','Withdraw application':'आवेदनं प्रत्याहरतु','Help Center':'सहायताकेन्द्रम्','Events & Competitions':'कार्यक्रमाः तथा स्पर्धाः',
 
-}
+};
