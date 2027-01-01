@@ -9,6 +9,10 @@ class NetworkPerson {
   final String? userId;
   final String? avatarUrl;
   final String? coverUrl;
+  final String connectionsVisibility;
+  final String followersVisibility;
+  final String allowConnectionRequests;
+  final bool allowFollow;
   String? connectionId;
   String connectionStatus; // none, pending_outgoing, pending_incoming, accepted
   bool connected;
@@ -17,7 +21,9 @@ class NetworkPerson {
   NetworkPerson(this.name, this.role, this.institution, this.expertise, this.location,
       {String badgeType = '', this.connected = false, this.following = false,
        this.followsMe = false, this.userId, this.avatarUrl, this.coverUrl,
-       this.connectionId, this.connectionStatus = 'none', this.about = ''})
+       this.connectionId, this.connectionStatus = 'none', this.about = '',
+       this.connectionsVisibility = 'public', this.followersVisibility = 'public',
+       this.allowConnectionRequests = 'everyone', this.allowFollow = true})
       : badgeType = badgeType;
 }
 /// Opens a public profile from any feature using the shared demo directory.
@@ -217,6 +223,14 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
       final followRows = await client.from('follows')
           .select('follower_id,following_id')
           .or('follower_id.eq.${current.id},following_id.eq.${current.id}');
+      final privacyRows = await client.rpc('get_network_privacy', params: {
+        'p_user_ids': rows.map((r) => r['user_id'].toString()).toList(),
+      });
+      final privacyByUser = <String, Map<String, dynamic>>{};
+      for (final raw in privacyRows) {
+        final privacy = Map<String, dynamic>.from(raw);
+        privacyByUser[privacy['user_id'].toString()] = privacy;
+      }
       final byUser = <String, Map<String, dynamic>>{};
       for (final raw in connectionRows) {
         final row = Map<String, dynamic>.from(raw);
@@ -250,6 +264,10 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
           connected: connectionStatus == 'accepted',
           following: followRows.any((f) => f['follower_id'] == current.id && f['following_id'] == id),
           followsMe: followRows.any((f) => f['follower_id'] == id && f['following_id'] == current.id),
+          connectionsVisibility: (privacyByUser[id]?['connections_visibility'] ?? 'public').toString(),
+          followersVisibility: (privacyByUser[id]?['followers_visibility'] ?? 'public').toString(),
+          allowConnectionRequests: (privacyByUser[id]?['allow_connection_requests'] ?? 'everyone').toString(),
+          allowFollow: privacyByUser[id]?['allow_follow'] != false,
         ));
       }
       if (!mounted) return;
@@ -274,8 +292,9 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
     return people.where((p) {
       final matches = q.isEmpty || '${p.name} ${p.role} ${p.institution} ${p.expertise} ${p.location}'.toLowerCase().contains(q);
       if (!matches) return false;
-      if (tab == 1) return p.connectionStatus == 'accepted' || (!_usingSupabase && p.connected);
-      if (tab == 2) return p.followsMe;
+      final isConnected = p.connectionStatus == 'accepted' || (!_usingSupabase && p.connected);
+      if (tab == 1) return (p.connectionsVisibility == 'public' || (p.connectionsVisibility == 'connections' && isConnected)) && isConnected;
+      if (tab == 2) return (p.followersVisibility == 'public' || (p.followersVisibility == 'connections' && isConnected)) && p.followsMe;
       if (tab == 3) return p.following;
       if (tab == 4) return p.connectionStatus == 'none' || p.connectionStatus == 'declined' || (!_usingSupabase && !p.connected);
       return true;
@@ -295,6 +314,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
       setState(() => p.following = !p.following);
       return;
     }
+    if (!p.allowFollow && !p.following) { _showConnectionMessage('इस सदस्य ने Follow की अनुमति बंद की हुई है।'); return; }
     final client = Supabase.instance.client;
     final user = client.auth.currentUser;
     if (user == null) return;
@@ -343,6 +363,9 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
     final current = client.auth.currentUser;
     if (current == null || current.id == p.userId) return;
 
+    if (p.allowConnectionRequests != 'everyone' && !(p.allowConnectionRequests == 'connections' && p.connected)) {
+      _showConnectionMessage('इस सदस्य ने नए Connection Requests सीमित किए हुए हैं।'); return;
+    }
     try {
       // Re-read the relationship from Supabase. The profile card can be stale,
       // so never rely only on p.connectionStatus before inserting.
