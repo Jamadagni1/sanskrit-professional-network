@@ -400,6 +400,82 @@ class _PasswordSecurityScreenState extends State<PasswordSecurityScreen> {
   );
 }
 
+
+class BlockedUsersSettingsScreen extends StatefulWidget {
+  const BlockedUsersSettingsScreen({super.key});
+  @override State<BlockedUsersSettingsScreen> createState() => _BlockedUsersSettingsScreenState();
+}
+
+class _BlockedUsersSettingsScreenState extends State<BlockedUsersSettingsScreen> {
+  bool _loading = true;
+  bool _busy = false;
+  List<Map<String, dynamic>> _blocked = [];
+
+  @override void initState() { super.initState(); _load(); }
+
+  Future<void> _load() async {
+    if (!SupabaseConfig.isConfigured || Supabase.instance.client.auth.currentUser == null) {
+      if (mounted) setState(() => _loading = false);
+      return;
+    }
+    try {
+      final client = Supabase.instance.client;
+      final uid = client.auth.currentUser!.id;
+      final rows = await client.from('user_blocks').select('blocked_id')
+          .eq('blocker_id', uid).order('created_at', ascending: false);
+      final ids = rows.map((r) => r['blocked_id'].toString()).toList();
+      final profiles = ids.isEmpty ? <dynamic>[] : await client.from('profiles')
+          .select('user_id,full_name,avatar_url').inFilter('user_id', ids);
+      final byId = <String, Map<String, dynamic>>{};
+      for (final row in profiles) { byId[row['user_id'].toString()] = Map<String, dynamic>.from(row); }
+      if (!mounted) return;
+      setState(() => _blocked = ids.map((id) => <String, dynamic>{
+        'user_id': id, 'full_name': byId[id]?['full_name'] ?? 'Member',
+        'avatar_url': byId[id]?['avatar_url'],
+      }).toList());
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Blocked users load नहीं हुए: $e')));
+    } finally { if (mounted) setState(() => _loading = false); }
+  }
+
+  Future<void> _unblock(String id, String name) async {
+    final confirm = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Unblock member?'), content: Text('$name को unblock करना चाहते हैं?'),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Unblock'))],
+    ));
+    if (confirm != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      final uid = Supabase.instance.client.auth.currentUser!.id;
+      await Supabase.instance.client.from('user_blocks').delete()
+          .eq('blocker_id', uid).eq('blocked_id', id);
+      if (mounted) setState(() => _blocked.removeWhere((r) => r['user_id'] == id));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Unblock नहीं हुआ: $e')));
+    } finally { if (mounted) setState(() => _busy = false); }
+  }
+
+  @override Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const LocalizedText('Blocked Members')),
+    body: _loading ? const Center(child: CircularProgressIndicator()) : _blocked.isEmpty
+      ? const Center(child: LocalizedText('You have not blocked anyone.'))
+      : ListView.separated(padding: const EdgeInsets.all(12), itemCount: _blocked.length,
+          separatorBuilder: (_, __) => const Divider(height: 1),
+          itemBuilder: (context, index) {
+            final row = _blocked[index];
+            final name = row['full_name'].toString();
+            final avatar = row['avatar_url']?.toString() ?? '';
+            return ListTile(
+              leading: CircleAvatar(backgroundImage: avatar.isNotEmpty ? NetworkImage(avatar) : null,
+                child: avatar.isEmpty ? Text(name.isNotEmpty ? name[0].toUpperCase() : '?') : null),
+              title: Text(name), subtitle: const LocalizedText('Blocked member'),
+              trailing: TextButton(onPressed: _busy ? null : () => _unblock(row['user_id'].toString(), name), child: const Text('Unblock')),
+            );
+          }),
+  );
+}
+
 class CoAdminManagementScreen extends StatefulWidget {
   const CoAdminManagementScreen({super.key});
   @override State<CoAdminManagementScreen> createState() => _CoAdminManagementScreenState();
@@ -462,6 +538,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       const LocalizedText('Account & Security', style: TextStyle(color: navy, fontWeight: FontWeight.bold, fontSize: 15)),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.privacy_tip_outlined, color: navy), title: const LocalizedText('Privacy & Account Control'), subtitle: const LocalizedText('Profile, posts, connections and notifications'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PrivacySecurityScreen()))),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.lock_outline, color: navy), title: const LocalizedText('Password & Security'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PasswordSecurityScreen()))),
+      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.block_outlined, color: navy), title: const LocalizedText('Blocked Members'), subtitle: const LocalizedText('View or unblock members'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BlockedUsersSettingsScreen()))),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.help_outline, color: navy), title: const LocalizedText('Help Center'), subtitle: const LocalizedText('सहायता अनुरोध और टिकट'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpCenterScreen()))),
       FutureBuilder<bool>(future: AdminAccessService.isAdmin(), builder: (context, snapshot) {
         if (snapshot.data != true) return const SizedBox.shrink();
