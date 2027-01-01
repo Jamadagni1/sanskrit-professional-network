@@ -275,7 +275,7 @@ class _OwnProfilePostCard extends StatefulWidget {
   @override State<_OwnProfilePostCard> createState() => _OwnProfilePostCardState();
 }
 class _OwnProfilePostCardState extends State<_OwnProfilePostCard> {
-  bool _expanded = false, _liked = false, _busy = false, _translating = false;
+  bool _expanded = false, _liked = false, _busy = false, _translating = false, _deleted = false;
   int _likeCount = 0, _commentCount = 0;
   String? _translated;
   String get _body => (widget.post['body'] ?? '').toString();
@@ -399,6 +399,74 @@ class _OwnProfilePostCardState extends State<_OwnProfilePostCard> {
     controller.dispose();
   }
 
+  Future<void> _editPost() async {
+    final client = _client;
+    final user = client?.auth.currentUser;
+    if (client == null || user == null || _id.isEmpty) return;
+    if ((widget.post['author_id'] ?? '').toString() != user.id) {
+      _message('आप केवल अपनी पोस्ट edit कर सकते हैं।');
+      return;
+    }
+    final controller = TextEditingController(text: _body);
+    final updated = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Edit Post'),
+        content: TextField(controller: controller, minLines: 3, maxLines: 7,
+          decoration: const InputDecoration(hintText: 'पोस्ट अपडेट करें...')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const Text('Save')),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (updated == null || updated.isEmpty || !mounted) return;
+    try {
+      await client.from('posts').update({
+        'body': updated,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      }).eq('id', _id).eq('author_id', user.id);
+      if (mounted) {
+        setState(() {
+          widget.post['body'] = updated;
+          _translated = null;
+        });
+        _message('पोस्ट अपडेट हो गई।');
+      }
+    } catch (e) {
+      _message('Post update नहीं हुई: $e');
+    }
+  }
+
+  Future<void> _deletePost() async {
+    final client = _client;
+    final user = client?.auth.currentUser;
+    if (client == null || user == null || _id.isEmpty) return;
+    if ((widget.post['author_id'] ?? '').toString() != user.id) {
+      _message('आप केवल अपनी पोस्ट delete कर सकते हैं।');
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete post?'),
+        content: const Text('यह पोस्ट स्थायी रूप से हट जाएगी।'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await client.from('posts').delete().eq('id', _id).eq('author_id', user.id);
+      if (mounted) setState(() => _deleted = true);
+    } catch (e) {
+      _message('Post delete नहीं हुई: $e');
+    }
+  }
+
   Future<void> _translate() async {
     final client = _client; final user = client?.auth.currentUser;
     if (client == null || user == null) { _message('अनुवाद के लिए login करें।'); return; }
@@ -419,13 +487,14 @@ class _OwnProfilePostCardState extends State<_OwnProfilePostCard> {
   }
 
   @override Widget build(BuildContext context) {
+    if (_deleted) return const SizedBox.shrink();
     final media = (widget.post['media_urls'] as List?)?.whereType<String>().toList() ?? <String>[];
     final isVideo = (widget.post['post_type'] ?? '').toString().toLowerCase() == 'video';
     final longText = _body.length > 260;
     final hashtags = RegExp(r'#[A-Za-z0-9_\u0900-\u097F]+').allMatches(_body).map((m) => m.group(0)!).toList();
     return Card(color: Colors.white, margin: const EdgeInsets.only(top: 8), clipBehavior: Clip.antiAlias,
       child: Padding(padding: const EdgeInsets.all(13), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [CircleAvatar(backgroundColor: gold, backgroundImage: (widget.avatarUrl ?? '').isNotEmpty ? NetworkImage(widget.avatarUrl!) : null, child: (widget.avatarUrl ?? '').isEmpty ? const Icon(Icons.person, color: navy) : null), const SizedBox(width: 9), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(widget.authorName, style: const TextStyle(fontWeight: FontWeight.bold, color: navy)), Text(postTimeLabel(DateTime.tryParse(widget.post['created_at']?.toString() ?? '')?.toLocal()), style: const TextStyle(fontSize: 11, color: Colors.black54))])), const Icon(Icons.public, size: 17, color: Colors.black45)]),
+        Row(children: [CircleAvatar(backgroundColor: gold, backgroundImage: (widget.avatarUrl ?? '').isNotEmpty ? NetworkImage(widget.avatarUrl!) : null, child: (widget.avatarUrl ?? '').isEmpty ? const Icon(Icons.person, color: navy) : null), const SizedBox(width: 9), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(widget.authorName, style: const TextStyle(fontWeight: FontWeight.bold, color: navy)), Text(postTimeLabel(DateTime.tryParse(widget.post['created_at']?.toString() ?? '')?.toLocal()), style: const TextStyle(fontSize: 11, color: Colors.black54))])), const Icon(Icons.public, size: 17, color: Colors.black45), if (_client?.auth.currentUser?.id == (widget.post['author_id'] ?? '').toString()) PopupMenuButton<String>(padding: EdgeInsets.zero, onSelected: (value) { if (value == 'edit') _editPost(); if (value == 'delete') _deletePost(); }, itemBuilder: (_) => const [PopupMenuItem(value: 'edit', child: Text('Edit post')), PopupMenuItem(value: 'delete', child: Text('Delete post'))])] ),
         if (_body.trim().isNotEmpty) ...[
           const SizedBox(height: 12),
           Text(_translated ?? _body, maxLines: longText && !_expanded ? 7 : null, overflow: longText && !_expanded ? TextOverflow.ellipsis : TextOverflow.visible, style: const TextStyle(height: 1.45)),
