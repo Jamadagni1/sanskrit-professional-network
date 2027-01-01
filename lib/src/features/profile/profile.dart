@@ -116,7 +116,7 @@ class _PublicProfessionalProfileScreenState
         );
         return;
       }
-      final rows = List>.from(
+      final rows = List<Map<String, dynamic>>.from(
         result['followers'] as List? ?? const [],
       );
       if (!mounted) return;
@@ -377,7 +377,7 @@ class _PublicProfessionalProfileScreenState
               .rpc('get_profile_network_stats', params: {'p_profile_id': id});
         } catch (e) {
           debugPrint('Profile stats RPC not available: $e');
-          return >[];
+          return <Map<String, dynamic>>[];
         }
       }
 
@@ -416,7 +416,7 @@ class _PublicProfessionalProfileScreenState
                 .maybeSingle(),
       ]);
       final profile = results[0] as Map<String, dynamic>?;
-      final statsRows = List>.from(results[2] as List);
+      final statsRows = List<Map<String, dynamic>>.from(results[2] as List);
       final stats = statsRows.isNotEmpty ? statsRows.first : <String, dynamic>{};
       if (mounted) {
         setState(() {
@@ -461,7 +461,7 @@ class _PublicProfessionalProfileScreenState
               followsMe: _profilePerson.followsMe,
             );
           }
-          _memberPosts = List>.from(results[1]);
+          _memberPosts = List<Map<String, dynamic>>.from(results[1]);
           _followersCount = (stats['followers_count'] as num?)?.toInt() ?? 0;
           _followersVisibility =
               (profile?['followers_visibility'] ?? 'everyone').toString();
@@ -1626,7 +1626,7 @@ class _ProfileConnectionsListScreenState
     extends State<ProfileConnectionsListScreen> {
   bool _loading = true;
   String? _error;
-  List> _members = [];
+  List<Map<String, dynamic>> _members = [];
 
   @override
   void initState() {
@@ -1643,7 +1643,7 @@ class _ProfileConnectionsListScreenState
       );
       if (!mounted) return;
       setState(() {
-        _members = List>.from(profiles as List);
+        _members = List<Map<String, dynamic>>.from(profiles as List);
         _loading = false;
       });
     } catch (e) {
@@ -1737,7 +1737,7 @@ class _ProfileConnectionsListScreenState
 }
 
 class ProfileFollowersListScreen extends StatelessWidget {
-  final List> rows;
+  final List<Map<String, dynamic>> rows;
   const ProfileFollowersListScreen({super.key, required this.rows});
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -1823,7 +1823,7 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
   int _postsCount = 0;
   bool _mediaUploading = false;
   bool _ownPostsLoading = false;
-  List> _ownPosts = [];
+  List<Map<String, dynamic>> _ownPosts = [];
 
   Future<void> _loadOwnPosts() async {
     final user = SupabaseConfig.isConfigured
@@ -1839,7 +1839,7 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
           .order('created_at', ascending: false)
           .limit(30);
       if (mounted) {
-        setState(() => _ownPosts = List>.from(rows));
+        setState(() => _ownPosts = List<Map<String, dynamic>>.from(rows));
       }
     } catch (e) {
       debugPrint('Own posts load failed: $e');
