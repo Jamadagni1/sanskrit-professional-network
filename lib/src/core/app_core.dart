@@ -223,21 +223,10 @@ String tr(String key) {
   if (lang == 'संस्कृतम्') return _sanskritUi[key] ?? _sanskritLabels[key] ?? _sanskritExtraUi[key] ?? key;
   return _englishUi[key] ?? _englishLabels[key] ?? _englishExtraUi[key] ?? key;
 }
-;
-;
-;
 // V28 complete UI label dictionaries. Names, dates, sample posts and user-entered
 // content intentionally remain unchanged; these maps translate interface copy.
-;
-;
-;
-
 // Additional V28.3 translations for screens and controls that were previously
 // rendered in a fixed language. Hindi remains the source text for these keys.
-;
-;
-;
-
 class LocalizedText extends StatelessWidget {
   final String message;
   final TextStyle? style;
