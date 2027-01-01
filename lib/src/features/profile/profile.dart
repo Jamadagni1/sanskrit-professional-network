@@ -373,7 +373,7 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
         client.from('profiles')
           .select('user_id,full_name,role,headline,institution,location,expertise,research_interests,about,avatar_url,cover_url,followers_visibility')
           .eq('user_id', id).maybeSingle(),
-        client.from('posts').select('id,body,post_type,media_urls,created_at')
+        client.from('posts').select('id,author_id,body,post_type,media_urls,created_at')
           .eq('author_id', id)
           .order('created_at', ascending: false).limit(1000),
         safeStats(),
