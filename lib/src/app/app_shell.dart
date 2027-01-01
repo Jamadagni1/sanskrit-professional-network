@@ -4,6 +4,7 @@ class SanskritNetworkApp extends StatelessWidget {
   const SanskritNetworkApp({super.key});
   @override
   Widget build(BuildContext context) => MaterialApp(
+    navigatorKey: appNavigatorKey,
     debugShowCheckedModeBanner: false,
     title: 'Sanskrit Professional Network',
     builder: (context, child) => ValueListenableBuilder<String>(valueListenable: appLanguage, builder: (context, language, _) => child ?? const SizedBox.shrink()),
@@ -561,10 +562,11 @@ class _MainNavigationState extends State<MainNavigation> {
     _appPresenceTimer?.cancel();
     super.dispose();
   }
-  late final pages = [
+  int _profileRefreshKey = 0;
+  List<Widget> get pages => [
     const HomeFeedScreen(),
     const ConnectionsScreen(),
-    const ProfessionalProfileScreen(),
+    ProfessionalProfileScreen(key: ValueKey(_profileRefreshKey)),
     const MessagesScreen(),
     const JobsScreen(),
   ];
@@ -575,7 +577,13 @@ class _MainNavigationState extends State<MainNavigation> {
   Widget _drawerItem(IconData icon, String title, int destination) => ListTile(
     leading: Icon(icon, color: navy), title: Text(title, style: const TextStyle(color: navy, fontWeight: FontWeight.w600)),
     selected: index == destination, selectedTileColor: gold.withOpacity(.18),
-    onTap: () { setState(() => index = destination); Navigator.pop(context); },
+    onTap: () {
+      setState(() {
+        if (destination == 2) _profileRefreshKey++;
+        index = destination;
+      });
+      Navigator.pop(context);
+    },
   );
   @override Widget build(BuildContext context) => Scaffold(
     key: mainNavigationScaffoldKey,
@@ -598,10 +606,24 @@ class _MainNavigationState extends State<MainNavigation> {
           onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const SanskritAIAssistantScreen())); },
         ),
         ListTile(
+          leading: const Icon(Icons.bookmark_outline, color: navy),
+          title: LocalizedText('Saved Posts', style: TextStyle(color: navy, fontWeight: FontWeight.w600)),
+          onTap: () {
+            Navigator.pop(context);
+            Navigator.push(context, MaterialPageRoute(builder: (_) => const SavedPostsScreen()));
+          },
+        ),
+        ListTile(
           leading: const Icon(Icons.work_outline, color: navy),
           title: LocalizedText('Jobs & Opportunities', style: TextStyle(color: navy, fontWeight: FontWeight.w600)),
           subtitle: LocalizedText('नौकरी • अवसर • आवेदन'),
           onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const JobsScreen())); },
+        ),
+        ListTile(
+          leading: const Icon(Icons.event_available_outlined, color: navy),
+          title: LocalizedText('Events & Competitions', style: TextStyle(color: navy, fontWeight: FontWeight.w600)),
+          subtitle: LocalizedText('कार्यक्रम • प्रतियोगिताएँ'),
+          onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const EventsCompetitionsScreen())); },
         ),
         ListTile(
           leading: const Icon(Icons.campaign_outlined, color: navy),
@@ -620,14 +642,11 @@ class _MainNavigationState extends State<MainNavigation> {
     bottomNavigationBar: NavigationBarTheme(
       data: NavigationBarThemeData(labelTextStyle: MaterialStateProperty.all(const TextStyle(fontSize: 10, fontWeight: FontWeight.w600))),
       child: NavigationBar(
-        selectedIndex: index, onDestinationSelected: (i) {
-          if (i == 4) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Coming Soon')));
-            return;
-          }
-          setState(() => index = i);
-        },
+        selectedIndex: index,
+        onDestinationSelected: (i) => setState(() {
+          if (i == 2) _profileRefreshKey++;
+          index = i;
+        }),
         backgroundColor: Colors.white, indicatorColor: gold.withOpacity(.25),
         destinations: [
           NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: tr('Home')),
@@ -640,4 +659,3 @@ class _MainNavigationState extends State<MainNavigation> {
     ),
   );
 }
-
