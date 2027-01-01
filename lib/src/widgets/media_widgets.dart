@@ -356,9 +356,6 @@ class _OwnProfilePostCardState extends State<_OwnProfilePostCard> {
       final rows = await client.from('post_comments').select('id,body,author_id,created_at')
         .eq('post_id', _id).order('created_at');
       final comments = List<Map<String, dynamic>>.from(rows);
-      final authorIds = comments.map((c) => (c['author_id'] ?? '').toString()).where((v) => v.isNotEmpty).toSet().toList();
-      final profileRows = authorIds.isEmpty ? <Map<String, dynamic>>[] : List<Map<String, dynamic>>.from(await client.from('profiles').select('user_id,full_name,avatar_url,headline,role').inFilter('user_id', authorIds));
-      final byId = {for (final p in profileRows) p['user_id'].toString(): p};
       if (!mounted) return;
       await showModalBottomSheet<void>(context: context, showDragHandle: true,
         builder: (ctx) => SizedBox(height: MediaQuery.of(ctx).size.height * .65,
@@ -366,16 +363,10 @@ class _OwnProfilePostCardState extends State<_OwnProfilePostCard> {
             const Padding(padding: EdgeInsets.all(14), child: Text('Comments',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: navy))),
             Expanded(child: comments.isEmpty ? const Center(child: Text('अभी कोई comment नहीं है।')) :
-              ListView(children: comments.map((c) {
-                final profile = byId[(c['author_id'] ?? '').toString()] ?? {};
-                final avatar = (profile['avatar_url'] ?? '').toString();
-                final name = (profile['full_name'] ?? 'Member').toString();
-                return ListTile(
-                  leading: CircleAvatar(backgroundColor: navy, backgroundImage: avatar.isNotEmpty ? NetworkImage(avatar) : null, child: avatar.isEmpty ? const Icon(Icons.person, color: gold) : null),
-                  title: Text(name, style: const TextStyle(fontWeight: FontWeight.w600, color: navy)),
-                  subtitle: Text((c['body'] ?? '').toString()),
-                );
-              }).toList())),
+              ListView(children: comments.map((c) => ListTile(
+                leading: const CircleAvatar(child: Icon(Icons.person)),
+                title: Text((c['body'] ?? '').toString()),
+              )).toList())),
           ])));
     } catch (e) { _message('Comments load नहीं हुए: $e'); }
   }
@@ -419,25 +410,10 @@ class _OwnProfilePostCardState extends State<_OwnProfilePostCard> {
     setState(() => _translating = true);
     try {
       final source = RegExp(r'[A-Za-z]').hasMatch(_body) ? 'en-IN' : 'hi-IN';
-      // Sarvam endpoint accepts up to 2,000 characters per request. Split long
-      // posts into safe chunks and join the translated pieces in original order.
-      final chunks = <String>[];
-      var remaining = _body;
-      while (remaining.isNotEmpty) {
-        if (remaining.length <= 1800) { chunks.add(remaining); break; }
-        var cut = remaining.lastIndexOf(' ', 1800);
-        if (cut < 900) cut = 1800;
-        chunks.add(remaining.substring(0, cut));
-        remaining = remaining.substring(cut).trimLeft();
-      }
-      final translatedParts = <String>[];
-      for (final chunk in chunks) {
-        final response = await client.functions.invoke('translate-post', body: {'input': chunk, 'source_language_code': source, 'target_language_code': target});
-        final value = response.data is Map ? response.data['translated_text']?.toString() : null;
-        if (response.status < 200 || response.status >= 300 || value == null || value.isEmpty) throw Exception('अनुवाद सेवा से सही उत्तर नहीं मिला।');
-        translatedParts.add(value);
-      }
-      if (mounted) setState(() => _translated = translatedParts.join('\n\n'));
+      final response = await client.functions.invoke('translate-post', body: {'input': _body, 'source_language_code': source, 'target_language_code': target});
+      final value = response.data is Map ? response.data['translated_text']?.toString() : null;
+      if (response.status < 200 || response.status >= 300 || value == null || value.isEmpty) throw Exception('अनुवाद सेवा से सही उत्तर नहीं मिला।');
+      if (mounted) setState(() => _translated = value);
     } catch (e) { _message('अनुवाद नहीं हुआ: $e'); }
     finally { if (mounted) setState(() => _translating = false); }
   }
@@ -452,7 +428,7 @@ class _OwnProfilePostCardState extends State<_OwnProfilePostCard> {
         Row(children: [CircleAvatar(backgroundColor: gold, backgroundImage: (widget.avatarUrl ?? '').isNotEmpty ? NetworkImage(widget.avatarUrl!) : null, child: (widget.avatarUrl ?? '').isEmpty ? const Icon(Icons.person, color: navy) : null), const SizedBox(width: 9), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(widget.authorName, style: const TextStyle(fontWeight: FontWeight.bold, color: navy)), Text(postTimeLabel(DateTime.tryParse(widget.post['created_at']?.toString() ?? '')?.toLocal()), style: const TextStyle(fontSize: 11, color: Colors.black54))])), const Icon(Icons.public, size: 17, color: Colors.black45)]),
         if (_body.trim().isNotEmpty) ...[
           const SizedBox(height: 12),
-          GestureDetector(onLongPress: () async { await Clipboard.setData(ClipboardData(text: _translated ?? _body)); if (mounted) _message('Post text copied'); }, child: SelectionArea(child: Text(_translated ?? _body, maxLines: longText && !_expanded ? 7 : null, overflow: longText && !_expanded ? TextOverflow.ellipsis : TextOverflow.visible, style: const TextStyle(height: 1.45)))),
+          Text(_translated ?? _body, maxLines: longText && !_expanded ? 7 : null, overflow: longText && !_expanded ? TextOverflow.ellipsis : TextOverflow.visible, style: const TextStyle(height: 1.45)),
           if (longText) Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: () => setState(() => _expanded = !_expanded), child: Text(_expanded ? 'Show less' : 'See more'))),
           if (hashtags.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 3), child: Wrap(spacing: 6, children: hashtags.map((tag) => Text(tag, style: const TextStyle(color: blue, fontWeight: FontWeight.w600))).toList())),
           if (_translated != null) Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: () => setState(() => _translated = null), child: const Text('मूल पोस्ट दिखाएँ'))),
