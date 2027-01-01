@@ -33,7 +33,7 @@ class _PublicProfessionalProfileScreenState
   List<String> _videoPortfolio = [];
   List<String> _researchInterests = [];
   List<String> _achievements = [];
-  List<Map<String, dynamic>> _memberPosts = [];
+  List> _memberPosts = [];
 
   @override
   void initState() {
@@ -116,7 +116,7 @@ class _PublicProfessionalProfileScreenState
         );
         return;
       }
-      final rows = List<Map<String, dynamic>>.from(
+      final rows = List>.from(
         result['followers'] as List? ?? const [],
       );
       if (!mounted) return;
@@ -377,7 +377,7 @@ class _PublicProfessionalProfileScreenState
               .rpc('get_profile_network_stats', params: {'p_profile_id': id});
         } catch (e) {
           debugPrint('Profile stats RPC not available: $e');
-          return <Map<String, dynamic>>[];
+          return >[];
         }
       }
 
@@ -416,7 +416,7 @@ class _PublicProfessionalProfileScreenState
                 .maybeSingle(),
       ]);
       final profile = results[0] as Map<String, dynamic>?;
-      final statsRows = List<Map<String, dynamic>>.from(results[2] as List);
+      final statsRows = List>.from(results[2] as List);
       final stats = statsRows.isNotEmpty ? statsRows.first : <String, dynamic>{};
       if (mounted) {
         setState(() {
@@ -461,7 +461,7 @@ class _PublicProfessionalProfileScreenState
               followsMe: _profilePerson.followsMe,
             );
           }
-          _memberPosts = List<Map<String, dynamic>>.from(results[1]);
+          _memberPosts = List>.from(results[1]);
           _followersCount = (stats['followers_count'] as num?)?.toInt() ?? 0;
           _followersVisibility =
               (profile?['followers_visibility'] ?? 'everyone').toString();
@@ -500,6 +500,109 @@ class _PublicProfessionalProfileScreenState
         return true;
     }
   }
+
+  void _openFullProfileDetailsSheet({required bool isOwnProfile}) {
+    final canView = _canViewFullDetails(isOwnProfile: isOwnProfile);
+    final p = _profilePerson;
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: cream,
+      builder: (ctx) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.78,
+        minChildSize: 0.45,
+        maxChildSize: 0.94,
+        builder: (_, controller) => ListView(
+          controller: controller,
+          padding: const EdgeInsets.fromLTRB(18, 6, 18, 28),
+          children: [
+            Text(
+              '${p.name} • ${tr('View Full Profile Details')}',
+              style: const TextStyle(
+                fontSize: 19,
+                fontWeight: FontWeight.bold,
+                color: navy,
+              ),
+            ),
+            const SizedBox(height: 14),
+            if (!canView)
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: Colors.black12),
+                ),
+                child: Text(
+                  _profileDetailsVisibility == 'connections'
+                      ? 'यह सदस्य अपनी विस्तृत प्रोफ़ाइल जानकारी केवल Connections को दिखाता है।'
+                      : 'यह सदस्य अपनी विस्तृत प्रोफ़ाइल जानकारी निजी रखता है।',
+                  style: const TextStyle(color: Colors.black54),
+                ),
+              )
+            else ...[
+              if (_isRealPublicProfileValue(p.about))
+                _publicSection('प्रोफ़ाइल परिचय', p.about.trim()),
+              if (_languages.isNotEmpty)
+                _publicSection('भाषाएँ | Languages', _languages),
+              _publicListSection(
+                'Education | शिक्षा',
+                Icons.school_outlined,
+                _education,
+              ),
+              _publicListSection(
+                'Experience | अनुभव',
+                Icons.work_outline,
+                _experience,
+              ),
+              _publicListSection(
+                'Skills | कौशल',
+                Icons.auto_awesome_outlined,
+                _skills,
+              ),
+              _publicListSection(
+                'Publications | प्रकाशन',
+                Icons.menu_book_outlined,
+                _publications,
+              ),
+              _publicListSection(
+                'Certificates | प्रमाणपत्र',
+                Icons.workspace_premium_outlined,
+                _certificates,
+              ),
+              _publicListSection(
+                'Research Interests | शोध रुचियाँ',
+                Icons.lightbulb_outline,
+                _researchInterests,
+              ),
+              _publicListSection(
+                'Achievements | उपलब्धियाँ',
+                Icons.emoji_events_outlined,
+                _achievements,
+              ),
+              if (_videoPortfolio.isNotEmpty)
+                _publicVideoPortfolioSection(_videoPortfolio),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _fullProfileDetailsBox({required bool isOwnProfile}) => Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: () =>
+                _openFullProfileDetailsSheet(isOwnProfile: isOwnProfile),
+            icon: const Icon(Icons.assignment_ind_outlined),
+            label: const LocalizedText('View Full Profile Details'),
+          ),
+        ),
+      );
 
   Future<void> _openExternalLink(String url) async {
     final uri = Uri.tryParse(url.trim());
@@ -996,7 +1099,6 @@ class _PublicProfessionalProfileScreenState
         ? Supabase.instance.client.auth.currentUser?.id
         : null;
     final isOwnProfile = currentUid != null && p.userId == currentUid;
-    final canViewDetails = _canViewFullDetails(isOwnProfile: isOwnProfile);
     return Scaffold(
       appBar: AppBar(
         title: const LocalizedText('Professional Profile'),
@@ -1322,67 +1424,8 @@ class _PublicProfessionalProfileScreenState
                   ),
                 ],
                 const SizedBox(height: 18),
-                if (_isRealPublicProfileValue(p.about))
-                  _publicSection('प्रोफ़ाइल परिचय', p.about.trim()),
-                if (!canViewDetails)
-                  Container(
-                    width: double.infinity,
-                    margin: const EdgeInsets.only(bottom: 12),
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: Colors.black12),
-                    ),
-                    child: Text(
-                      _profileDetailsVisibility == 'connections'
-                          ? 'यह सदस्य अपनी विस्तृत प्रोफ़ाइल जानकारी केवल Connections को दिखाता है।'
-                          : 'यह सदस्य अपनी विस्तृत प्रोफ़ाइल जानकारी निजी रखता है।',
-                      style: const TextStyle(color: Colors.black54),
-                    ),
-                  )
-                else ...[
-                  if (_languages.isNotEmpty)
-                    _publicSection('भाषाएँ | Languages', _languages),
-                  _publicListSection(
-                    'Education | शिक्षा',
-                    Icons.school_outlined,
-                    _education,
-                  ),
-                  _publicListSection(
-                    'Experience | अनुभव',
-                    Icons.work_outline,
-                    _experience,
-                  ),
-                  _publicListSection(
-                    'Skills | कौशल',
-                    Icons.auto_awesome_outlined,
-                    _skills,
-                  ),
-                  _publicListSection(
-                    'Publications | प्रकाशन',
-                    Icons.menu_book_outlined,
-                    _publications,
-                  ),
-                  _publicListSection(
-                    'Certificates | प्रमाणपत्र',
-                    Icons.workspace_premium_outlined,
-                    _certificates,
-                  ),
-                  _publicListSection(
-                    'Research Interests | शोध रुचियाँ',
-                    Icons.lightbulb_outline,
-                    _researchInterests,
-                  ),
-                  _publicListSection(
-                    'Achievements | उपलब्धियाँ',
-                    Icons.emoji_events_outlined,
-                    _achievements,
-                  ),
-                  if (_videoPortfolio.isNotEmpty)
-                    _publicVideoPortfolioSection(_videoPortfolio),
-                ],
-                const SizedBox(height: 16),
+                _fullProfileDetailsBox(isOwnProfile: isOwnProfile),
+                const SizedBox(height: 4),
                 Container(
                   key: _postsSectionKey,
                   alignment: Alignment.centerLeft,
@@ -1583,7 +1626,7 @@ class _ProfileConnectionsListScreenState
     extends State<ProfileConnectionsListScreen> {
   bool _loading = true;
   String? _error;
-  List<Map<String, dynamic>> _members = [];
+  List> _members = [];
 
   @override
   void initState() {
@@ -1600,7 +1643,7 @@ class _ProfileConnectionsListScreenState
       );
       if (!mounted) return;
       setState(() {
-        _members = List<Map<String, dynamic>>.from(profiles as List);
+        _members = List>.from(profiles as List);
         _loading = false;
       });
     } catch (e) {
@@ -1694,7 +1737,7 @@ class _ProfileConnectionsListScreenState
 }
 
 class ProfileFollowersListScreen extends StatelessWidget {
-  final List<Map<String, dynamic>> rows;
+  final List> rows;
   const ProfileFollowersListScreen({super.key, required this.rows});
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -1780,7 +1823,7 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
   int _postsCount = 0;
   bool _mediaUploading = false;
   bool _ownPostsLoading = false;
-  List<Map<String, dynamic>> _ownPosts = [];
+  List> _ownPosts = [];
 
   Future<void> _loadOwnPosts() async {
     final user = SupabaseConfig.isConfigured
@@ -1796,7 +1839,7 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
           .order('created_at', ascending: false)
           .limit(30);
       if (mounted) {
-        setState(() => _ownPosts = List<Map<String, dynamic>>.from(rows));
+        setState(() => _ownPosts = List>.from(rows));
       }
     } catch (e) {
       debugPrint('Own posts load failed: $e');
