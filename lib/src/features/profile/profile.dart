@@ -20,6 +20,8 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
   bool _isBlockedByThem = false;
   int _followersCount = 0, _connectionsCount = 0, _postsCount = 0;
   String _followersVisibility = 'everyone';
+  String _connectionsVisibility = 'everyone';
+  bool _viewerIsConnected = false;
   List<Map<String, dynamic>> _memberPosts = [];
 
   @override
@@ -371,7 +373,7 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
       }
       final results = await Future.wait([
         client.from('profiles')
-          .select('user_id,full_name,role,headline,institution,location,expertise,research_interests,about,avatar_url,cover_url,followers_visibility')
+          .select('user_id,full_name,role,headline,institution,location,expertise,research_interests,about,avatar_url,cover_url,followers_visibility,connections_visibility')
           .eq('user_id', id).maybeSingle(),
         client.from('posts').select('id,body,post_type,media_urls,created_at')
           .eq('author_id', id)
@@ -415,6 +417,7 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
         _memberPosts = List<Map<String, dynamic>>.from(results[1]);
         _followersCount = (stats['followers_count'] as num?)?.toInt() ?? 0;
         _followersVisibility = (profile?['followers_visibility'] ?? 'everyone').toString();
+        _connectionsVisibility = (profile?['connections_visibility'] ?? 'everyone').toString();
         _connectionsCount = (stats['connections_count'] as num?)?.toInt() ?? 0;
         _postsCount = (stats['posts_count'] as num?)?.toInt() ?? _memberPosts.length;
         _profilePerson.following = results[3] != null;
@@ -427,6 +430,7 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
             ? (outgoing ? 'pending_outgoing' : 'pending_incoming')
             : rawStatus;
         _profilePerson.connected = rawStatus == 'accepted';
+        _viewerIsConnected = rawStatus == 'accepted';
       });
     } catch (e) {
       debugPrint('Public profile posts load error: $e');
@@ -892,10 +896,14 @@ class _PublicProfessionalProfileScreenState extends State<PublicProfessionalProf
               ),
               const SizedBox(height: 10),
               Row(children: [
-                _publicStat('$_connectionsCount', 'Connections', onTap: isOwnProfile ? _openOwnConnections : _openProfileConnections),
-                const SizedBox(width: 22),
-                _publicStat('$_followersCount', 'Followers', onTap: _openProfileFollowers),
-                const SizedBox(width: 22),
+                if (isOwnProfile || _connectionsVisibility == 'everyone' || (_connectionsVisibility == 'connections' && _viewerIsConnected)) ...[
+                  _publicStat('$_connectionsCount', 'Connections', onTap: isOwnProfile ? _openOwnConnections : _openProfileConnections),
+                  const SizedBox(width: 22),
+                ],
+                if (isOwnProfile || _followersVisibility == 'everyone' || (_followersVisibility == 'connections' && _viewerIsConnected)) ...[
+                  _publicStat('$_followersCount', 'Followers', onTap: _openProfileFollowers),
+                  const SizedBox(width: 22),
+                ],
                 _publicStat('$_postsCount', 'Posts', onTap: _scrollToOwnPosts),
               ]),
               if (isOwnProfile) ...[
