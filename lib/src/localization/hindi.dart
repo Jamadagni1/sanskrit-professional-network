@@ -3,7 +3,7 @@ part of '../../main.dart';
 // Manually editable Hindi UI translations. Keep source keys unchanged.
 const Map<String, String> _hindiLabels = {
   'Home Feed':'होम फ़ीड','Connections':'सम्बन्ध','My Profile & Portfolio':'मेरी प्रोफ़ाइल और पोर्टफोलियो','Messages':'संदेश','Jobs & Opportunities':'नौकरियाँ और अवसर','Saved Posts':'सहेजी गई पोस्ट','Settings':'सेटिंग्स','About the Platform':'मंच के बारे में','Notifications':'सूचनाएँ','App Language':'ऐप की भाषा','Choose Language':'भाषा चुनें','Choose your preferred language':'अपनी पसंदीदा भाषा चुनें','Continue':'आगे बढ़ें','Recent conversations':'हाल की बातचीत','unread':'अपठित','chats':'चैट','Edit message':'संदेश संपादित करें','Reply':'जवाब दें','Delete for me':'मेरे लिए हटाएँ','Delete for everyone':'सबके लिए हटाएँ','Cancel':'रद्द करें','Long press for options':'विकल्पों के लिए देर तक दबाएँ','Edit Post':'पोस्ट संपादित करें','Save':'सहेजें','Comments':'टिप्पणियाँ','Comment':'टिप्पणी','Share Post':'पोस्ट साझा करें','Logout (Demo)':'लॉगआउट (डेमो)','Privacy':'गोपनीयता','Preferences':'प्राथमिकताएँ','Like':'पसंद','Share':'साझा करें','Photo':'फ़ोटो','Video':'वीडियो','Article':'लेख','Event':'कार्यक्रम','Comment भेजें':'टिप्पणी भेजें','नई पोस्ट बनाएँ':'नई पोस्ट बनाएँ','आज आप क्या साझा करना चाहेंगे?':'आज आप क्या साझा करना चाहेंगे?'
-}
+};
 
 const Map<String, String> _hindiUi = {'परिचय | About':'परिचय','विशेषज्ञता | Specialization':'विशेषज्ञता','आपकी प्रकाशित पोस्ट यहाँ दिखाई देंगी।':'आपकी प्रकाशित पोस्ट यहाँ दिखाई देंगी।','My Profile':'मेरी प्रोफ़ाइल',
 'सम्बन्धाः एवं नेटवर्क':'सम्बन्ध एवं नेटवर्क',
@@ -161,7 +161,7 @@ const Map<String, String> _hindiUi = {'परिचय | About':'परिचय
 'Logout (Demo)': 'लॉगआउट (डेमो)',
 'शीघ्रमेव • Coming soon': 'जल्द आ रहा है',
 'Choose your language':'अपनी भाषा चुनें','Language updated for this session':'इस सत्र के लिए भाषा बदल दी गई','Interested ✓':'रुचि है ✓','I’m Interested':'मुझे रुचि है','Liked':'पसंद किया','All':'सभी','All roles':'सभी भूमिकाएँ','All locations':'सभी स्थान','All institutions':'सभी संस्थाएँ','Send':'भेजें','Search':'खोजें','Apply':'आवेदन करें','Apply Now':'अभी आवेदन करें','Save job':'नौकरी सहेजें','Remove saved job':'सहेजी गई नौकरी हटाएँ','Withdraw application':'आवेदन वापस लें','Post a Job':'नौकरी पोस्ट करें','Career tools':'करियर टूल्स','Report / Safety':'रिपोर्ट / सुरक्षा','Account / Login':'खाता / लॉगिन'
-}
+};
 
 const Map<String, String> _hindiExtraUi = {
   'सभी':'सभी','लेख':'लेख','कार्यक्रम':'कार्यक्रम','वीडियो':'वीडियो','फोटो':'फ़ोटो',
@@ -197,4 +197,4 @@ const Map<String, String> _hindiExtraUi = {
   'Clear chat':'चैट साफ़ करें',
   'Withdraw application':'आवेदन वापस लें','Help Center':'सहायता केंद्र','Events & Competitions':'कार्यक्रम एवं प्रतियोगिताएँ',
 
-}
+};
