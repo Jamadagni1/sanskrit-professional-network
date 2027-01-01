@@ -23,7 +23,17 @@ class _PublicProfessionalProfileScreenState
   bool _isBlockedByThem = false;
   int _followersCount = 0, _connectionsCount = 0, _postsCount = 0;
   String _followersVisibility = 'everyone';
-  List<Map<String, dynamic>> _memberPosts = [];
+  String _profileDetailsVisibility = 'everyone';
+  String _languages = '';
+  List<String> _education = [];
+  List<String> _experience = [];
+  List<String> _skills = [];
+  List<String> _publications = [];
+  List<String> _certificates = [];
+  List<String> _videoPortfolio = [];
+  List<String> _researchInterests = [];
+  List<String> _achievements = [];
+  List> _memberPosts = [];
 
   @override
   void initState() {
@@ -106,8 +116,9 @@ class _PublicProfessionalProfileScreenState
         );
         return;
       }
-      final rows =
-          List<Map<String, dynamic>>.from(result['followers'] as List? ?? const []);
+      final rows = List>.from(
+        result['followers'] as List? ?? const [],
+      );
       if (!mounted) return;
       await Navigator.push(
         context,
@@ -348,6 +359,11 @@ class _PublicProfessionalProfileScreenState
     });
   }
 
+  List<String> _cleanStringList(dynamic raw) => ((raw as List?) ?? const [])
+      .map((e) => e.toString().trim())
+      .where((e) => e.isNotEmpty)
+      .toList();
+
   Future<void> _loadMemberPosts() async {
     final id = _profilePerson.userId;
     if (id == null || id.isEmpty || !SupabaseConfig.isConfigured) return;
@@ -361,7 +377,7 @@ class _PublicProfessionalProfileScreenState
               .rpc('get_profile_network_stats', params: {'p_profile_id': id});
         } catch (e) {
           debugPrint('Profile stats RPC not available: $e');
-          return <Map<String, dynamic>>[];
+          return >[];
         }
       }
 
@@ -369,7 +385,7 @@ class _PublicProfessionalProfileScreenState
         client
             .from('profiles')
             .select(
-              'user_id,full_name,role,headline,institution,location,expertise,research_interests,about,avatar_url,cover_url,followers_visibility',
+              'user_id,full_name,role,headline,institution,location,expertise,research_interests,about,avatar_url,cover_url,followers_visibility,profile_details_visibility,skills,education,experience,publications,languages,certificates,video_portfolio,achievements',
             )
             .eq('user_id', id)
             .maybeSingle(),
@@ -400,7 +416,7 @@ class _PublicProfessionalProfileScreenState
                 .maybeSingle(),
       ]);
       final profile = results[0] as Map<String, dynamic>?;
-      final statsRows = List<Map<String, dynamic>>.from(results[2] as List);
+      final statsRows = List>.from(results[2] as List);
       final stats = statsRows.isNotEmpty ? statsRows.first : <String, dynamic>{};
       if (mounted) {
         setState(() {
@@ -408,6 +424,19 @@ class _PublicProfessionalProfileScreenState
             final name = profile['full_name']?.toString().trim();
             final headline = profile['headline']?.toString().trim();
             final role = profile['role']?.toString().trim();
+            _researchInterests = _cleanStringList(profile['research_interests']);
+            _education = _cleanStringList(profile['education']);
+            _experience = _cleanStringList(profile['experience']);
+            _skills = _cleanStringList(profile['skills']);
+            _publications = _cleanStringList(profile['publications']);
+            _certificates = _cleanStringList(profile['certificates']);
+            _videoPortfolio = _cleanStringList(profile['video_portfolio']);
+            _achievements = _cleanStringList(profile['achievements']);
+            _languages = (profile['languages'] ?? '').toString().trim();
+            _profileDetailsVisibility =
+                (profile['profile_details_visibility'] ?? 'everyone')
+                    .toString();
+
             _profilePerson = NetworkPerson(
               name != null && name.isNotEmpty ? name : _profilePerson.name,
               headline != null && headline.isNotEmpty
@@ -416,16 +445,8 @@ class _PublicProfessionalProfileScreenState
                       ? role
                       : _profilePerson.role),
               profile['institution']?.toString() ?? _profilePerson.institution,
-              ((profile['research_interests'] as List?) ?? const [])
-                      .map((e) => e.toString())
-                      .where((e) => e.trim().isNotEmpty)
-                      .join(' • ')
-                      .trim()
-                      .isNotEmpty
-                  ? ((profile['research_interests'] as List)
-                      .map((e) => e.toString())
-                      .where((e) => e.trim().isNotEmpty)
-                      .join(' • '))
+              _researchInterests.isNotEmpty
+                  ? _researchInterests.join(' • ')
                   : (profile['expertise'] ?? '').toString(),
               (profile['location'] ?? '').toString(),
               userId: _profilePerson.userId,
@@ -440,7 +461,7 @@ class _PublicProfessionalProfileScreenState
               followsMe: _profilePerson.followsMe,
             );
           }
-          _memberPosts = List<Map<String, dynamic>>.from(results[1]);
+          _memberPosts = List>.from(results[1]);
           _followersCount = (stats['followers_count'] as num?)?.toInt() ?? 0;
           _followersVisibility =
               (profile?['followers_visibility'] ?? 'everyone').toString();
@@ -464,6 +485,34 @@ class _PublicProfessionalProfileScreenState
       debugPrint('Public profile posts load error: $e');
     } finally {
       if (mounted) setState(() => _postsLoading = false);
+    }
+  }
+
+  bool _canViewFullDetails({required bool isOwnProfile}) {
+    if (isOwnProfile) return true;
+    switch (_profileDetailsVisibility) {
+      case 'only_me':
+        return false;
+      case 'connections':
+        return _profilePerson.connected;
+      case 'everyone':
+      default:
+        return true;
+    }
+  }
+
+  Future<void> _openExternalLink(String url) async {
+    final uri = Uri.tryParse(url.trim());
+    if (uri == null ||
+        !uri.hasScheme ||
+        !['http', 'https'].contains(uri.scheme)) {
+      _showProfileActionMessage('लिंक सही नहीं है।');
+      return;
+    }
+    try {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (e) {
+      _showProfileActionMessage('लिंक नहीं खुल सका: $e');
     }
   }
 
@@ -947,6 +996,7 @@ class _PublicProfessionalProfileScreenState
         ? Supabase.instance.client.auth.currentUser?.id
         : null;
     final isOwnProfile = currentUid != null && p.userId == currentUid;
+    final canViewDetails = _canViewFullDetails(isOwnProfile: isOwnProfile);
     return Scaffold(
       appBar: AppBar(
         title: const LocalizedText('Professional Profile'),
@@ -1033,10 +1083,10 @@ class _PublicProfessionalProfileScreenState
                     child: CircleAvatar(
                       radius: 45,
                       backgroundColor: navy,
-                      backgroundImage: p.avatarUrl == null ||
-                              p.avatarUrl!.isEmpty
-                          ? null
-                          : CachedNetworkImageProvider(p.avatarUrl!),
+                      backgroundImage:
+                          p.avatarUrl == null || p.avatarUrl!.isEmpty
+                              ? null
+                              : CachedNetworkImageProvider(p.avatarUrl!),
                       child: p.avatarUrl == null || p.avatarUrl!.isEmpty
                           ? Text(
                               p.name.isEmpty ? '?' : p.name.substring(0, 1),
@@ -1274,6 +1324,64 @@ class _PublicProfessionalProfileScreenState
                 const SizedBox(height: 18),
                 if (_isRealPublicProfileValue(p.about))
                   _publicSection('प्रोफ़ाइल परिचय', p.about.trim()),
+                if (!canViewDetails)
+                  Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: Colors.black12),
+                    ),
+                    child: Text(
+                      _profileDetailsVisibility == 'connections'
+                          ? 'यह सदस्य अपनी विस्तृत प्रोफ़ाइल जानकारी केवल Connections को दिखाता है।'
+                          : 'यह सदस्य अपनी विस्तृत प्रोफ़ाइल जानकारी निजी रखता है।',
+                      style: const TextStyle(color: Colors.black54),
+                    ),
+                  )
+                else ...[
+                  if (_languages.isNotEmpty)
+                    _publicSection('भाषाएँ | Languages', _languages),
+                  _publicListSection(
+                    'Education | शिक्षा',
+                    Icons.school_outlined,
+                    _education,
+                  ),
+                  _publicListSection(
+                    'Experience | अनुभव',
+                    Icons.work_outline,
+                    _experience,
+                  ),
+                  _publicListSection(
+                    'Skills | कौशल',
+                    Icons.auto_awesome_outlined,
+                    _skills,
+                  ),
+                  _publicListSection(
+                    'Publications | प्रकाशन',
+                    Icons.menu_book_outlined,
+                    _publications,
+                  ),
+                  _publicListSection(
+                    'Certificates | प्रमाणपत्र',
+                    Icons.workspace_premium_outlined,
+                    _certificates,
+                  ),
+                  _publicListSection(
+                    'Research Interests | शोध रुचियाँ',
+                    Icons.lightbulb_outline,
+                    _researchInterests,
+                  ),
+                  _publicListSection(
+                    'Achievements | उपलब्धियाँ',
+                    Icons.emoji_events_outlined,
+                    _achievements,
+                  ),
+                  if (_videoPortfolio.isNotEmpty)
+                    _publicVideoPortfolioSection(_videoPortfolio),
+                ],
                 const SizedBox(height: 16),
                 Container(
                   key: _postsSectionKey,
@@ -1366,6 +1474,95 @@ class _PublicProfessionalProfileScreenState
           ],
         ),
       );
+
+  Widget _publicListSection(String title, IconData icon, List<String> items) {
+    if (items.isEmpty) return const SizedBox.shrink();
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 11),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.black12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 18, color: blue),
+              const SizedBox(width: 8),
+              Text(
+                title,
+                style: const TextStyle(fontWeight: FontWeight.bold, color: navy),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          ...items.map(
+            (item) => Padding(
+              padding: const EdgeInsets.only(bottom: 5),
+              child: Text('• $item', style: const TextStyle(height: 1.35)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _publicVideoPortfolioSection(List<String> urls) => Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(bottom: 11),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: Colors.black12),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Row(
+              children: [
+                Icon(Icons.ondemand_video_outlined, size: 18, color: blue),
+                SizedBox(width: 8),
+                Text(
+                  'Video Portfolio (YouTube Links)',
+                  style: TextStyle(fontWeight: FontWeight.bold, color: navy),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            ...urls.map((url) {
+              if (extractYouTubeUrl(url) != null) {
+                return YouTubeLinkPreviewCard(url: url, compact: true);
+              }
+              return Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: InkWell(
+                  onTap: () => _openExternalLink(url),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.link, size: 18, color: navy),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          url,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: blue),
+                        ),
+                      ),
+                      const Icon(Icons.open_in_new, size: 16, color: blue),
+                    ],
+                  ),
+                ),
+              );
+            }),
+          ],
+        ),
+      );
 }
 
 class ProfileConnectionsListScreen extends StatefulWidget {
@@ -1386,7 +1583,7 @@ class _ProfileConnectionsListScreenState
     extends State<ProfileConnectionsListScreen> {
   bool _loading = true;
   String? _error;
-  List<Map<String, dynamic>> _members = [];
+  List> _members = [];
 
   @override
   void initState() {
@@ -1403,7 +1600,7 @@ class _ProfileConnectionsListScreenState
       );
       if (!mounted) return;
       setState(() {
-        _members = List<Map<String, dynamic>>.from(profiles as List);
+        _members = List>.from(profiles as List);
         _loading = false;
       });
     } catch (e) {
@@ -1497,7 +1694,7 @@ class _ProfileConnectionsListScreenState
 }
 
 class ProfileFollowersListScreen extends StatelessWidget {
-  final List<Map<String, dynamic>> rows;
+  final List> rows;
   const ProfileFollowersListScreen({super.key, required this.rows});
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -1520,8 +1717,9 @@ class ProfileFollowersListScreen extends StatelessWidget {
                     leading: CircleAvatar(
                       backgroundColor: navy,
                       foregroundColor: gold,
-                      backgroundImage:
-                          avatar.isNotEmpty ? CachedNetworkImageProvider(avatar) : null,
+                      backgroundImage: avatar.isNotEmpty
+                          ? CachedNetworkImageProvider(avatar)
+                          : null,
                       child: avatar.isEmpty
                           ? Text(name.isEmpty ? '?' : name.characters.first)
                           : null,
@@ -1576,12 +1774,13 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
   String _designationBadge = '';
   String _followersVisibility = 'everyone';
   String _connectionsVisibility = 'everyone';
+  String _profileDetailsVisibility = 'everyone';
   int _followersCount = 0;
   int _connectionsCount = 0;
   int _postsCount = 0;
   bool _mediaUploading = false;
   bool _ownPostsLoading = false;
-  List<Map<String, dynamic>> _ownPosts = [];
+  List> _ownPosts = [];
 
   Future<void> _loadOwnPosts() async {
     final user = SupabaseConfig.isConfigured
@@ -1597,7 +1796,7 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
           .order('created_at', ascending: false)
           .limit(30);
       if (mounted) {
-        setState(() => _ownPosts = List<Map<String, dynamic>>.from(rows));
+        setState(() => _ownPosts = List>.from(rows));
       }
     } catch (e) {
       debugPrint('Own posts load failed: $e');
@@ -1737,8 +1936,11 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
   Future<void> _saveProfilePrivacy(String kind, String value) async {
     final user = Supabase.instance.client.auth.currentUser;
     if (user == null) return;
-    final column =
-        kind == 'followers' ? 'followers_visibility' : 'connections_visibility';
+    final column = kind == 'followers'
+        ? 'followers_visibility'
+        : (kind == 'connections'
+            ? 'connections_visibility'
+            : 'profile_details_visibility');
     try {
       await Supabase.instance.client
           .from('profiles')
@@ -1748,8 +1950,10 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
       setState(() {
         if (kind == 'followers') {
           _followersVisibility = value;
-        } else {
+        } else if (kind == 'connections') {
           _connectionsVisibility = value;
+        } else {
+          _profileDetailsVisibility = value;
         }
       });
     } catch (e) {
@@ -1790,6 +1994,14 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
                 await _saveProfilePrivacy('connections', v);
                 setSheet(() {});
               }),
+              _privacyDropdown(
+                'Profile details visibility',
+                _profileDetailsVisibility,
+                (v) async {
+                  await _saveProfilePrivacy('details', v);
+                  setSheet(() {});
+                },
+              ),
               const SizedBox(height: 10),
             ],
           ),
@@ -1851,7 +2063,7 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
       final row = await Supabase.instance.client
           .from('profiles')
           .select(
-            'full_name,role,headline,institution,location,expertise,about,avatar_url,cover_url,followers_visibility,connections_visibility,skills,education,experience,publications,languages,certificates,video_portfolio,research_interests,achievements',
+            'full_name,role,headline,institution,location,expertise,about,avatar_url,cover_url,followers_visibility,connections_visibility,profile_details_visibility,skills,education,experience,publications,languages,certificates,video_portfolio,research_interests,achievements',
           )
           .eq('user_id', user.id)
           .maybeSingle();
@@ -1871,6 +2083,8 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
             (row?['followers_visibility'] ?? 'everyone').toString();
         _connectionsVisibility =
             (row?['connections_visibility'] ?? 'everyone').toString();
+        _profileDetailsVisibility =
+            (row?['profile_details_visibility'] ?? 'everyone').toString();
         if (savedName.isNotEmpty) {
           name = savedName;
         } else if (metadataName.trim().isNotEmpty) {
@@ -1895,7 +2109,9 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
             _isRealPublicProfileValue(savedExpertise) ? savedExpertise : '';
         education
           ..clear()
-          ..addAll((row?['education'] as List? ?? const []).map((e) => e.toString()));
+          ..addAll(
+            (row?['education'] as List? ?? const []).map((e) => e.toString()),
+          );
         experience
           ..clear()
           ..addAll(
@@ -1903,17 +2119,21 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
           );
         skills
           ..clear()
-          ..addAll((row?['skills'] as List? ?? const []).map((e) => e.toString()));
+          ..addAll(
+            (row?['skills'] as List? ?? const []).map((e) => e.toString()),
+          );
         publications
           ..clear()
           ..addAll(
-            (row?['publications'] as List? ?? const []).map((e) => e.toString()),
+            (row?['publications'] as List? ?? const [])
+                .map((e) => e.toString()),
           );
         languages = (row?['languages'] ?? '').toString();
         certificates
           ..clear()
           ..addAll(
-            (row?['certificates'] as List? ?? const []).map((e) => e.toString()),
+            (row?['certificates'] as List? ?? const [])
+                .map((e) => e.toString()),
           );
         videoPortfolio
           ..clear()
@@ -1930,7 +2150,8 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
         achievements
           ..clear()
           ..addAll(
-            (row?['achievements'] as List? ?? const []).map((e) => e.toString()),
+            (row?['achievements'] as List? ?? const [])
+                .map((e) => e.toString()),
           );
 
         profileData.name = name;
@@ -2182,7 +2403,9 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
 
   Future<void> _openExternalVideoLink(String url) async {
     final uri = Uri.tryParse(url.trim());
-    if (uri == null || !uri.hasScheme || !['http', 'https'].contains(uri.scheme)) {
+    if (uri == null ||
+        !uri.hasScheme ||
+        !['http', 'https'].contains(uri.scheme)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('वीडियो लिंक सही नहीं है।')),
       );
@@ -2741,9 +2964,8 @@ class _ProfessionalProfileScreenState extends State<ProfessionalProfileScreen> {
                     ),
                   ],
                   if (about.trim().isNotEmpty &&
-                      !about
-                          .trim()
-                          .startsWith('अपने बारे में, संस्कृत के क्षेत्र में रुचि')) ...[
+                      !about.trim().startsWith(
+                          'अपने बारे में, संस्कृत के क्षेत्र में रुचि')) ...[
                     const SizedBox(height: 12),
                     _section(
                       tr('परिचय | About'),
