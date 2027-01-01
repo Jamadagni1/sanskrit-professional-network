@@ -19,6 +19,9 @@ import 'package:app_links/app_links.dart';
 // Launcher icon source: assets/sanskrit_network_logo.png (configured in pubspec.yaml).
 // Supabase credentials are configured in the project build. Guest-only sample interactions remain local; signed-in features use Supabase.
 part 'src/core/app_core.dart';
+part 'src/localization/hindi.dart';
+part 'src/localization/english.dart';
+part 'src/localization/sanskrit.dart';
 part 'src/app/app_shell.dart';
 part 'src/features/events/events.dart';
 part 'src/features/messaging/messaging.dart';
