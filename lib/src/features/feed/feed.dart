@@ -1454,7 +1454,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                           height: 42,
                           child: ListView(
                             scrollDirection: Axis.horizontal,
-                            children: ['सभी', 'लेख', 'कार्यक्रम', 'फोटो']
+                            children: ['सभी', 'लेख', 'कार्यक्रम', 'फ़ोटो', 'नौकरी']
                                 .map(
                                   (filter) => Padding(
                                     padding: const EdgeInsets.only(right: 8),
@@ -1529,14 +1529,15 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
   String _detectPostKind(DemoPostData post) {
     final tagsLower = post.tags.toLowerCase();
     final textLower = post.text.toLowerCase();
-    final mediaLower = post.mediaType.toLowerCase();
+    final mediaTypeLower = post.mediaType.toLowerCase();
+    final mediaLabelLower = post.mediaLabel.toLowerCase();
     if (tagsLower.contains('कार्यक्रम') || tagsLower.contains('event') || textLower.contains('[कार्यक्रम]')) {
       return 'कार्यक्रम';
     }
     if (tagsLower.contains('नौकरी') || tagsLower.contains('job') || textLower.contains('[नौकरी]')) {
       return 'नौकरी';
     }
-    if (mediaLower.contains('photo') || mediaLower.contains('image')) {
+    if (mediaTypeLower.contains('photo') || mediaTypeLower.contains('image') || mediaLabelLower.contains('photo')) {
       return 'फ़ोटो';
     }
     return 'लेख';
