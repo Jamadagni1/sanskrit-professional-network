@@ -3197,6 +3197,7 @@ class _InteractivePostCommentsSheet extends StatefulWidget {
       _InteractivePostCommentsSheetState();
 }
 
+}
 class _InteractivePostCommentsSheetState
     extends State<_InteractivePostCommentsSheet> {
   final _replyController = TextEditingController();
@@ -3779,6 +3780,9 @@ class _InteractivePostCommentsSheetState
         ),
       );
 
+
+
+
 List<TextSpan> _hashtagSpans(String text, TextStyle baseStyle) {
   final hashtagStyle = baseStyle.copyWith(
     color: blue,
@@ -3787,12 +3791,12 @@ List<TextSpan> _hashtagSpans(String text, TextStyle baseStyle) {
   final regex = RegExp(r'(#[A-Za-z0-9_\u0900-\u097F]+)');
   final spans = <TextSpan>[];
   var start = 0;
-  for (final match in regex.allMatches(text)) {
-    if (match.start > start) {
-      spans.add(TextSpan(text: text.substring(start, match.start), style: baseStyle));
+  for (final m in regex.allMatches(text)) {
+    if (m.start > start) {
+      spans.add(TextSpan(text: text.substring(start, m.start), style: baseStyle));
     }
-    spans.add(TextSpan(text: match.group(0), style: hashtagStyle));
-    start = match.end;
+    spans.add(TextSpan(text: m.group(0), style: hashtagStyle));
+    start = m.end;
   }
   if (start < text.length) {
     spans.add(TextSpan(text: text.substring(start), style: baseStyle));
