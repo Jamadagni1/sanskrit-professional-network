@@ -3197,7 +3197,6 @@ class _InteractivePostCommentsSheet extends StatefulWidget {
       _InteractivePostCommentsSheetState();
 }
 
-}
 class _InteractivePostCommentsSheetState
     extends State<_InteractivePostCommentsSheet> {
   final _replyController = TextEditingController();
@@ -3779,9 +3778,6 @@ class _InteractivePostCommentsSheetState
           ],
         ),
       );
-
-
-
 
 List<TextSpan> _hashtagSpans(String text, TextStyle baseStyle) {
   final hashtagStyle = baseStyle.copyWith(
