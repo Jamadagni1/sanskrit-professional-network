@@ -1933,11 +1933,13 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
             ],
             if (ytUrl != null) YouTubeLinkPreviewCard(url: ytUrl),
             if (post.mediaType.isNotEmpty) _mediaPreview(post),
-            const SizedBox(height: 8),
-            Text(
-              post.tags,
-              style: const TextStyle(color: blue, fontWeight: FontWeight.w600),
-            ),
+            if (post.tags.trim().isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(
+                post.tags,
+                style: const TextStyle(color: blue, fontWeight: FontWeight.w600),
+              ),
+            ],
             const SizedBox(height: 4),
             Row(
               children: [
@@ -1945,7 +1947,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                   onTap: () => _showPostLikes(post),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
-                      vertical: 7,
+                      vertical: 2,
                       horizontal: 2,
                     ),
                     child: Text(
@@ -1959,7 +1961,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                   onTap: () => _showPostComments(post),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
-                      vertical: 7,
+                      vertical: 2,
                       horizontal: 2,
                     ),
                     child: Text(
@@ -1970,7 +1972,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                 ),
               ],
             ),
-            const Divider(height: 10),
+            const Divider(height: 6),
             Row(
               children: [
                 Expanded(
@@ -2000,6 +2002,8 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                     ),
                     style: TextButton.styleFrom(
                       padding: const EdgeInsets.symmetric(horizontal: 3),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      visualDensity: VisualDensity.compact,
                     ),
                   ),
                 ),
@@ -2007,7 +2011,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                   child: TextButton.icon(
                     onPressed: () => _comment(post),
                     icon: const Icon(Icons.mode_comment_outlined, size: 18),
-                    label: const LocalizedText(
+                    label: LocalizedText(
                       'Comment',
                       maxLines: 1,
                       softWrap: false,
@@ -2015,6 +2019,8 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                     ),
                     style: TextButton.styleFrom(
                       padding: const EdgeInsets.symmetric(horizontal: 3),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      visualDensity: VisualDensity.compact,
                     ),
                   ),
                 ),
@@ -2040,13 +2046,15 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                           .share(ShareParams(text: shareText));
                     },
                     icon: const Icon(Icons.share_outlined, size: 18),
-                    label: const LocalizedText(
+                    label: LocalizedText(
                       'Share',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                     style: TextButton.styleFrom(
                       padding: const EdgeInsets.symmetric(horizontal: 3),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      visualDensity: VisualDensity.compact,
                     ),
                   ),
                 ),
@@ -2057,7 +2065,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints.tightFor(
                       width: 36,
-                      height: 40,
+                      height: 36,
                     ),
                     onPressed: post.isBackend
                         ? () => _toggleBackendSave(post)
