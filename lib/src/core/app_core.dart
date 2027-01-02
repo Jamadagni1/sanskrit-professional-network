@@ -622,7 +622,7 @@ const Map<String, String> _sanskritUi = {'Request Sent':'अनुरोधः �
 // Additional V28.3 translations for screens and controls that were previously
 // rendered in a fixed language. Hindi remains the source text for these keys.
 const Map<String, String> _hindiExtraUi = {
-  'सभी':'सभी','लेख':'लेख','कार्यक्रम':'कार्यक्रम','वीडियो':'वीडियो','फोटो':'फ़ोटो',
+  'सभी':'सभी','लेख':'लेख','कार्यक्रम':'कार्यक्रम','वीडियो':'वीडियो','फोटो':'फ़ोटो','नौकरी':'नौकरी',
   'Read more':'और पढ़ें','Show less':'कम दिखाएँ','Apply Now':'अभी आवेदन करें','Applied • Withdraw':'आवेदन किया • वापस लें',
   'संस्कृत जगत में खोजें...':'संस्कृत जगत में खोजें...','व्याकरण • अनुवाद • श्लोक • अध्ययन':'व्याकरण • अनुवाद • श्लोक • अध्ययन',
   'संस्कृत ज्ञान सहायक':'संस्कृत ज्ञान सहायक','नमस्कार! आज आप क्या जानना चाहते हैं?':'नमस्कार! आज आप क्या जानना चाहते हैं?',
@@ -657,7 +657,7 @@ const Map<String, String> _hindiExtraUi = {
 
 };
 const Map<String, String> _englishExtraUi = {
-  'सभी':'All','लेख':'Articles','कार्यक्रम':'Events','वीडियो':'Videos','फोटो':'Photos',
+  'सभी':'All','लेख':'Articles','कार्यक्रम':'Events','वीडियो':'Videos','फोटो':'Photos','नौकरी':'Jobs',
   'Read more':'Read more','Show less':'Show less','Apply Now':'Apply now','Applied • Withdraw':'Applied • Withdraw',
   'संस्कृत जगत में खोजें...':'Search the Sanskrit community...','व्याकरण • अनुवाद • श्लोक • अध्ययन':'Grammar • Translation • Verses • Learning',
   'संस्कृत ज्ञान सहायक':'Sanskrit Knowledge Assistant','नमस्कार! आज आप क्या जानना चाहते हैं?':'Hello! What would you like to learn today?',
@@ -690,7 +690,7 @@ const Map<String, String> _englishExtraUi = {
 
 };
 const Map<String, String> _sanskritExtraUi = {
-  'सभी':'सर्वे','लेख':'लेखाः','कार्यक्रम':'कार्यक्रमाः','वीडियो':'चलच्चित्राणि','फोटो':'चित्राणि',
+  'सभी':'सर्वे','लेख':'लेखाः','कार्यक्रम':'कार्यक्रमाः','वीडियो':'चलच्चित्राणि','फोटो':'चित्राणि','नौकरी':'कार्यावसराः',
   'Read more':'अधिकं पठतु','Show less':'न्यूनं दर्शयतु','Apply Now':'अधुना आवेदनं करोतु','Applied • Withdraw':'आवेदितम् • प्रत्याहरतु',
   'संस्कृत जगत में खोजें...':'संस्कृत-जगति अन्वेषयतु...','व्याकरण • अनुवाद • श्लोक • अध्ययन':'व्याकरणम् • अनुवादः • श्लोकाः • अध्ययनम्',
   'संस्कृत ज्ञान सहायक':'संस्कृतज्ञान-सहायकः','नमस्कार! आज आप क्या जानना चाहते हैं?':'नमस्कारः! अद्य किं ज्ञातुम् इच्छति?',

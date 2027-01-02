@@ -460,9 +460,11 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
         final liked = ownLikes.any((e) => e['user_id'].toString() == user.id);
         final mediaUrls = List<String>.from(row['media_urls'] ?? const []);
         final postType = (row['post_type'] ?? 'text').toString();
-        final effectiveMediaType = postType == 'event'
-            ? 'event'
-            : (mediaUrls.isNotEmpty && postType != 'video' ? postType : '');
+        final effectiveMediaType = (postType == 'event' || postType == 'job')
+            ? postType
+            : (mediaUrls.isNotEmpty && postType != 'video'
+                ? postType
+                : (postType == 'document' ? 'document' : ''));
 
         loaded.add(
           DemoPostData(
@@ -486,7 +488,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                 ? Uri.decodeComponent(
                     mediaUrls.first.split('/').last.split('?').first,
                   )
-                : (postType == 'event' ? 'Event' : ''),
+                : (postType == 'event' ? 'Event' : (postType == 'job' ? 'नौकरी' : '')),
             likes: ownLikes.length,
             liked: liked,
             saved: savedIds.contains(id),
@@ -602,9 +604,25 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
 
   void _showCreatePost(String type) {
     final textController = TextEditingController();
-    String media = type == 'Photo' ? 'photo' : type == 'Event' ? 'event' : '';
-    String mediaLabel =
-        media == 'photo' ? 'Photo' : media == 'event' ? 'Event' : '';
+    final normalizedType = type.toLowerCase();
+    String media = normalizedType == 'photo'
+        ? 'photo'
+        : normalizedType == 'event'
+            ? 'event'
+            : (normalizedType == 'job' || normalizedType == 'नौकरी')
+                ? 'job'
+                : normalizedType == 'article'
+                    ? 'document'
+                    : '';
+    String mediaLabel = media == 'photo'
+        ? 'Photo'
+        : media == 'event'
+            ? 'Event'
+            : media == 'job'
+                ? 'नौकरी'
+                : media == 'document'
+                    ? 'लेख'
+                    : '';
     Uint8List? selectedBytes;
     String? selectedFileName;
     String? selectedMimeType;
@@ -740,6 +758,18 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                       'document',
                       media,
                       (v) => chooseAttachment(modalSetState, v),
+                    ),
+                    _mediaChoice(
+                      'नौकरी',
+                      Icons.work_outline,
+                      'job',
+                      media,
+                      (v) => modalSetState(() {
+                        media = v;
+                        selectedBytes = null;
+                        selectedFileName = null;
+                        mediaLabel = 'नौकरी';
+                      }),
                     ),
                   ],
                 ),
@@ -1403,6 +1433,11 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                                       onPressed: () => _showCreatePost('Event'),
                                       icon: const Icon(Icons.event_outlined),
                                       label: const LocalizedText('Event'),
+                                    ),
+                                    TextButton.icon(
+                                      onPressed: () => _showCreatePost('Job'),
+                                      icon: const Icon(Icons.work_outline),
+                                      label: const LocalizedText('नौकरी'),
                                     ),
                                   ],
                                 ),
