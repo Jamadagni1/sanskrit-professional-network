@@ -362,7 +362,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
           .order('created_at', ascending: false)
           .limit(25);
 
-      final postRows = List>.from(rawPosts);
+      final postRows = List<Map<String, dynamic>>.from(rawPosts);
       final requestedPostId = widget.initialPostId;
       if (requestedPostId != null && requestedPostId.isNotEmpty) {
         final existingIdx =
@@ -400,7 +400,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
           .select('user_id,full_name,role,headline,institution,avatar_url')
           .inFilter('user_id', authorIds);
       final profiles = <String, Map<String, dynamic>>{
-        for (final row in List>.from(rawProfiles))
+        for (final row in List<Map<String, dynamic>>.from(rawProfiles))
           row['user_id'].toString(): row,
       };
 
@@ -409,13 +409,13 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
           .select('id,post_id,author_id,body')
           .inFilter('post_id', postIds)
           .order('created_at');
-      final commentRows = List>.from(rawComments);
+      final commentRows = List<Map<String, dynamic>>.from(rawComments);
       final commentAuthorIds =
           commentRows.map((e) => e['author_id'].toString()).toSet().toList();
       final commentProfiles = commentAuthorIds.isEmpty
           ? <String, Map<String, dynamic>>{}
           : <String, Map<String, dynamic>>{
-              for (final row in List>.from(
+              for (final row in List<Map<String, dynamic>>.from(
                 await client
                     .from('profiles')
                     .select('user_id,full_name')
@@ -428,13 +428,13 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
           .from('post_likes')
           .select('post_id,user_id')
           .inFilter('post_id', postIds);
-      final likeRows = List>.from(rawLikes);
+      final likeRows = List<Map<String, dynamic>>.from(rawLikes);
       final rawSaved = await client
           .from('saved_posts')
           .select('post_id')
           .eq('user_id', user.id)
           .inFilter('post_id', postIds);
-      final savedIds = List>.from(rawSaved)
+      final savedIds = List<Map<String, dynamic>>.from(rawSaved)
           .map((e) => e['post_id'].toString())
           .toSet();
 
@@ -1094,7 +1094,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
     final client = _feedClient;
     if (post.isBackend && client != null && post.id != null) {
       try {
-        final rows = List>.from(
+        final rows = List<Map<String, dynamic>>.from(
           await client
               .from('post_likes')
               .select('user_id')
@@ -1102,8 +1102,8 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
         );
         final ids = rows.map((r) => r['user_id'].toString()).toSet().toList();
         final profiles = ids.isEmpty
-            ? >[]
-            : List>.from(
+            ? <Map<String, dynamic>>[]
+            : List<Map<String, dynamic>>.from(
                 await client
                     .from('profiles')
                     .select('user_id,full_name,avatar_url')
@@ -1121,7 +1121,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
     } else {
       _showPeopleSheet(
         tr('Liked by'),
-        post.liked ? >[{'full_name': 'आप'}] : >[],
+        post.liked ? <Map<String, dynamic>>[{'full_name': 'आप'}] : <Map<String, dynamic>>[],
       );
     }
   }
@@ -1170,7 +1170,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
     }
   }
 
-  void _showPeopleSheet(String title, List> people) {
+  void _showPeopleSheet(String title, List<Map<String, dynamic>> people) {
     showModalBottomSheet(
       context: context,
       useSafeArea: true,
@@ -1179,7 +1179,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
     );
   }
 
-  Widget _peopleListSheet(String title, List> people) =>
+  Widget _peopleListSheet(String title, List<Map<String, dynamic>> people) =>
       SizedBox(
         height: 420,
         child: Column(
@@ -2214,7 +2214,7 @@ class _SavedPostsScreenState extends State<SavedPostsScreen> {
           .select('post_id')
           .eq('user_id', user.id)
           .order('created_at', ascending: false);
-      final ids = List>.from(savedRows)
+      final ids = List<Map<String, dynamic>>.from(savedRows)
           .map((r) => r['post_id'].toString())
           .toList();
       if (ids.isEmpty) {
@@ -2230,12 +2230,12 @@ class _SavedPostsScreenState extends State<SavedPostsScreen> {
           .from('posts')
           .select('id,author_id,body,post_type,media_urls,created_at')
           .inFilter('id', ids);
-      final rows = List>.from(postRows);
+      final rows = List<Map<String, dynamic>>.from(postRows);
       final authorIds =
           rows.map((r) => r['author_id'].toString()).toSet().toList();
       final profileRows = authorIds.isEmpty
-          ? >[]
-          : List>.from(
+          ? <Map<String, dynamic>>[]
+          : List<Map<String, dynamic>>.from(
               await client
                   .from('profiles')
                   .select('user_id,full_name,headline,institution,avatar_url')
@@ -3317,9 +3317,13 @@ class _InteractivePostCommentsSheetState
   bool _loading = true;
   bool _sending = false;
   String? _error;
-  List> _comments = [];
+  List<Map<String, dynamic>> _comments = [];
   Map<String, Map<String, dynamic>> _profiles = {};
-  Map<String, List>> _replies = {};
+<<<<<<< HEAD
+  Map<String, List<Map<String, dynamic>> _replies = {};
+=======
+  Map<String, List<Map<String, dynamic>> _replies = {};
+>>>>>>> 69400a8 (Fix malformed generic types in feed.dart)
   Set<String> _likedComments = {};
   Set<String> _likedReplies = {};
   Map<String, int> _commentLikeCounts = {};
@@ -3353,13 +3357,13 @@ class _InteractivePostCommentsSheetState
           .select('id,post_id,author_id,body,created_at')
           .eq('post_id', widget.postId)
           .order('created_at');
-      final rows = List>.from(raw);
+      final rows = List<Map<String, dynamic>>.from(raw);
       final ids = rows.map((e) => e['id'].toString()).toList();
       final authorIds =
           rows.map((e) => e['author_id'].toString()).toSet().toList();
       final profileRows = authorIds.isEmpty
-          ? >[]
-          : List>.from(
+          ? <Map<String, dynamic>>[]
+          : List<Map<String, dynamic>>.from(
               await _client
                   .from('profiles')
                   .select('user_id,full_name,avatar_url')
@@ -3369,8 +3373,8 @@ class _InteractivePostCommentsSheetState
         for (final p in profileRows) p['user_id'].toString(): p,
       };
       final repliesRaw = ids.isEmpty
-          ? >[]
-          : List>.from(
+          ? <Map<String, dynamic>>[]
+          : List<Map<String, dynamic>>.from(
               await _client
                   .from('post_comment_replies')
                   .select('id,comment_id,author_id,body,created_at')
@@ -3380,7 +3384,7 @@ class _InteractivePostCommentsSheetState
       final replyAuthors =
           repliesRaw.map((e) => e['author_id'].toString()).toSet().toList();
       if (replyAuthors.isNotEmpty) {
-        final more = List>.from(
+        final more = List<Map<String, dynamic>>.from(
           await _client
               .from('profiles')
               .select('user_id,full_name,avatar_url')
@@ -3390,14 +3394,18 @@ class _InteractivePostCommentsSheetState
           profiles[p['user_id'].toString()] = p;
         }
       }
-      final replies = <String, List>>{};
+<<<<<<< HEAD
+      final replies = <String, List<Map<String, dynamic>>>{};
+=======
+      final replies = <String, List<Map<String, dynamic>>{};
+>>>>>>> 69400a8 (Fix malformed generic types in feed.dart)
       for (final r in repliesRaw) {
-        (replies[r['comment_id'].toString()] ??= >[])
+        (replies[r['comment_id'].toString()] ??= <Map<String, dynamic>>[])
             .add(r);
       }
       final commentLikesRaw = ids.isEmpty
-          ? >[]
-          : List>.from(
+          ? <Map<String, dynamic>>[]
+          : List<Map<String, dynamic>>.from(
               await _client
                   .from('post_comment_likes')
                   .select('comment_id,user_id')
@@ -3405,8 +3413,8 @@ class _InteractivePostCommentsSheetState
             );
       final replyIds = repliesRaw.map((e) => e['id'].toString()).toList();
       final replyLikesRaw = replyIds.isEmpty
-          ? >[]
-          : List>.from(
+          ? <Map<String, dynamic>>[]
+          : List<Map<String, dynamic>>.from(
               await _client
                   .from('post_comment_reply_likes')
                   .select('reply_id,user_id')
@@ -3691,7 +3699,7 @@ class _InteractivePostCommentsSheetState
     final id = row['id'].toString();
     final authorId = row['author_id'].toString();
     final liked = _likedComments.contains(id);
-    final replies = _replies[id] ?? const >[];
+    final replies = _replies[id] ?? const <Map<String, dynamic>>[];
     final mine = authorId == _uid;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
