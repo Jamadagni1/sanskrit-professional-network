@@ -131,13 +131,13 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       selected = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: const Text('Translate post / पोस्ट का अनुवाद'),
+          title: Text(tr('Translate post / पोस्ट का अनुवाद')),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Align(
+              Align(
                 alignment: Alignment.centerLeft,
-                child: Text('From / किस भाषा से'),
+                child: Text(tr('From / किस भाषा से')),
               ),
               const SizedBox(height: 5),
               ValueListenableBuilder<String>(
@@ -159,9 +159,9 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                 ),
               ),
               const SizedBox(height: 12),
-              const Align(
+              Align(
                 alignment: Alignment.centerLeft,
-                child: Text('To / किस भाषा में'),
+                child: Text(tr('To / किस भाषा में')),
               ),
               const SizedBox(height: 5),
               ValueListenableBuilder<String>(
@@ -183,20 +183,20 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                 ),
               ),
               const SizedBox(height: 10),
-              const Text(
-                'Up to 2,000 characters per request.',
-                style: TextStyle(fontSize: 12, color: Colors.black54),
+              Text(
+                tr('Up to 2,000 characters per request.'),
+                style: const TextStyle(fontSize: 12, color: Colors.black54),
               ),
             ],
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Cancel'),
+              child: LocalizedText('Cancel'),
             ),
             ElevatedButton(
               onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('Translate'),
+              child: LocalizedText('Translate'),
             ),
           ],
         ),
@@ -206,7 +206,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       final target = targetChoice.value;
       if (source == target) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Choose two different languages.')),
+          SnackBar(content: Text(tr('Choose two different languages.'))),
         );
         return;
       }
@@ -214,9 +214,9 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       if (input.isEmpty) return;
       if (input.length > 2000) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text(
-              'Post is over 2,000 characters. Please use shorter text.',
+              tr('Post is over 2,000 characters. Please use shorter text.'),
             ),
           ),
         );
@@ -225,9 +225,9 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       final client = Supabase.instance.client;
       if (!SupabaseConfig.isConfigured || client.auth.currentSession == null) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text(
-              'Please sign in to translate posts. / अनुवाद के लिए लॉगिन करें।',
+              tr('Please sign in to translate posts. / अनुवाद के लिए लॉगिन करें।'),
             ),
           ),
         );
@@ -270,7 +270,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                'Translation failed: ${e.toString().replaceFirst('Exception: ', '')}',
+                '${tr('Translation failed')}: ${e.toString().replaceFirst('Exception: ', '')}',
               ),
             ),
           );
@@ -362,7 +362,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
           .order('created_at', ascending: false)
           .limit(25);
 
-      final postRows = List<Map<String, dynamic>>.from(rawPosts);
+      final postRows = List>.from(rawPosts);
       final requestedPostId = widget.initialPostId;
       if (requestedPostId != null && requestedPostId.isNotEmpty) {
         final existingIdx =
@@ -371,7 +371,6 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
           final target = postRows.removeAt(existingIdx);
           postRows.insert(0, target);
         } else if (existingIdx == -1) {
-          // Fetch saved/linked post even if older or non-public (RLS governs access).
           final requestedRow = await client
               .from('posts')
               .select('id,author_id,body,post_type,media_urls,created_at')
@@ -401,7 +400,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
           .select('user_id,full_name,role,headline,institution,avatar_url')
           .inFilter('user_id', authorIds);
       final profiles = <String, Map<String, dynamic>>{
-        for (final row in List<Map<String, dynamic>>.from(rawProfiles))
+        for (final row in List>.from(rawProfiles))
           row['user_id'].toString(): row,
       };
 
@@ -410,13 +409,13 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
           .select('id,post_id,author_id,body')
           .inFilter('post_id', postIds)
           .order('created_at');
-      final commentRows = List<Map<String, dynamic>>.from(rawComments);
+      final commentRows = List>.from(rawComments);
       final commentAuthorIds =
           commentRows.map((e) => e['author_id'].toString()).toSet().toList();
       final commentProfiles = commentAuthorIds.isEmpty
           ? <String, Map<String, dynamic>>{}
           : <String, Map<String, dynamic>>{
-              for (final row in List<Map<String, dynamic>>.from(
+              for (final row in List>.from(
                 await client
                     .from('profiles')
                     .select('user_id,full_name')
@@ -429,13 +428,13 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
           .from('post_likes')
           .select('post_id,user_id')
           .inFilter('post_id', postIds);
-      final likeRows = List<Map<String, dynamic>>.from(rawLikes);
+      final likeRows = List>.from(rawLikes);
       final rawSaved = await client
           .from('saved_posts')
           .select('post_id')
           .eq('user_id', user.id)
           .inFilter('post_id', postIds);
-      final savedIds = List<Map<String, dynamic>>.from(rawSaved)
+      final savedIds = List>.from(rawSaved)
           .map((e) => e['post_id'].toString())
           .toSet();
 
@@ -488,7 +487,9 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                 ? Uri.decodeComponent(
                     mediaUrls.first.split('/').last.split('?').first,
                   )
-                : (postType == 'event' ? 'Event' : (postType == 'job' ? 'नौकरी' : '')),
+                : (postType == 'event'
+                    ? 'Event'
+                    : (postType == 'job' ? 'नौकरी' : '')),
             likes: ownLikes.length,
             liked: liked,
             saved: savedIds.contains(id),
@@ -851,11 +852,11 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                     ),
                   ),
                 if (_backendFeedEnabled)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 8),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
                     child: Text(
-                      'Photo aur PDF/DOC/DOCX (20 MB tak) ya YouTube link share karein.',
-                      style: TextStyle(fontSize: 11, color: Colors.black54),
+                      tr('Photo aur PDF/DOC/DOCX (20 MB tak) ya YouTube link share karein.'),
+                      style: const TextStyle(fontSize: 11, color: Colors.black54),
                     ),
                   ),
                 const SizedBox(height: 15),
@@ -873,7 +874,9 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                             ),
                           )
                         : const Icon(Icons.send),
-                    label: Text(uploading ? 'Uploading...' : 'Share Post'),
+                    label: Text(
+                      uploading ? tr('Uploading...') : tr('Share Post'),
+                    ),
                     onPressed: uploading
                         ? null
                         : () async {
@@ -899,8 +902,8 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                                   media != 'job' &&
                                   selectedBytes == null) {
                                 ScaffoldMessenger.of(this.context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('Pehle file select karein.'),
+                                  SnackBar(
+                                    content: Text(tr('Pehle file select karein.')),
                                   ),
                                 );
                                 return;
@@ -946,9 +949,9 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                                 Navigator.pop(sheetContext);
                                 await _loadBackendFeed();
                                 ScaffoldMessenger.of(this.context).showSnackBar(
-                                  const SnackBar(
+                                  SnackBar(
                                     content: Text(
-                                      'Aapki post successfully publish ho gayi.',
+                                      tr('Aapki post successfully publish ho gayi.'),
                                     ),
                                   ),
                                 );
@@ -1023,7 +1026,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       OutlinedButton.icon(
         onPressed: () => onTap(value),
         icon: Icon(icon, size: 18),
-        label: Text(label),
+        label: LocalizedText(label),
         style: OutlinedButton.styleFrom(
           foregroundColor: selected == value ? Colors.white : navy,
           backgroundColor: selected == value ? navy : Colors.white,
@@ -1092,7 +1095,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
     final client = _feedClient;
     if (post.isBackend && client != null && post.id != null) {
       try {
-        final rows = List<Map<String, dynamic>>.from(
+        final rows = List>.from(
           await client
               .from('post_likes')
               .select('user_id')
@@ -1100,15 +1103,15 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
         );
         final ids = rows.map((r) => r['user_id'].toString()).toSet().toList();
         final profiles = ids.isEmpty
-            ? <Map<String, dynamic>>[]
-            : List<Map<String, dynamic>>.from(
+            ? >[]
+            : List>.from(
                 await client
                     .from('profiles')
                     .select('user_id,full_name,avatar_url')
                     .inFilter('user_id', ids),
               );
         if (!mounted) return;
-        _showPeopleSheet('Liked by', profiles);
+        _showPeopleSheet(tr('Liked by'), profiles);
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -1117,7 +1120,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
         }
       }
     } else {
-      _showPeopleSheet('Liked by', post.liked ? [{'full_name': 'आप'}] : []);
+      _showPeopleSheet(tr('Liked by'), post.liked ? [{'full_name': 'आप'}] : []);
     }
   }
 
@@ -1149,7 +1152,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
         useSafeArea: true,
         showDragHandle: true,
         builder: (_) => _peopleListSheet(
-          'Comments',
+          tr('Comments'),
           post.comments
               .map(
                 (c) => {
@@ -1165,7 +1168,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
     }
   }
 
-  void _showPeopleSheet(String title, List<Map<String, dynamic>> people) {
+  void _showPeopleSheet(String title, List> people) {
     showModalBottomSheet(
       context: context,
       useSafeArea: true,
@@ -1174,7 +1177,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
     );
   }
 
-  Widget _peopleListSheet(String title, List<Map<String, dynamic>> people) =>
+  Widget _peopleListSheet(String title, List> people) =>
       SizedBox(
         height: 420,
         child: Column(
@@ -1193,7 +1196,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
             const Divider(height: 1),
             Expanded(
               child: people.isEmpty
-                  ? const Center(child: Text('अभी कोई नहीं है।'))
+                  ? Center(child: LocalizedText('अभी कोई नहीं है।'))
                   : ListView.builder(
                       itemCount: people.length,
                       itemBuilder: (_, i) {
@@ -1243,8 +1246,8 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                 autofocus: true,
                 minLines: 1,
                 maxLines: 4,
-                decoration: const InputDecoration(
-                  hintText: 'अपना comment लिखें...',
+                decoration: InputDecoration(
+                  hintText: tr('अपना comment लिखें...'),
                   isDense: true,
                 ),
               ),
@@ -1527,7 +1530,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                           color: navy,
                           shape: const CircleBorder(),
                           child: IconButton(
-                            tooltip: 'Back to top',
+                            tooltip: tr('Back to top'),
                             onPressed: () => _feedScrollController.animateTo(
                               0,
                               duration: const Duration(milliseconds: 450),
@@ -1551,7 +1554,6 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
     );
   }
 
-  
   String _detectPostKind(DemoPostData post) {
     final tagsLower = post.tags.toLowerCase();
     final textLower = post.text.toLowerCase();
@@ -1576,7 +1578,8 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
         mediaLabelLower.contains('photo') ||
         mediaLabelLower.contains('image') ||
         mediaLabelLower.contains('फ़ोटो') ||
-        mediaLabelLower.contains('फोटो');
+        mediaLabelLower.contains('फोटो') ||
+        mediaLabelLower.contains('चित्र');
     if (hasPhoto) return 'फ़ोटो';
 
     return 'लेख';
@@ -1587,7 +1590,6 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
     return _detectPostKind(post) == filter;
   }
 
-  
   Widget _composerShortcut({
     required IconData icon,
     required String label,
@@ -1603,7 +1605,10 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
           children: [
             Icon(icon, size: 18, color: navy),
             const SizedBox(width: 6),
-            Text(label, style: const TextStyle(fontWeight: FontWeight.w600, color: navy)),
+            LocalizedText(
+              label,
+              style: const TextStyle(fontWeight: FontWeight.w600, color: navy),
+            ),
           ],
         ),
       ),
@@ -1718,8 +1723,8 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                       showDialog(
                         context: context,
                         builder: (dialogContext) => AlertDialog(
-                          title: const Text('Delete post?'),
-                          content: const Text('यह पोस्ट स्थायी रूप से हट जाएगी।'),
+                          title: Text(tr('Delete post?')),
+                          content: const LocalizedText('यह पोस्ट स्थायी रूप से हट जाएगी।'),
                           actions: [
                             TextButton(
                               onPressed: () => Navigator.pop(dialogContext),
@@ -1777,7 +1782,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                       ),
                     PopupMenuItem(
                       value: 'save',
-                      child: Text(
+                      child: LocalizedText(
                         post.saved ? 'Remove from saved' : 'Save post',
                       ),
                     ),
@@ -1813,7 +1818,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                           );
                           if (!context.mounted) return;
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Post text copied')),
+                            SnackBar(content: Text(tr('Post text copied'))),
                           );
                         },
                         child: SelectionArea(
@@ -1883,10 +1888,10 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                               : const Icon(Icons.translate, size: 16),
                           label: Text(
                             busy
-                                ? 'Translating…'
+                                ? tr('Translating…')
                                 : (translated == null
-                                    ? 'Translate post'
-                                    : 'Show original'),
+                                    ? tr('Translate post')
+                                    : tr('Show original')),
                           ),
                           style: TextButton.styleFrom(padding: EdgeInsets.zero),
                         ),
@@ -1905,7 +1910,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Translation / अनुवाद • ${_translationTargets[key] ?? ''}',
+                                '${tr('Translation / अनुवाद')} • ${_translationTargets[key] ?? ''}',
                                 style: const TextStyle(
                                   fontSize: 11,
                                   color: Colors.black54,
@@ -1932,7 +1937,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
               post.tags,
               style: const TextStyle(color: blue, fontWeight: FontWeight.w600),
             ),
-            const SizedBox(height: 5),
+            const SizedBox(height: 4),
             Row(
               children: [
                 InkWell(
@@ -1943,7 +1948,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                       horizontal: 2,
                     ),
                     child: Text(
-                      '${post.likes} likes',
+                      '${post.likes} ${tr('likes')}',
                       style: const TextStyle(fontSize: 12, color: blue),
                     ),
                   ),
@@ -1957,7 +1962,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                       horizontal: 2,
                     ),
                     child: Text(
-                      '${post.comments.length} comments',
+                      '${post.comments.length} ${tr('comments')}',
                       style: const TextStyle(fontSize: 12, color: blue),
                     ),
                   ),
@@ -1987,7 +1992,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                       size: 18,
                       color: post.liked ? blue : Colors.black54,
                     ),
-                    label: Text(
+                    label: LocalizedText(
                       post.liked ? 'Liked' : 'Like',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -2001,7 +2006,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                   child: TextButton.icon(
                     onPressed: () => _comment(post),
                     icon: const Icon(Icons.mode_comment_outlined, size: 18),
-                    label: const Text(
+                    label: const LocalizedText(
                       'Comment',
                       maxLines: 1,
                       softWrap: false,
@@ -2047,7 +2052,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                 SizedBox(
                   width: 38,
                   child: IconButton(
-                    tooltip: post.saved ? 'Saved' : 'Save post',
+                    tooltip: tr(post.saved ? 'Saved' : 'Save post'),
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints.tightFor(
                       width: 36,
@@ -2132,7 +2137,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                     await launchUrl(uri, mode: LaunchMode.externalApplication);
                   }
                 },
-                child: const Text('Open'),
+                child: LocalizedText('Open'),
               ),
             ],
           ),
@@ -2152,7 +2157,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
           children: [
             Icon(Icons.event, size: 18, color: navy),
             SizedBox(width: 6),
-            Text(
+            LocalizedText(
               'कार्यक्रम अपडेट',
               style: TextStyle(color: navy, fontWeight: FontWeight.w600),
             ),
@@ -2200,7 +2205,7 @@ class _SavedPostsScreenState extends State<SavedPostsScreen> {
           .select('post_id')
           .eq('user_id', user.id)
           .order('created_at', ascending: false);
-      final ids = List<Map<String, dynamic>>.from(savedRows)
+      final ids = List>.from(savedRows)
           .map((r) => r['post_id'].toString())
           .toList();
       if (ids.isEmpty) {
@@ -2216,12 +2221,12 @@ class _SavedPostsScreenState extends State<SavedPostsScreen> {
           .from('posts')
           .select('id,author_id,body,post_type,media_urls,created_at')
           .inFilter('id', ids);
-      final rows = List<Map<String, dynamic>>.from(postRows);
+      final rows = List>.from(postRows);
       final authorIds =
           rows.map((r) => r['author_id'].toString()).toSet().toList();
       final profileRows = authorIds.isEmpty
-          ? <Map<String, dynamic>>[]
-          : List<Map<String, dynamic>>.from(
+          ? >[]
+          : List>.from(
               await client
                   .from('profiles')
                   .select('user_id,full_name,headline,institution,avatar_url')
@@ -2440,10 +2445,10 @@ class _SavedPostsScreenState extends State<SavedPostsScreen> {
                                       const SizedBox(height: 8),
                                       Row(
                                         children: [
-                                          const Expanded(
-                                            child: Text(
+                                          Expanded(
+                                            child: LocalizedText(
                                               'Open original post',
-                                              style: TextStyle(
+                                              style: const TextStyle(
                                                 color: blue,
                                                 fontWeight: FontWeight.w600,
                                               ),
@@ -2541,7 +2546,7 @@ class _SharedPostScreenState extends State<SharedPostScreen> {
             <String>[];
     final kind = (data?['post_type'] ?? '').toString();
     return Scaffold(
-      appBar: AppBar(title: const Text('Shared Post')),
+      appBar: AppBar(title: LocalizedText('Shared Post')),
       body: loading
           ? const Center(child: CircularProgressIndicator())
           : data == null
@@ -2563,7 +2568,9 @@ class _SharedPostScreenState extends State<SharedPostScreen> {
                         backgroundColor: gold,
                         backgroundImage:
                             (author?['avatar_url'] ?? '').toString().isNotEmpty
-                                ? CachedNetworkImageProvider(author!['avatar_url'].toString())
+                                ? CachedNetworkImageProvider(
+                                    author!['avatar_url'].toString(),
+                                  )
                                 : null,
                         child: (author?['avatar_url'] ?? '').toString().isEmpty
                             ? const Icon(Icons.person, color: navy)
@@ -3195,7 +3202,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           color: Colors.black45,
                         ),
                         const SizedBox(height: 10),
-                        const Text('सूचनाएँ लोड नहीं हो सकीं।'),
+                        const LocalizedText('सूचनाएँ लोड नहीं हो सकीं।'),
                         const SizedBox(height: 6),
                         Text(
                           loadError!,
@@ -3207,7 +3214,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                         ),
                         TextButton(
                           onPressed: _loadNotifications,
-                          child: const Text('फिर प्रयास करें'),
+                          child: const LocalizedText('फिर प्रयास करें'),
                         ),
                       ],
                     ),
@@ -3301,9 +3308,9 @@ class _InteractivePostCommentsSheetState
   bool _loading = true;
   bool _sending = false;
   String? _error;
-  List<Map<String, dynamic>> _comments = [];
+  List> _comments = [];
   Map<String, Map<String, dynamic>> _profiles = {};
-  Map<String, List<Map<String, dynamic>>> _replies = {};
+  Map<String, List>> _replies = {};
   Set<String> _likedComments = {};
   Set<String> _likedReplies = {};
   Map<String, int> _commentLikeCounts = {};
@@ -3337,13 +3344,13 @@ class _InteractivePostCommentsSheetState
           .select('id,post_id,author_id,body,created_at')
           .eq('post_id', widget.postId)
           .order('created_at');
-      final rows = List<Map<String, dynamic>>.from(raw);
+      final rows = List>.from(raw);
       final ids = rows.map((e) => e['id'].toString()).toList();
       final authorIds =
           rows.map((e) => e['author_id'].toString()).toSet().toList();
       final profileRows = authorIds.isEmpty
-          ? <Map<String, dynamic>>[]
-          : List<Map<String, dynamic>>.from(
+          ? >[]
+          : List>.from(
               await _client
                   .from('profiles')
                   .select('user_id,full_name,avatar_url')
@@ -3353,8 +3360,8 @@ class _InteractivePostCommentsSheetState
         for (final p in profileRows) p['user_id'].toString(): p,
       };
       final repliesRaw = ids.isEmpty
-          ? <Map<String, dynamic>>[]
-          : List<Map<String, dynamic>>.from(
+          ? >[]
+          : List>.from(
               await _client
                   .from('post_comment_replies')
                   .select('id,comment_id,author_id,body,created_at')
@@ -3364,7 +3371,7 @@ class _InteractivePostCommentsSheetState
       final replyAuthors =
           repliesRaw.map((e) => e['author_id'].toString()).toSet().toList();
       if (replyAuthors.isNotEmpty) {
-        final more = List<Map<String, dynamic>>.from(
+        final more = List>.from(
           await _client
               .from('profiles')
               .select('user_id,full_name,avatar_url')
@@ -3374,13 +3381,13 @@ class _InteractivePostCommentsSheetState
           profiles[p['user_id'].toString()] = p;
         }
       }
-      final replies = <String, List<Map<String, dynamic>>>{};
+      final replies = <String, List>>{};
       for (final r in repliesRaw) {
         (replies[r['comment_id'].toString()] ??= []).add(r);
       }
       final commentLikesRaw = ids.isEmpty
-          ? <Map<String, dynamic>>[]
-          : List<Map<String, dynamic>>.from(
+          ? >[]
+          : List>.from(
               await _client
                   .from('post_comment_likes')
                   .select('comment_id,user_id')
@@ -3388,8 +3395,8 @@ class _InteractivePostCommentsSheetState
             );
       final replyIds = repliesRaw.map((e) => e['id'].toString()).toList();
       final replyLikesRaw = replyIds.isEmpty
-          ? <Map<String, dynamic>>[]
-          : List<Map<String, dynamic>>.from(
+          ? >[]
+          : List>.from(
               await _client
                   .from('post_comment_reply_likes')
                   .select('reply_id,user_id')
@@ -3548,7 +3555,7 @@ class _InteractivePostCommentsSheetState
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Edit comment'),
+        title: LocalizedText('Edit comment'),
         content: TextField(
           controller: _editController,
           autofocus: true,
@@ -3558,11 +3565,11 @@ class _InteractivePostCommentsSheetState
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
+            child: LocalizedText('Cancel'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Save'),
+            child: LocalizedText('Save'),
           ),
         ],
       ),
@@ -3585,16 +3592,16 @@ class _InteractivePostCommentsSheetState
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Delete comment?'),
-        content: const Text('यह comment और इसके replies हट जाएँगे।'),
+        title: LocalizedText('Delete comment?'),
+        content: const LocalizedText('यह comment और इसके replies हट जाएँगे।'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
+            child: LocalizedText('Cancel'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete'),
+            child: LocalizedText('Delete'),
           ),
         ],
       ),
@@ -3653,7 +3660,7 @@ class _InteractivePostCommentsSheetState
                       color: liked ? Colors.red : Colors.black54,
                     ),
                     label: Text(
-                      "${liked ? 'Liked' : 'Like'} ${_replyLikeCounts[id] ?? 0}",
+                      "${tr(liked ? 'Liked' : 'Like')} ${_replyLikeCounts[id] ?? 0}",
                       style: const TextStyle(fontSize: 11),
                     ),
                     style: TextButton.styleFrom(
@@ -3674,7 +3681,7 @@ class _InteractivePostCommentsSheetState
     final id = row['id'].toString();
     final authorId = row['author_id'].toString();
     final liked = _likedComments.contains(id);
-    final replies = _replies[id] ?? const <Map<String, dynamic>>[];
+    final replies = _replies[id] ?? const >[];
     final mine = authorId == _uid;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
@@ -3709,7 +3716,7 @@ class _InteractivePostCommentsSheetState
                             color: liked ? Colors.red : Colors.black54,
                           ),
                           label: Text(
-                            "${liked ? 'Liked' : 'Like'} ${_commentLikeCounts[id] ?? 0}",
+                            "${tr(liked ? 'Liked' : 'Like')} ${_commentLikeCounts[id] ?? 0}",
                             style: const TextStyle(fontSize: 12),
                           ),
                         ),
@@ -3718,9 +3725,9 @@ class _InteractivePostCommentsSheetState
                             _replyTo = id;
                             _replyName = _name(authorId);
                           }),
-                          child: const Text(
+                          child: LocalizedText(
                             'Reply',
-                            style: TextStyle(fontSize: 12),
+                            style: const TextStyle(fontSize: 12),
                           ),
                         ),
                         if (mine)
@@ -3731,11 +3738,11 @@ class _InteractivePostCommentsSheetState
                               if (v == 'edit') _editComment(row);
                               if (v == 'delete') _deleteComment(row);
                             },
-                            itemBuilder: (_) => const [
-                              PopupMenuItem(value: 'edit', child: Text('Edit')),
+                            itemBuilder: (_) => [
+                              PopupMenuItem(value: 'edit', child: LocalizedText('Edit')),
                               PopupMenuItem(
                                 value: 'delete',
-                                child: Text('Delete'),
+                                child: LocalizedText('Delete'),
                               ),
                             ],
                           ),
@@ -3759,7 +3766,7 @@ class _InteractivePostCommentsSheetState
                       minLines: 1,
                       maxLines: 3,
                       decoration: InputDecoration(
-                        hintText: 'Reply to $_replyName...',
+                        hintText: '${tr('Reply to')} $_replyName...',
                         isDense: true,
                       ),
                     ),
@@ -3785,11 +3792,11 @@ class _InteractivePostCommentsSheetState
         height: MediaQuery.of(context).size.height * .82,
         child: Column(
           children: [
-            const Padding(
-              padding: EdgeInsets.all(12),
-              child: Text(
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: LocalizedText(
                 'Comments',
-                style: TextStyle(
+                style: const TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
                   color: navy,
@@ -3811,8 +3818,8 @@ class _InteractivePostCommentsSheetState
                           ),
                         )
                       : _comments.isEmpty
-                          ? const Center(
-                              child: Text('Abhi koi comment nahi hai.'),
+                          ? Center(
+                              child: LocalizedText('Abhi koi comment nahi hai.'),
                             )
                           : RefreshIndicator(
                               onRefresh: _load,
@@ -3840,8 +3847,8 @@ class _InteractivePostCommentsSheetState
                         controller: _newCommentController,
                         minLines: 1,
                         maxLines: 3,
-                        decoration: const InputDecoration(
-                          hintText: 'अपना comment लिखें...',
+                        decoration: InputDecoration(
+                          hintText: tr('अपना comment लिखें...'),
                           isDense: true,
                         ),
                       ),
@@ -3864,15 +3871,15 @@ class _InteractivePostCommentsSheetState
                 ),
               )
             else
-              const Padding(
-                padding: EdgeInsets.all(12),
-                child: Text('Comment करने के लिए login करें।'),
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: LocalizedText('Comment करने के लिए login करें।'),
               ),
           ],
         ),
       );
-
 }
+
 List<TextSpan> _hashtagSpans(String text, TextStyle baseStyle) {
   final hashtagStyle = baseStyle.copyWith(
     color: blue,
