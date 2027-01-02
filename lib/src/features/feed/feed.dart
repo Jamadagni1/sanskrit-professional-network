@@ -47,6 +47,9 @@ class HomeFeedScreen extends StatefulWidget {
 }
 
 class _HomeFeedScreenState extends State<HomeFeedScreen> {
+  String _selectedFeedFilter = 'सभी';
+  String _composerKind = 'post';
+
   final ScrollController _feedScrollController = ScrollController();
   final Map<String, GlobalKey> _postCardKeys = <String, GlobalKey>{};
   bool _initialPostScrollScheduled = false;
@@ -582,10 +585,8 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
     switch (feedFilter) {
       case 'लेख':
         return posts
-            .where(
-              (p) =>
-                  p.mediaType == 'document' ||
-                  p.tags.toLowerCase().contains('लेख'),
+            .where((p) => (p.mediaType == 'document' ||
+                  p.tags.toLowerCase() && _matchesFeedFilter(p, _selectedFeedFilter)).contains('लेख'),
             )
             .toList();
       case 'कार्यक्रम':
@@ -1522,6 +1523,28 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
         ),
       ),
     );
+  }
+
+  
+  String _detectPostKind(DemoPostData post) {
+    final tagsLower = post.tags.toLowerCase();
+    final textLower = post.text.toLowerCase();
+    final mediaLower = post.mediaType.toLowerCase();
+    if (tagsLower.contains('कार्यक्रम') || tagsLower.contains('event') || textLower.contains('[कार्यक्रम]')) {
+      return 'कार्यक्रम';
+    }
+    if (tagsLower.contains('नौकरी') || tagsLower.contains('job') || textLower.contains('[नौकरी]')) {
+      return 'नौकरी';
+    }
+    if (mediaLower.contains('photo') || mediaLower.contains('image')) {
+      return 'फ़ोटो';
+    }
+    return 'लेख';
+  }
+
+  bool _matchesFeedFilter(DemoPostData post, String filter) {
+    if (filter == 'सभी') return true;
+    return _detectPostKind(post) == filter;
   }
 
   Widget _postCard(DemoPostData post) {
