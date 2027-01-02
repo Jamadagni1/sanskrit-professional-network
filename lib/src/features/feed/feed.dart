@@ -1547,6 +1547,36 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
     return _detectPostKind(post) == filter;
   }
 
+  
+  Widget _composerShortcut({
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(10),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 18, color: navy),
+            const SizedBox(width: 6),
+            Text(label, style: const TextStyle(fontWeight: FontWeight.w600, color: navy)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _openComposerWithKind(String kind) {
+    setState(() => _composerKind = kind);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('$kind composer selected')),
+    );
+  }
+
   Widget _postCard(DemoPostData post) {
     final isHighlighted =
         widget.initialPostId != null && post.id == widget.initialPostId;
