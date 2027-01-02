@@ -3319,11 +3319,7 @@ class _InteractivePostCommentsSheetState
   String? _error;
   List<Map<String, dynamic>> _comments = [];
   Map<String, Map<String, dynamic>> _profiles = {};
-<<<<<<< HEAD
-  Map<String, List<Map<String, dynamic>> _replies = {};
-=======
-  Map<String, List<Map<String, dynamic>> _replies = {};
->>>>>>> 69400a8 (Fix malformed generic types in feed.dart)
+  Map<String, List>> _replies = {};
   Set<String> _likedComments = {};
   Set<String> _likedReplies = {};
   Map<String, int> _commentLikeCounts = {};
@@ -3394,13 +3390,9 @@ class _InteractivePostCommentsSheetState
           profiles[p['user_id'].toString()] = p;
         }
       }
-<<<<<<< HEAD
-      final replies = <String, List<Map<String, dynamic>>>{};
-=======
-      final replies = <String, List<Map<String, dynamic>>{};
->>>>>>> 69400a8 (Fix malformed generic types in feed.dart)
+      final replies = <String, List>>{};
       for (final r in repliesRaw) {
-        (replies[r['comment_id'].toString()] ??= <Map<String, dynamic>>[])
+        (replies[r['comment_id'].toString()] ??= >[])
             .add(r);
       }
       final commentLikesRaw = ids.isEmpty
