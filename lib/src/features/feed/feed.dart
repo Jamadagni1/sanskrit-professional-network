@@ -582,20 +582,8 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
   final List<DemoPostData> posts = <DemoPostData>[];
 
   List<DemoPostData> get visiblePosts {
-    switch (feedFilter) {
-      case 'लेख':
-        return posts
-            .where((p) => p.mediaType == 'document' ||
-                  p.tags.toLowerCase().contains('लेख'),
-            )
-            .toList();
-      case 'कार्यक्रम':
-        return posts.where((p) => p.mediaType == 'event').toList();
-      case 'फोटो':
-        return posts.where((p) => p.mediaType == 'photo').toList();
-      default:
-        return posts;
-    }
+    if (feedFilter == 'सभी') return posts;
+    return posts.where((p) => _matchesFeedFilter(p, feedFilter)).toList();
   }
 
   Future<void> _refreshFeed() async {
