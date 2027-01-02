@@ -192,11 +192,11 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
-              child: LocalizedText('Cancel'),
+              child: const LocalizedText('Cancel'),
             ),
             ElevatedButton(
               onPressed: () => Navigator.pop(dialogContext, true),
-              child: LocalizedText('Translate'),
+              child: const LocalizedText('Translate'),
             ),
           ],
         ),
@@ -517,7 +517,6 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       }
     }
   }
-
   Future<void> _toggleBackendLike(DemoPostData post) async {
     final client = _feedClient;
     final user = _feedUser;
@@ -1120,7 +1119,10 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
         }
       }
     } else {
-      _showPeopleSheet(tr('Liked by'), post.liked ? [{'full_name': 'आप'}] : []);
+      _showPeopleSheet(
+        tr('Liked by'),
+        post.liked ? >[{'full_name': 'आप'}] : >[],
+      );
     }
   }
 
@@ -1155,7 +1157,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
           tr('Comments'),
           post.comments
               .map(
-                (c) => {
+                (c) => <String, dynamic>{
                   'full_name': c.split(':').first,
                   'body': c.contains(':')
                       ? c.substring(c.indexOf(':') + 1).trim()
@@ -1196,7 +1198,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
             const Divider(height: 1),
             Expanded(
               child: people.isEmpty
-                  ? Center(child: LocalizedText('अभी कोई नहीं है।'))
+                  ? const Center(child: LocalizedText('अभी कोई नहीं है।'))
                   : ListView.builder(
                       itemCount: people.length,
                       itemBuilder: (_, i) {
@@ -1553,7 +1555,6 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       ),
     );
   }
-
   String _detectPostKind(DemoPostData post) {
     final tagsLower = post.tags.toLowerCase();
     final textLower = post.text.toLowerCase();
@@ -2137,7 +2138,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                     await launchUrl(uri, mode: LaunchMode.externalApplication);
                   }
                 },
-                child: LocalizedText('Open'),
+                child: const LocalizedText('Open'),
               ),
             ],
           ),
@@ -2445,10 +2446,10 @@ class _SavedPostsScreenState extends State<SavedPostsScreen> {
                                       const SizedBox(height: 8),
                                       Row(
                                         children: [
-                                          Expanded(
+                                          const Expanded(
                                             child: LocalizedText(
                                               'Open original post',
-                                              style: const TextStyle(
+                                              style: TextStyle(
                                                 color: blue,
                                                 fontWeight: FontWeight.w600,
                                               ),
@@ -2546,7 +2547,7 @@ class _SharedPostScreenState extends State<SharedPostScreen> {
             <String>[];
     final kind = (data?['post_type'] ?? '').toString();
     return Scaffold(
-      appBar: AppBar(title: LocalizedText('Shared Post')),
+      appBar: AppBar(title: const LocalizedText('Shared Post')),
       body: loading
           ? const Center(child: CircularProgressIndicator())
           : data == null
@@ -3383,7 +3384,8 @@ class _InteractivePostCommentsSheetState
       }
       final replies = <String, List>>{};
       for (final r in repliesRaw) {
-        (replies[r['comment_id'].toString()] ??= []).add(r);
+        (replies[r['comment_id'].toString()] ??= >[])
+            .add(r);
       }
       final commentLikesRaw = ids.isEmpty
           ? >[]
@@ -3555,7 +3557,7 @@ class _InteractivePostCommentsSheetState
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: LocalizedText('Edit comment'),
+        title: const LocalizedText('Edit comment'),
         content: TextField(
           controller: _editController,
           autofocus: true,
@@ -3565,11 +3567,11 @@ class _InteractivePostCommentsSheetState
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: LocalizedText('Cancel'),
+            child: const LocalizedText('Cancel'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: LocalizedText('Save'),
+            child: const LocalizedText('Save'),
           ),
         ],
       ),
@@ -3592,16 +3594,16 @@ class _InteractivePostCommentsSheetState
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: LocalizedText('Delete comment?'),
+        title: const LocalizedText('Delete comment?'),
         content: const LocalizedText('यह comment और इसके replies हट जाएँगे।'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: LocalizedText('Cancel'),
+            child: const LocalizedText('Cancel'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: LocalizedText('Delete'),
+            child: const LocalizedText('Delete'),
           ),
         ],
       ),
@@ -3725,9 +3727,9 @@ class _InteractivePostCommentsSheetState
                             _replyTo = id;
                             _replyName = _name(authorId);
                           }),
-                          child: LocalizedText(
+                          child: const LocalizedText(
                             'Reply',
-                            style: const TextStyle(fontSize: 12),
+                            style: TextStyle(fontSize: 12),
                           ),
                         ),
                         if (mine)
@@ -3738,8 +3740,11 @@ class _InteractivePostCommentsSheetState
                               if (v == 'edit') _editComment(row);
                               if (v == 'delete') _deleteComment(row);
                             },
-                            itemBuilder: (_) => [
-                              PopupMenuItem(value: 'edit', child: LocalizedText('Edit')),
+                            itemBuilder: (_) => const [
+                              PopupMenuItem(
+                                value: 'edit',
+                                child: LocalizedText('Edit'),
+                              ),
                               PopupMenuItem(
                                 value: 'delete',
                                 child: LocalizedText('Delete'),
@@ -3792,11 +3797,11 @@ class _InteractivePostCommentsSheetState
         height: MediaQuery.of(context).size.height * .82,
         child: Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.all(12),
+            const Padding(
+              padding: EdgeInsets.all(12),
               child: LocalizedText(
                 'Comments',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
                   color: navy,
@@ -3818,7 +3823,7 @@ class _InteractivePostCommentsSheetState
                           ),
                         )
                       : _comments.isEmpty
-                          ? Center(
+                          ? const Center(
                               child: LocalizedText('Abhi koi comment nahi hai.'),
                             )
                           : RefreshIndicator(
@@ -3871,8 +3876,8 @@ class _InteractivePostCommentsSheetState
                 ),
               )
             else
-              Padding(
-                padding: const EdgeInsets.all(12),
+              const Padding(
+                padding: EdgeInsets.all(12),
                 child: LocalizedText('Comment करने के लिए login करें।'),
               ),
           ],
