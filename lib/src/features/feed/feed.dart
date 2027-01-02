@@ -477,7 +477,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                 .toString(),
             avatarUrl: profile['avatar_url']?.toString(),
             text: (row['body'] ?? '').toString(),
-            tags: '#Sanskrit #Community',
+            tags: '',
             mediaType: effectiveMediaType,
             mediaLabel: mediaUrls.isNotEmpty
                 ? Uri.decodeComponent(
@@ -2155,7 +2155,7 @@ class _SavedPostsScreenState extends State<SavedPostsScreen> {
                       'Community Member')
                   .toString(),
               text: (row['body'] ?? '').toString(),
-              tags: '#Sanskrit #Community',
+              tags: '',
               mediaType: media.isEmpty ? '' : (row['post_type'] ?? '').toString(),
               mediaUrl: media.isEmpty ? null : media.first,
               mediaLabel: media.isEmpty
