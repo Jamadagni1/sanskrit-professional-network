@@ -585,8 +585,8 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
     switch (feedFilter) {
       case 'लेख':
         return posts
-            .where((p) => (p.mediaType == 'document' ||
-                  p.tags.toLowerCase() && _matchesFeedFilter(p, _selectedFeedFilter)).contains('लेख'),
+            .where((p) => p.mediaType == 'document' ||
+                  p.tags.toLowerCase().contains('लेख'),
             )
             .toList();
       case 'कार्यक्रम':
