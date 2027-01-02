@@ -880,7 +880,8 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                             final body = textController.text.trim();
                             if (body.isEmpty &&
                                 selectedBytes == null &&
-                                media != 'event') {
+                                media != 'event' &&
+                                media != 'job') {
                               ScaffoldMessenger.of(this.context).showSnackBar(
                                 const SnackBar(
                                   content: LocalizedText(
@@ -895,6 +896,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                             if (client != null && user != null) {
                               if (media.isNotEmpty &&
                                   media != 'event' &&
+                                  media != 'job' &&
                                   selectedBytes == null) {
                                 ScaffoldMessenger.of(this.context).showSnackBar(
                                   const SnackBar(
@@ -1962,7 +1964,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                 ),
               ],
             ),
-            const Divider(height: 18),
+            const Divider(height: 10),
             Row(
               children: [
                 Expanded(
