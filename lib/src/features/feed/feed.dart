@@ -1457,8 +1457,9 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                             children: ['सभी', 'लेख', 'कार्यक्रम', 'फ़ोटो', 'नौकरी']
                                 .map(
                                   (filter) => Padding(
-                                    padding: const EdgeInsets.only(right: 8),
+                                    padding: const EdgeInsets.only(right: 6),
                                     child: ChoiceChip(
+                                      visualDensity: VisualDensity.compact,
                                       label: LocalizedText(filter),
                                       selected: feedFilter == filter,
                                       selectedColor: navy,
@@ -1531,15 +1532,28 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
     final textLower = post.text.toLowerCase();
     final mediaTypeLower = post.mediaType.toLowerCase();
     final mediaLabelLower = post.mediaLabel.toLowerCase();
-    if (tagsLower.contains('कार्यक्रम') || tagsLower.contains('event') || textLower.contains('[कार्यक्रम]')) {
-      return 'कार्यक्रम';
-    }
-    if (tagsLower.contains('नौकरी') || tagsLower.contains('job') || textLower.contains('[नौकरी]')) {
-      return 'नौकरी';
-    }
-    if (mediaTypeLower.contains('photo') || mediaTypeLower.contains('image') || mediaLabelLower.contains('photo')) {
-      return 'फ़ोटो';
-    }
+
+    final isEvent = tagsLower.contains('कार्यक्रम') ||
+        tagsLower.contains('event') ||
+        textLower.contains('[कार्यक्रम]') ||
+        mediaTypeLower.contains('event');
+    if (isEvent) return 'कार्यक्रम';
+
+    final isJob = tagsLower.contains('नौकरी') ||
+        tagsLower.contains('job') ||
+        tagsLower.contains('भर्ती') ||
+        textLower.contains('[नौकरी]') ||
+        mediaTypeLower.contains('job');
+    if (isJob) return 'नौकरी';
+
+    final hasPhoto = mediaTypeLower.contains('photo') ||
+        mediaTypeLower.contains('image') ||
+        mediaLabelLower.contains('photo') ||
+        mediaLabelLower.contains('image') ||
+        mediaLabelLower.contains('फ़ोटो') ||
+        mediaLabelLower.contains('फोटो');
+    if (hasPhoto) return 'फ़ोटो';
+
     return 'लेख';
   }
 
