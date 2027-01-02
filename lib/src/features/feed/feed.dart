@@ -3779,6 +3779,7 @@ class _InteractivePostCommentsSheetState
         ),
       );
 
+}
 List<TextSpan> _hashtagSpans(String text, TextStyle baseStyle) {
   final hashtagStyle = baseStyle.copyWith(
     color: blue,
