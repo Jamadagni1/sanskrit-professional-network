@@ -1703,8 +1703,8 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                 builder: (context, constraints) {
                   final painter = TextPainter(
                     text: TextSpan(
-                      text: post.text,
                       style: const TextStyle(height: 1.4),
+                      children: _hashtagSpans(post.text, const TextStyle(height: 1.4)),
                     ),
                     textDirection: Directionality.of(context),
                     maxLines: 4,
@@ -1724,13 +1724,18 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                           );
                         },
                         child: SelectionArea(
-                          child: Text(
-                            post.text,
+                          child: Text.rich(
+                            TextSpan(
+                              style: const TextStyle(height: 1.4),
+                              children: _hashtagSpans(
+                                post.text,
+                                const TextStyle(height: 1.4),
+                              ),
+                            ),
                             maxLines: _expandedPosts.contains(post) ? null : 4,
                             overflow: _expandedPosts.contains(post)
                                 ? TextOverflow.visible
                                 : TextOverflow.ellipsis,
-                            style: const TextStyle(height: 1.4),
                           ),
                         ),
                       ),
@@ -3773,4 +3778,32 @@ class _InteractivePostCommentsSheetState
           ],
         ),
       );
+
+List<TextSpan> _hashtagSpans(String text, TextStyle baseStyle) {
+  final hashtagStyle = baseStyle.copyWith(
+    color: blue,
+    fontWeight: FontWeight.w600,
+  );
+  final regex = RegExp(r'(#[A-Za-z0-9_\u0900-\u097F]+)');
+  final spans = <TextSpan>[];
+  var start = 0;
+  for (final match in regex.allMatches(text)) {
+    if (match.start > start) {
+      spans.add(TextSpan(text: text.substring(start, match.start), style: baseStyle));
+    }
+    spans.add(TextSpan(text: match.group(0), style: hashtagStyle));
+    start = match.end;
+  }
+  if (start < text.length) {
+    spans.add(TextSpan(text: text.substring(start), style: baseStyle));
+  }
+  return spans;
+}
+
+Widget _buildHashtagText(String text, {TextStyle? baseStyle}) {
+  final defaultStyle = baseStyle ??
+      const TextStyle(fontSize: 14, color: navy, height: 1.45);
+  return Text.rich(
+    TextSpan(style: defaultStyle, children: _hashtagSpans(text, defaultStyle)),
+  );
 }
